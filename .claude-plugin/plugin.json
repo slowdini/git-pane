@@ -1,0 +1,30 @@
+{
+  "name": "git-pane",
+  "version": "0.1.0",
+  "description": "A git pane beside the chat: status, staging, commits, branches, push/pull and PRs across every repo in the session.",
+  "author": {
+    "name": "slowdini"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "pollSeconds": {
+      "type": "number",
+      "title": "Refresh interval (seconds)",
+      "description": "How often the pane re-reads git status while it is open.",
+      "default": 5
+    },
+    "autoFetchMinutes": {
+      "type": "number",
+      "title": "Auto-fetch interval (minutes)",
+      "description": "Run git fetch on each repo this often while the pane is open. 0 turns it off.",
+      "default": 0
+    },
+    "scanChildRepos": {
+      "type": "boolean",
+      "title": "Find repos in subfolders",
+      "description": "Also list git repos found directly inside the session's folder, following symlinks.",
+      "default": true
+    }
+  }
+}

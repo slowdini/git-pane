@@ -1,0 +1,13 @@
+{
+  "name": "git-pane",
+  "description": "git-pane: a Zed-style git pane mod for Claude Code.",
+  "owner": {
+    "name": "slowdini"
+  },
+  "plugins": [
+    {
+      "name": "git-pane",
+      "source": "./"
+    }
+  ]
+}
