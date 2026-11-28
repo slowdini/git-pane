@@ -2,6 +2,8 @@
 
 [README.md](../README.md) covers what the mod does and how to validate and test it.
 
+The plugin itself lives in `plugin/`, and installs get only that folder. Keep `package.json` and other dev tooling out of it: Claude Code runs `npm ci` in an installed plugin that has a `package.json`.
+
 Branch from `dev` and open pull requests against it. `main` is the release branch that installers get; [RELEASE.md](../RELEASE.md) covers releases and hotfixes.
 
 ## Design artifacts
@@ -22,10 +24,10 @@ Read them with the Artifact tool's `read` action, not a web fetch. If the read f
 
 Read the design system before changing how the pane looks or is laid out. That includes:
 
-- zones, controls, colors, spacing, glyphs and width tiers in `hooks/view.tsx`
-- file sections in `hooks/sections.tsx`
-- width handling in `hooks/layout.ts`
-- anything that makes part of the pane appear, disappear or change height. Every zone keeps its place and height in every state; the design system's _Hold the space_ principle says how, and `hooks/stable.test.tsx` checks it.
+- zones, controls, colors, spacing, glyphs and width tiers in `plugin/hooks/view.tsx`
+- file sections in `plugin/hooks/sections.tsx`
+- width handling in `plugin/hooks/layout.ts`
+- anything that makes part of the pane appear, disappear or change height. Every zone keeps its place and height in every state; the design system's _Hold the space_ principle says how, and `plugin/hooks/stable.test.tsx` checks it.
 
 Mods draw differently on each surface. Check the verification table before relying on a control or prop. If the table doesn't cover it, first try it in a throwaway session mod, and never commit that mod. The plugin-authoring skill covers how to make one. Then add the result to the table.
 

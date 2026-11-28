@@ -4,8 +4,8 @@ Installers get the plugin from `main`. Day-to-day work merges into `dev`, the de
 
 ## How it works
 
-- **The marketplace entry pins the plugin to `main`.** In `.claude-plugin/marketplace.json`, the plugin's source is this repository at `ref: "main"`. A marketplace clone reads its catalog from whichever branch it cloned, but always installs the plugin's code from `main`.
-- **`version` drives updates.** Claude Code updates an installed plugin when `.claude-plugin/plugin.json`'s `version` changes, so every release bumps it. The **Release guard** CI job fails a pull request into `main` whose version isn't newer than the latest `v*` tag.
+- **The marketplace entry pins the plugin to `main`.** In `.claude-plugin/marketplace.json`, the plugin's source is the `plugin/` folder of this repository at `ref: "main"`. A marketplace clone reads its catalog from whichever branch it cloned, but always installs the plugin's code from `main`. It installs only `plugin/`, so the dev tooling at the root never reaches users.
+- **`version` drives updates.** Claude Code updates an installed plugin when `plugin/.claude-plugin/plugin.json`'s `version` changes, so every release bumps it. The **Release guard** CI job fails a pull request into `main` whose version isn't newer than the latest `v*` tag.
 - **A merge into `main` is the release.** `.github/workflows/release.yml` tags the merge commit `vX.Y.Z` and publishes a GitHub release.
 
 ## Cutting a release
@@ -51,4 +51,4 @@ These are already in place. They're listed so they can be checked or rebuilt.
 
 ## Trying unreleased work
 
-Run a checkout of `dev` with `claude --plugin-dir /path/to/git-pane`. Installing from the marketplace always gives the latest release.
+Run a checkout of `dev` with `claude --plugin-dir /path/to/git-pane/plugin`. Installing from the marketplace always gives the latest release.
