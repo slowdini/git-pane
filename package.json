@@ -1,14 +1,14 @@
 {
   "name": "git-pane",
   "private": true,
-  "description": "Development tooling for the git-pane Claude Code plugin. Nothing here ships to plugin users.",
+  "description": "Development tooling for the git-pane Claude Code plugin, which lives in plugin/. Installs get only plugin/, so none of this reaches plugin users.",
   "license": "MIT",
   "scripts": {
     "check": "biome check .",
     "fix": "biome check --write .",
-    "typecheck": "tsc --noEmit -p .",
-    "test": "claude plugin test .",
-    "validate": "claude plugin validate .",
+    "typecheck": "tsc --noEmit -p plugin",
+    "test": "claude plugin test plugin",
+    "validate": "claude plugin validate . && claude plugin validate plugin",
     "prepare": "git config core.hooksPath .githooks && git config blame.ignoreRevsFile .git-blame-ignore-revs"
   },
   "devDependencies": {

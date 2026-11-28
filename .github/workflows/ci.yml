@@ -40,17 +40,18 @@ jobs:
 
       # DISABLE_UPDATES keeps the installed Claude Code from updating itself
       # mid-run.
-      - name: Validate the plugin
+      - name: Validate the marketplace and the plugin
         env:
           DISABLE_UPDATES: "1"
         run: |
           claude --version
           claude plugin validate --strict .
+          claude plugin validate --strict plugin
 
       - name: Run the tests
         env:
           DISABLE_UPDATES: "1"
-        run: claude plugin test .
+        run: claude plugin test plugin
 
   # A release is a merge into main, and installed copies update only when
   # plugin.json's version changes, so each PR into main must come from dev (or
@@ -78,7 +79,7 @@ jobs:
 
       - name: Check the version is new
         run: |
-          VERSION=$(jq -r .version .claude-plugin/plugin.json)
+          VERSION=$(jq -r .version plugin/.claude-plugin/plugin.json)
           if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::plugin.json's version must be X.Y.Z, not $VERSION."
             exit 1
