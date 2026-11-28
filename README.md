@@ -52,7 +52,9 @@ In the desktop app, click **+** next to the prompt box, then **Plugins** > **Add
 
 ## Use
 
-Run `/git-pane` to open the pane. If you leave it open, it opens again in your next session. Close it with its close button to stop that.
+Run `/git-pane` to open the pane. In the desktop app you can also click **git** beside the message box, or right-click the conversation and choose **Open git pane**. If you leave the pane open, it opens again in your next session. Close it with its close button to stop that.
+
+The desktop app labels the pane's tab **Plugin**, with its generic plugin icon, as it does for every plugin pane.
 
 The pane refreshes every few seconds while it's open, after Claude edits files or runs commands, and after each action you take in it. Pull request details refresh once a minute and after each push.
 

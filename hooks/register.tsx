@@ -4,6 +4,7 @@ import { restorePickedRepo } from './ops'
 import {
   autoFetchIfOpen,
   configure,
+  openForPerson,
   openPane,
   PANE,
   refresh,
@@ -12,13 +13,16 @@ import {
   refreshPrsIfOpen,
   refreshSoon,
 } from './refresh'
-import { addDirectory, loadDrafts, setIsOpen } from './state'
+import { addDirectory, getIsOpen, loadDrafts, setIsOpen } from './state'
 import { renderFailure, renderPane } from './view'
 
 /** Tools whose calls can change files, after which the pane re-reads git. */
 const WRITERS = new Set(['Bash', 'Edit', 'Write', 'NotebookEdit'])
 /** gh asks GitHub over the network, so it runs far less often than git. */
 const PR_POLL_MS = 60_000
+/** The chip beside the desktop's message box: its Client's key, and its width in cells. */
+const CHIP = 'git-chip'
+const CHIP_COLUMNS = 3
 
 export const register: Register = (on, options) => {
   const pollMs = Math.max(2, Number(options.pollSeconds ?? 5)) * 1000
@@ -48,14 +52,42 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'git-pane' }, async $ => {
-    // Read first, so the pane's first draw is the repository, not an empty pane.
-    await refresh($)
-    await openPane($)
-    await $.store.set('isOpen', true)
-    await refreshPrs($)
+    await openForPerson($)
 
     return { text: 'Git pane opened.' }
   })
+
+  // The desktop's right-click menu: a row that opens the pane while it's closed.
+  on('ui.render', { component: 'ContextMenu' }, async ($, e, next) => {
+    if (await getIsOpen($)) return next(e)
+
+    const { Button, Text } = $.ui.resolve(e)
+
+    return (
+      <Button key="open-pane" onPress={() => void openForPerson($)}>
+        Open git pane <Text dimColor>Status, staging and commits</Text>
+      </Button>
+    )
+  }).catch(($, e, next) => next(e))
+
+  // The `git` chip beside the desktop's message box; a click on it opens the pane.
+  on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
+    if (e.surface !== 'desktop' || e.props.maxColumns < CHIP_COLUMNS) return next(e)
+
+    const { Box, Client } = $.ui.resolve(e)
+
+    return (
+      <Box>
+        <Client key={CHIP} module="./chip.tsx" width={CHIP_COLUMNS} />
+      </Box>
+    )
+  }).catch(($, e, next) => next(e))
+
+  on('ui.message', async ($, e, next) => {
+    if (e.element === CHIP) await openForPerson($)
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
 
   on('ui.close', async ($, e, next) => {
     if (e.id === PANE) {

@@ -147,7 +147,19 @@ export async function refreshIfOpen($: EngineInterface): Promise<void> {
 
 export async function openPane($: EngineInterface): Promise<void> {
   await setIsOpen($, true)
-  await $.ui.open({ id: PANE, title: 'Git' })
+  await $.ui.open({ id: PANE, title: 'git-pane' })
+}
+
+/**
+ * Opens the pane because the person asked (/git-pane, the menu row, the
+ * chip), and remembers it as open for the next session. It reads git first,
+ * so the pane's first draw is the repository, not an empty pane.
+ */
+export async function openForPerson($: EngineInterface): Promise<void> {
+  await refresh($)
+  await openPane($)
+  await $.store.set('isOpen', true)
+  await refreshPrs($)
 }
 
 async function checkPrereqsOnce($: EngineInterface): Promise<GitPanePrereqs> {
