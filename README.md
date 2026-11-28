@@ -98,7 +98,7 @@ claude plugin validate .
 claude plugin test .
 ```
 
-To run it from a checkout, start Claude Code with `claude --plugin-dir /path/to/git-pane`, or add the folder as a local marketplace with `claude plugin marketplace add /path/to/git-pane` and install from it.
+To run it from a checkout, start Claude Code with `claude --plugin-dir /path/to/git-pane`. Adding the folder as a local marketplace doesn't run your checkout: the marketplace entry always installs the plugin from the `main` branch on GitHub.
 
 ## License
 

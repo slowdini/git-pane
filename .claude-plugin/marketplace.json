@@ -7,7 +7,11 @@
   "plugins": [
     {
       "name": "git-pane",
-      "source": "./"
+      "source": {
+        "source": "github",
+        "repo": "slowdini/git-pane",
+        "ref": "main"
+      }
     }
   ]
 }
