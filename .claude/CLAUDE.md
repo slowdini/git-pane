@@ -2,6 +2,8 @@
 
 [README.md](../README.md) covers what the mod does and how to validate and test it.
 
+Branch from `dev` and open pull requests against it. `main` is the release branch that installers get; [RELEASE.md](../RELEASE.md) covers releases and hotfixes.
+
 ## Design artifacts
 
 Two private claude.ai artifacts hold the pane's design. They open only for people they're shared with.
