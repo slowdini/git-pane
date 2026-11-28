@@ -1,7 +1,6 @@
 import { expect, test } from 'claude-code/testing'
-
-import { discoverRepos, resolvePath } from './repos'
 import type { RepoIO } from './repos'
+import { discoverRepos, resolvePath } from './repos'
 
 test('resolvePath joins, normalizes and expands ~', () => {
   expect(resolvePath('/a/b', 'c')).toBe('/a/b/c')
@@ -42,10 +41,9 @@ function fakeIO(world: {
 }
 
 test('a single repository session lists just that repo', async () => {
-  const repos = await discoverRepos(
-    fakeIO({ root: '/w/app', repos: { '/w/app': '/w/app' } }),
-    { scanChildRepos: true },
-  )
+  const repos = await discoverRepos(fakeIO({ root: '/w/app', repos: { '/w/app': '/w/app' } }), {
+    scanChildRepos: true,
+  })
 
   expect(repos).toEqual([{ root: '/w/app', name: 'app', isSession: true }])
 })
@@ -131,10 +129,5 @@ test('directories from /add-dir and absolute or ~ settings entries are included 
     { scanChildRepos: true },
   )
 
-  expect(repos.map(r => r.root)).toEqual([
-    '/w/app',
-    '/w/docs',
-    '/w/lib',
-    '/Users/me/tools',
-  ])
+  expect(repos.map(r => r.root)).toEqual(['/w/app', '/w/docs', '/w/lib', '/Users/me/tools'])
 })

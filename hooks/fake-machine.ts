@@ -1,7 +1,8 @@
 // Test support: a machine in memory that answers what the mod asks of `$`.
-import { mock } from 'claude-code/testing'
+
 import type { On } from 'claude-code'
 import type { MockClock } from 'claude-code/testing'
+import { mock } from 'claude-code/testing'
 
 export type FakeRepo = {
   /** `git status --porcelain=v2 --branch -z` records, joined with NUL here. */
@@ -76,25 +77,27 @@ function answer(world: FakeWorld, argv: readonly string[], cwd: string | undefin
   const repo = world.repos[path]
 
   if (rest[0] === 'rev-parse' && rest[1] === '--show-toplevel') {
-    return repo ? ok(path + '\n') : fail('fatal: not a git repository')
+    return repo ? ok(`${path}\n`) : fail('fatal: not a git repository')
   }
   if (!repo) return fail('fatal: not a git repository')
   if (rest[0] === 'status' && repo.statusFails) return fail(repo.statusFails)
-  if (rest[0] === 'status') return ok(repo.status.map(r => r + '\0').join(''))
-  if (rest[0] === 'for-each-ref') return ok((repo.branches ?? []).map(b => b + '\n').join(''))
+  if (rest[0] === 'status') return ok(repo.status.map(r => `${r}\0`).join(''))
+  if (rest[0] === 'for-each-ref') return ok((repo.branches ?? []).map(b => `${b}\n`).join(''))
   if (rest[0] === 'stash' && rest[1] === 'list') {
     return ok('stash@{0}\n'.repeat(repo.stashes ?? 0))
   }
   if (rest[0] === 'symbolic-ref') return ok(`origin/${world.defaultBranch ?? 'main'}\n`)
-  if (rest[0] === 'remote') return ok((world.remotes ?? ['origin']).map(r => r + '\n').join(''))
+  if (rest[0] === 'remote') return ok((world.remotes ?? ['origin']).map(r => `${r}\n`).join(''))
   if (rest[0] === 'check-ref-format') {
-    return /\s|\.\.|^-/.test(rest[2] ?? '') ? fail('fatal: not a valid branch name') : ok(rest[2] + '\n')
+    return /\s|\.\.|^-/.test(rest[2] ?? '')
+      ? fail('fatal: not a valid branch name')
+      : ok(`${rest[2]}\n`)
   }
   if (['add', 'restore', 'reset', 'rm', 'fetch', 'stash', 'clean'].includes(rest[0] ?? '')) {
     return ok('')
   }
 
-  return fail('unexpected git command: ' + rest.join(' '))
+  return fail(`unexpected git command: ${rest.join(' ')}`)
 }
 
 function answerGh(world: FakeWorld, argv: readonly string[], cwd: string | undefined) {
@@ -106,11 +109,13 @@ function answerGh(world: FakeWorld, argv: readonly string[], cwd: string | undef
   if (argv[1] === 'pr' && argv[2] === 'view') {
     const pr = world.prs?.[cwd ?? '']
 
-    return pr ? ok(JSON.stringify(pr)) : { ...fail('no pull requests found for branch'), exitCode: 1 }
+    return pr
+      ? ok(JSON.stringify(pr))
+      : { ...fail('no pull requests found for branch'), exitCode: 1 }
   }
   if (argv[1] === 'pr' && argv[2] === 'create') return ok('')
 
-  return fail('unexpected gh command: ' + argv.join(' '))
+  return fail(`unexpected gh command: ${argv.join(' ')}`)
 }
 
 export function machine(on: On, world: FakeWorld): Machine {
@@ -177,7 +182,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     const failure = Object.entries(world.bashFails ?? {}).find(([part]) => command.includes(part))
 
     if (failure) {
-      return { result: 'Error: ' + failure[1], text: failure[1], isError: true as const }
+      return { result: `Error: ${failure[1]}`, text: failure[1], isError: true as const }
     }
 
     return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
@@ -193,10 +198,10 @@ export function branchRecords(
   head: string,
   tracking?: { upstream: string; ahead: number; behind: number },
 ): string[] {
-  const records = ['# branch.oid ' + HASH, '# branch.head ' + head]
+  const records = [`# branch.oid ${HASH}`, `# branch.head ${head}`]
 
   if (tracking) {
-    records.push('# branch.upstream ' + tracking.upstream)
+    records.push(`# branch.upstream ${tracking.upstream}`)
     records.push(`# branch.ab +${tracking.ahead} -${tracking.behind}`)
   }
 

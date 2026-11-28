@@ -68,7 +68,7 @@ export const register: Register = (on, options) => {
         Open git pane <Text dimColor>Status, staging and commits</Text>
       </Button>
     )
-  }).catch(($, e, next) => next(e))
+  }).catch((_, e, next) => next(e))
 
   // The `git` chip beside the desktop's message box; a click on it opens the pane.
   on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
@@ -81,13 +81,13 @@ export const register: Register = (on, options) => {
         <Client key={CHIP} module="./chip.tsx" width={CHIP_COLUMNS} />
       </Box>
     )
-  }).catch(($, e, next) => next(e))
+  }).catch((_, e, next) => next(e))
 
   on('ui.message', async ($, e, next) => {
     if (e.element === CHIP) await openForPerson($)
 
     return next(e)
-  }).catch(($, e, next) => next(e))
+  }).catch((_, e, next) => next(e))
 
   on('ui.close', async ($, e, next) => {
     if (e.id === PANE) {
@@ -97,7 +97,7 @@ export const register: Register = (on, options) => {
     }
 
     return next(e)
-  }).catch(($, e, next) => next(e))
+  }).catch((_, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
     const result = await next(e)
@@ -105,7 +105,7 @@ export const register: Register = (on, options) => {
     if (WRITERS.has(String(e.tool))) refreshSoon($)
 
     return result
-  }).catch(($, e, next) => next(e))
+  }).catch((_, e, next) => next(e))
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
@@ -119,9 +119,9 @@ export const register: Register = (on, options) => {
     refreshSoon($)
 
     return next(e)
-  }).catch(($, e, next) => next(e))
+  }).catch((_, e, next) => next(e))
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => renderPane($, e)).catch(($, e) =>
-    renderFailure($, e),
+  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => renderPane($, e)).catch(
+    ($, e) => renderFailure($, e),
   )
 }

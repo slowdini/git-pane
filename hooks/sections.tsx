@@ -72,8 +72,16 @@ export function sections($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
       label: `Pop (${repo.stashes})`,
       onPress: () => ask($, root, { action: 'pop' }),
     },
-    isDirty && { key: `stash:${root}`, label: 'Stash', onPress: () => ask($, root, { action: 'stash' }) },
-    changes.length > 0 && { key: `stage-all:${root}`, label: 'Stage all', onPress: () => stageAll($, root) },
+    isDirty && {
+      key: `stash:${root}`,
+      label: 'Stash',
+      onPress: () => ask($, root, { action: 'stash' }),
+    },
+    changes.length > 0 && {
+      key: `stage-all:${root}`,
+      label: 'Stage all',
+      onPress: () => stageAll($, root),
+    },
   ].filter(action => action !== false)
 
   const stagedActions: SectionAction[] =
@@ -85,9 +93,22 @@ export function sections($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
     <Box flexDirection="column" gap={1}>
       {status.conflicted.length > 0 &&
         section($, ctx, 'conflicts', 'Conflicts', status.conflicted, 'resolve', [
-          { key: `resolve-all:${root}`, label: 'Mark all resolved', onPress: () => stageAll($, root) },
+          {
+            key: `resolve-all:${root}`,
+            label: 'Mark all resolved',
+            onPress: () => stageAll($, root),
+          },
         ])}
-      {section($, ctx, 'staged', 'Staged', status.staged, 'unstage', stagedActions, 'Nothing staged')}
+      {section(
+        $,
+        ctx,
+        'staged',
+        'Staged',
+        status.staged,
+        'unstage',
+        stagedActions,
+        'Nothing staged',
+      )}
       {section($, ctx, 'changes', 'Changes', changes, 'stage', changeActions, 'No changes')}
     </Box>
   )
@@ -135,9 +156,10 @@ function sectionHeader(
   const { Box, Button, Text } = $.ui.resolve(e)
   const key = `section:${repo.root}:${id}`
   const isNarrow = tier === 'narrow'
-  const asked = id === 'changes' && (pending?.action === 'stash' || pending?.action === 'pop') ? pending : null
-  let left
-  let right
+  const asked =
+    id === 'changes' && (pending?.action === 'stash' || pending?.action === 'pop') ? pending : null
+  let left: JSX.Element
+  let right: JSX.Element | null
 
   if (asked) {
     const [question, verb] =
@@ -148,7 +170,11 @@ function sectionHeader(
     const [cut] = fitParts([question], room)
 
     left = <Text color="warning">{cut ?? ''}</Text>
-    right = <Box gap={1} flexShrink={0}>{confirmButtons($, ctx, verb)}</Box>
+    right = (
+      <Box gap={1} flexShrink={0}>
+        {confirmButtons($, ctx, verb)}
+      </Box>
+    )
   } else {
     left = (
       <Text>
@@ -160,7 +186,13 @@ function sectionHeader(
         <Box>
           {actions.flatMap((action, i) => {
             const button = (
-              <Button key={action.key} plain dimColor label={action.label} onPress={action.onPress} />
+              <Button
+                key={action.key}
+                plain
+                dimColor
+                label={action.label}
+                onPress={action.onPress}
+              />
             )
 
             return i === 0 ? [button] : [<Text dimColor> · </Text>, button]
@@ -234,7 +266,10 @@ function fileRow($: EngineInterface, ctx: Ctx, file: GitPaneFile, kind: RowKind)
       </Box>
       {/* Three cells is a floor: desktop counts a cell as a "0" and draws ✕ as a native button. */}
       <Box gap={1} minWidth={STATUS_COLUMNS} flexShrink={0}>
-        <Text color={CODE_COLORS[file.code] ?? 'text'} {...(kind === 'resolve' ? { weight: 'bold' as const } : {})}>
+        <Text
+          color={CODE_COLORS[file.code] ?? 'text'}
+          {...(kind === 'resolve' ? { weight: 'bold' as const } : {})}
+        >
           {file.code}
         </Text>
         {kind === 'stage' && (
@@ -243,7 +278,9 @@ function fileRow($: EngineInterface, ctx: Ctx, file: GitPaneFile, kind: RowKind)
             plain
             dimColor
             label="✕"
-            onPress={() => ask($, root, { action: 'discard', path: file.path, isUntracked: file.code === '?' })}
+            onPress={() =>
+              ask($, root, { action: 'discard', path: file.path, isUntracked: file.code === '?' })
+            }
           />
         )}
       </Box>
