@@ -15,9 +15,6 @@ jobs:
   checks:
     name: Checks
     runs-on: ubuntu-latest
-    env:
-      # Keep the Claude Code that the job installs from updating itself mid-run.
-      DISABLE_UPDATES: "1"
     steps:
       - uses: actions/checkout@v7
 
@@ -34,15 +31,25 @@ jobs:
 
       # The latest Claude Code on purpose: the mod API is early access, so a
       # release that breaks the mod fails here before users meet it.
+      # DISABLE_UPDATES must stay unset here: with it set, the installer skips
+      # installing the claude command.
       - name: Install Claude Code
         run: |
           curl -fsSL https://claude.ai/install.sh | bash
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # DISABLE_UPDATES keeps the installed Claude Code from updating itself
+      # mid-run.
       - name: Validate the plugin
-        run: claude plugin validate --strict .
+        env:
+          DISABLE_UPDATES: "1"
+        run: |
+          claude --version
+          claude plugin validate --strict .
 
       - name: Run the tests
+        env:
+          DISABLE_UPDATES: "1"
         run: claude plugin test .
 
   # A release is a merge into main, and installed copies update only when
