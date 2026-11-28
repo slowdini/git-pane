@@ -226,7 +226,12 @@ test('the status column grows to fit its letter and ✕ instead of clipping them
 test('an untracked folder reads as its own name, with its parent after', async ($, on) => {
   machine(on, {
     root: '/w/app',
-    repos: { '/w/app': { status: [...branchRecords('main'), '? src/', '? docs/design/'], branches: ['main'] } },
+    repos: {
+      '/w/app': {
+        status: [...branchRecords('main'), '? src/', '? docs/design/'],
+        branches: ['main'],
+      },
+    },
   })
   await $.session.start(START)
   await $.command.run(RUN)
@@ -242,7 +247,12 @@ test('a row too long for the pane is cut at its end: the directory first, then t
   const deep = 'components/settings/advanced/panels/'
   machine(on, {
     root: '/w/app',
-    repos: { '/w/app': { status: [...branchRecords('main'), `? ${long}`, `? ${deep}x.ts`], branches: ['main'] } },
+    repos: {
+      '/w/app': {
+        status: [...branchRecords('main'), `? ${long}`, `? ${deep}x.ts`],
+        branches: ['main'],
+      },
+    },
   })
   await $.session.start(START)
   await $.command.run(RUN)
@@ -257,7 +267,9 @@ test('a row too long for the pane is cut at its end: the directory first, then t
 
   const narrow = await mount($, 'terminal', { bodyColumns: 30 })
 
-  expect((await narrow.find({ key: `file:/w/app:${long}` }))?.text).toBe(`☐ ${long}`.slice(0, 25) + '…')
+  expect((await narrow.find({ key: `file:/w/app:${long}` }))?.text).toBe(
+    `☐ ${long}`.slice(0, 25) + '…',
+  )
   await narrow.unmount()
 })
 
@@ -343,7 +355,9 @@ test('the terminal adds a primary Commit button with hotkey c; desktop relies on
 test('with nothing staged the composer says to stage files, with no Commit button', async ($, on) => {
   machine(on, {
     root: '/w/app',
-    repos: { '/w/app': { status: [...branchRecords('main'), changed('.M', 'a.ts')], branches: ['main'] } },
+    repos: {
+      '/w/app': { status: [...branchRecords('main'), changed('.M', 'a.ts')], branches: ['main'] },
+    },
   })
   await $.session.start(START)
   await $.command.run(RUN)
@@ -388,8 +402,14 @@ test('the sync line reads ahead, behind and upstream, leaving out zeros', async 
     root: '/w/app',
     dirs: { '/w/app': ['/w/app/a', '/w/app/b'] },
     repos: {
-      '/w/app': { status: branchRecords('main', { upstream: 'origin/main', ahead: 0, behind: 0 }), branches: ['main'] },
-      '/w/app/a': { status: branchRecords('x', { upstream: 'origin/x', ahead: 3, behind: 0 }), branches: ['x'] },
+      '/w/app': {
+        status: branchRecords('main', { upstream: 'origin/main', ahead: 0, behind: 0 }),
+        branches: ['main'],
+      },
+      '/w/app/a': {
+        status: branchRecords('x', { upstream: 'origin/x', ahead: 3, behind: 0 }),
+        branches: ['x'],
+      },
       '/w/app/b': { status: branchRecords('y'), branches: ['y'] },
     },
   })
@@ -408,7 +428,12 @@ test('the sync line reads ahead, behind and upstream, leaving out zeros', async 
 test('a detached HEAD says where it points under the branch row', async ($, on) => {
   machine(on, {
     root: '/w/app',
-    repos: { '/w/app': { status: ['# branch.oid ' + HASH, '# branch.head (detached)'], branches: ['main'] } },
+    repos: {
+      '/w/app': {
+        status: ['# branch.oid ' + HASH, '# branch.head (detached)'],
+        branches: ['main'],
+      },
+    },
   })
   await $.session.start(START)
   await $.command.run(RUN)
@@ -470,7 +495,10 @@ test('a repository before its first commit shows its one branch and offers + New
   machine(on, {
     root: '/w/new',
     repos: {
-      '/w/new': { status: ['# branch.oid (initial)', '# branch.head main', '? README.md'], branches: [] },
+      '/w/new': {
+        status: ['# branch.oid (initial)', '# branch.head main', '? README.md'],
+        branches: [],
+      },
     },
   })
   await $.session.start({ ...START, cwd: '/w/new' })
@@ -486,7 +514,11 @@ test('a repository before its first commit shows its one branch and offers + New
     await ui.press({ key: 'create-branch:/w/new' })
 
     expect((await ui.find({ key: 'new-branch:/w/new' }))?.props).toEqual(
-      expect.objectContaining({ label: 'New branch', placeholder: 'branch name', submitLabel: 'Create' }),
+      expect.objectContaining({
+        label: 'New branch',
+        placeholder: 'branch name',
+        submitLabel: 'Create',
+      }),
     )
     await ui.press({ key: 'cancel-branch:/w/new' })
     expect(await ui.find({ key: 'new-branch:/w/new' })).toBeUndefined()
@@ -500,7 +532,9 @@ test('with no repos the pane says how to add one', async ($, on) => {
   await $.command.run(RUN)
   const ui = await mount($, 'desktop')
 
-  expect(await ui.find({ type: 'Text', text: 'No git repositories in this session.' })).toBeDefined()
+  expect(
+    await ui.find({ type: 'Text', text: 'No git repositories in this session.' }),
+  ).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /add one with \/add-dir/ })).toBeDefined()
   await ui.unmount()
 })

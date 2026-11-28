@@ -82,11 +82,7 @@ function splitFields(record: string, count: number): string[] {
   return fields
 }
 
-function addTracked(
-  status: GitPaneStatus,
-  xy: string,
-  file: Omit<GitPaneFile, 'code'>,
-): void {
+function addTracked(status: GitPaneStatus, xy: string, file: Omit<GitPaneFile, 'code'>): void {
   const index = xy[0] ?? '.'
   const worktree = xy[1] ?? '.'
 

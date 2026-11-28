@@ -199,7 +199,13 @@ function branchControls($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
           onInput={text => void setDraft($, field, text)}
           onSubmit={name => void createBranch($, root, name)}
         />
-        <Button key={`cancel-branch:${root}`} plain dimColor label="Cancel" onPress={() => closeNewBranch($, root)} />
+        <Button
+          key={`cancel-branch:${root}`}
+          plain
+          dimColor
+          label="Cancel"
+          onPress={() => closeNewBranch($, root)}
+        />
       </Box>
     )
   }
@@ -222,7 +228,13 @@ function branchControls($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
           }}
         />
       )}
-      <Button key={`create-branch:${root}`} plain dimColor label="+ New" onPress={() => openNewBranch($, root)} />
+      <Button
+        key={`create-branch:${root}`}
+        plain
+        dimColor
+        label="+ New"
+        onPress={() => openNewBranch($, root)}
+      />
     </Box>
   )
 }
@@ -267,7 +279,13 @@ function prSlot($: EngineInterface, ctx: Ctx, ghHint: GhHint | null) {
         {first}
       </Text>
       {!ghHint && info?.kind === 'none' && info.canCreate && (
-        <Button key={`create-pr:${repo.root}`} plain dimColor label="+ Create PR" onPress={() => createPr($, repo.root)} />
+        <Button
+          key={`create-pr:${repo.root}`}
+          plain
+          dimColor
+          label="+ Create PR"
+          onPress={() => createPr($, repo.root)}
+        />
       )}
     </Box>
   )
@@ -308,13 +326,15 @@ function prRow($: EngineInterface, ctx: Ctx, pr: GitPanePr) {
 /** `Open · ✓ 3 ✗ 1 ⋯ 1 · Review required`, each part in its color; zero counts left out. */
 function prSummary($: EngineInterface, ctx: Ctx, pr: GitPanePr, isAfterLink: boolean) {
   const { Text } = $.ui.resolve(ctx.e)
-  const state = pr.isDraft
-    ? <Text dimColor>Draft</Text>
-    : pr.state === 'MERGED'
-      ? <Text color="merged">Merged</Text>
-      : pr.state === 'CLOSED'
-        ? <Text color="error">Closed</Text>
-        : <Text color="success">Open</Text>
+  const state = pr.isDraft ? (
+    <Text dimColor>Draft</Text>
+  ) : pr.state === 'MERGED' ? (
+    <Text color="merged">Merged</Text>
+  ) : pr.state === 'CLOSED' ? (
+    <Text color="error">Closed</Text>
+  ) : (
+    <Text color="success">Open</Text>
+  )
   const { passed, failed, pending } = pr.checks
   const checks = [
     passed > 0 && <Text color="success">{`✓ ${passed}`}</Text>,
@@ -331,7 +351,9 @@ function prSummary($: EngineInterface, ctx: Ctx, pr: GitPanePr, isAfterLink: boo
           : null
   const parts = [
     state,
-    checks.length > 0 && <Text>{checks.flatMap((check, i) => (i === 0 ? [check] : [' ', check]))}</Text>,
+    checks.length > 0 && (
+      <Text>{checks.flatMap((check, i) => (i === 0 ? [check] : [' ', check]))}</Text>
+    ),
     review && <Text dimColor>{review}</Text>,
   ].filter(part => part !== false && part !== null)
 
@@ -355,7 +377,11 @@ function actionBar($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
   const { e, repo, tier } = ctx
   const { Box, Button } = $.ui.resolve(e)
   const root = repo.root
-  const pushLabel = !branch.upstream ? 'Publish' : branch.ahead > 0 ? `Push ↑${branch.ahead}` : 'Push'
+  const pushLabel = !branch.upstream
+    ? 'Publish'
+    : branch.ahead > 0
+      ? `Push ↑${branch.ahead}`
+      : 'Push'
   const pullLabel = branch.behind > 0 ? `Pull ↓${branch.behind}` : 'Pull'
 
   return (
@@ -471,7 +497,10 @@ function glanceLine($: EngineInterface, e: PaneInput, repo: GitPaneRepo) {
 
   const branch = status.branch
   const head = branch.head ?? branch.oid?.slice(0, 7) ?? '?'
-  const sync = [branch.ahead > 0 && `↑${branch.ahead}`, branch.behind > 0 && `↓${branch.behind}`].filter(Boolean)
+  const sync = [
+    branch.ahead > 0 && `↑${branch.ahead}`,
+    branch.behind > 0 && `↓${branch.behind}`,
+  ].filter(Boolean)
   const changes = status.staged.length + status.unstaged.length + status.untracked.length
   const conflicts = status.conflicted.length
   const count = changes > 0 ? ` · ${plural(changes, 'change')}` : conflicts === 0 ? ' · clean' : ''
@@ -492,7 +521,9 @@ export function renderFailure($: EngineInterface, e: PaneInput) {
   return (
     <Box flexDirection="column">
       <Text color="error">The git pane hit an error while drawing.</Text>
-      <Text dimColor>Run /git-pane again; if it keeps happening, check claude --debug for git-pane lines.</Text>
+      <Text dimColor>
+        Run /git-pane again; if it keeps happening, check claude --debug for git-pane lines.
+      </Text>
     </Box>
   )
 }

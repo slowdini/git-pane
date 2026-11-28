@@ -36,7 +36,12 @@ function menu($: TestEngine) {
 }
 
 function beside<S extends RenderSurface>($: TestEngine, surface: S, props: object = {}) {
-  return $.ui.mount({ plugin: 'git-pane', surface, component: 'BesidePrompt', props: { ...BESIDE, ...props } })
+  return $.ui.mount({
+    plugin: 'git-pane',
+    surface,
+    component: 'BesidePrompt',
+    props: { ...BESIDE, ...props },
+  })
 }
 
 test('/git-pane opens the pane titled git-pane', async ($, on) => {

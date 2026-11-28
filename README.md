@@ -73,11 +73,11 @@ A workspace folder holding several repositories, or a project that names its sib
 
 Set these in the plugin's settings (the config menu in a terminal session).
 
-| Option | Default | What it does |
-| --- | --- | --- |
-| `pollSeconds` | `5` | How often the pane re-reads git status while it's open. |
-| `autoFetchMinutes` | `0` | Runs `git fetch --prune` on every listed repository this often while the pane is open. `0` turns it off. |
-| `scanChildRepos` | `true` | Also list repositories found directly inside the session's folder. |
+| Option             | Default | What it does                                                                                             |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------------- |
+| `pollSeconds`      | `5`     | How often the pane re-reads git status while it's open.                                                  |
+| `autoFetchMinutes` | `0`     | Runs `git fetch --prune` on every listed repository this often while the pane is open. `0` turns it off. |
+| `scanChildRepos`   | `true`  | Also list repositories found directly inside the session's folder.                                       |
 
 ## How actions run
 

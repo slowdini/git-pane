@@ -11,7 +11,14 @@ const GH_ENV = { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }
 
 type Check = { status?: string; conclusion?: string; state?: string }
 
-const FAILED = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR'])
+const FAILED = new Set([
+  'FAILURE',
+  'TIMED_OUT',
+  'CANCELLED',
+  'ACTION_REQUIRED',
+  'STARTUP_FAILURE',
+  'ERROR',
+])
 const PENDING = new Set(['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 'WAITING', 'REQUESTED'])
 
 /** Turns `gh pr view --json ...` output into what the pane shows. */
@@ -23,7 +30,9 @@ export function summarizePr(json: Record<string, unknown>): GitPanePr {
     // A check run has a status and, once completed, a conclusion; a commit
     // status has only a state.
     const outcome =
-      check.status && check.status !== 'COMPLETED' ? check.status : check.conclusion || check.state || ''
+      check.status && check.status !== 'COMPLETED'
+        ? check.status
+        : check.conclusion || check.state || ''
 
     if (FAILED.has(outcome)) checks.failed++
     else if (PENDING.has(outcome)) checks.pending++
@@ -36,7 +45,8 @@ export function summarizePr(json: Record<string, unknown>): GitPanePr {
     state: String(json.state ?? ''),
     isDraft: json.isDraft === true,
     url: String(json.url ?? ''),
-    review: typeof json.reviewDecision === 'string' && json.reviewDecision ? json.reviewDecision : null,
+    review:
+      typeof json.reviewDecision === 'string' && json.reviewDecision ? json.reviewDecision : null,
     checks,
   }
 }

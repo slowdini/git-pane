@@ -67,9 +67,7 @@ test('a rename keeps the path it came from', () => {
     ),
   )
 
-  expect(status.staged).toEqual([
-    { path: 'lib/new.ts', origPath: 'lib/old.ts', code: 'R' },
-  ])
+  expect(status.staged).toEqual([{ path: 'lib/new.ts', origPath: 'lib/old.ts', code: 'R' }])
 })
 
 test('unmerged paths are conflicts, not staged or unstaged', () => {
@@ -87,9 +85,7 @@ test('unmerged paths are conflicts, not staged or unstaged', () => {
 })
 
 test('a detached HEAD with no upstream', () => {
-  const status = parseStatus(
-    z('# branch.oid ' + HASH, '# branch.head (detached)'),
-  )
+  const status = parseStatus(z('# branch.oid ' + HASH, '# branch.head (detached)'))
 
   expect(status.branch).toEqual({
     head: null,
@@ -101,9 +97,7 @@ test('a detached HEAD with no upstream', () => {
 })
 
 test('a new repository before its first commit', () => {
-  const status = parseStatus(
-    z('# branch.oid (initial)', '# branch.head main', '? README.md'),
-  )
+  const status = parseStatus(z('# branch.oid (initial)', '# branch.head main', '? README.md'))
 
   expect(status.branch.oid).toBe(null)
   expect(status.branch.head).toBe('main')
@@ -111,9 +105,7 @@ test('a new repository before its first commit', () => {
 })
 
 test('ignored entries are left out', () => {
-  const status = parseStatus(
-    z('# branch.oid ' + HASH, '# branch.head main', '! dist/'),
-  )
+  const status = parseStatus(z('# branch.oid ' + HASH, '# branch.head main', '! dist/'))
 
   expect(status.untracked).toEqual([])
 })

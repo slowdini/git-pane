@@ -27,15 +27,23 @@ const added = atom({ plugin: 'git-pane', key: 'added' } as const, [], { shape: '
 const isOpen = atom({ plugin: 'git-pane', key: 'isOpen' } as const, false)
 const loaded = atom({ plugin: 'git-pane', key: 'loaded' } as const, false)
 const prs = atom({ plugin: 'git-pane', key: 'prs' } as const, {}, { shape: 'prs-1' })
-const confirms = atom({ plugin: 'git-pane', key: 'confirms' } as const, {}, {
-  shape: 'confirms-1',
-})
+const confirms = atom(
+  { plugin: 'git-pane', key: 'confirms' } as const,
+  {},
+  {
+    shape: 'confirms-1',
+  },
+)
 const drafts = atom({ plugin: 'git-pane', key: 'drafts' } as const, {}, { shape: 'drafts-1' })
 const resets = atom({ plugin: 'git-pane', key: 'resets' } as const, {}, { shape: 'resets-1' })
 const busy = atom({ plugin: 'git-pane', key: 'busy' } as const, {}, { shape: 'busy-1' })
-const notices = atom({ plugin: 'git-pane', key: 'notices' } as const, {}, {
-  shape: 'notices-2',
-})
+const notices = atom(
+  { plugin: 'git-pane', key: 'notices' } as const,
+  {},
+  {
+    shape: 'notices-2',
+  },
+)
 
 export function getRepos($: EngineInterface) {
   return read($, repos)

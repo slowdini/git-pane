@@ -272,7 +272,13 @@ export async function fetch($: EngineInterface, root: string) {
 }
 
 export async function pull($: EngineInterface, root: string) {
-  return act($, root, 'Pulling…', () => hookedGit($, root, 'pull'), `Pulled${await fromRemote($, root)}`)
+  return act(
+    $,
+    root,
+    'Pulling…',
+    () => hookedGit($, root, 'pull'),
+    `Pulled${await fromRemote($, root)}`,
+  )
 }
 
 /** Pushes the branch, or publishes it to a remote when it tracks none. */
@@ -312,7 +318,10 @@ export async function push($: EngineInterface, repo: GitPaneRepo) {
       remote = remotes.includes('origin') ? 'origin' : (remotes[0] ?? '')
 
       if (!remote) {
-        return { ok: false, message: 'This repo has no remote to publish to. Add one with git remote add.' }
+        return {
+          ok: false,
+          message: 'This repo has no remote to publish to. Add one with git remote add.',
+        }
       }
 
       return hookedGit($, repo.root, `push -u ${shellQuote(remote)} ${shellQuote(head)}`)

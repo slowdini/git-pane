@@ -88,7 +88,9 @@ function answer(world: FakeWorld, argv: readonly string[], cwd: string | undefin
   if (rest[0] === 'symbolic-ref') return ok(`origin/${world.defaultBranch ?? 'main'}\n`)
   if (rest[0] === 'remote') return ok((world.remotes ?? ['origin']).map(r => r + '\n').join(''))
   if (rest[0] === 'check-ref-format') {
-    return /\s|\.\.|^-/.test(rest[2] ?? '') ? fail('fatal: not a valid branch name') : ok(rest[2] + '\n')
+    return /\s|\.\.|^-/.test(rest[2] ?? '')
+      ? fail('fatal: not a valid branch name')
+      : ok(rest[2] + '\n')
   }
   if (['add', 'restore', 'reset', 'rm', 'fetch', 'stash', 'clean'].includes(rest[0] ?? '')) {
     return ok('')
@@ -106,7 +108,9 @@ function answerGh(world: FakeWorld, argv: readonly string[], cwd: string | undef
   if (argv[1] === 'pr' && argv[2] === 'view') {
     const pr = world.prs?.[cwd ?? '']
 
-    return pr ? ok(JSON.stringify(pr)) : { ...fail('no pull requests found for branch'), exitCode: 1 }
+    return pr
+      ? ok(JSON.stringify(pr))
+      : { ...fail('no pull requests found for branch'), exitCode: 1 }
   }
   if (argv[1] === 'pr' && argv[2] === 'create') return ok('')
 

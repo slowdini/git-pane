@@ -81,7 +81,13 @@ function mount($: TestEngine, surface: RenderSurface, bodyColumns = 60) {
   })
 }
 
-async function open($: TestEngine, on: On, world: FakeWorld, surface: RenderSurface = 'desktop', bodyColumns = 60) {
+async function open(
+  $: TestEngine,
+  on: On,
+  world: FakeWorld,
+  surface: RenderSurface = 'desktop',
+  bodyColumns = 60,
+) {
   const fake = machine(on, world)
   await $.session.start({ ...START, cwd: world.root })
   await $.command.run(RUN)
@@ -153,20 +159,37 @@ test('every zone draws in every state, in one order, on both surfaces', async ($
 })
 
 const HOLDING: [string, FakeWorld][] = [
-  ['a clean tree', { root: '/w/app', gh: 'ok', repos: { '/w/app': { status: branchRecords('main'), branches: ['main'] } } }],
+  [
+    'a clean tree',
+    {
+      root: '/w/app',
+      gh: 'ok',
+      repos: { '/w/app': { status: branchRecords('main'), branches: ['main'] } },
+    },
+  ],
   [
     'a detached HEAD',
     {
       root: '/w/app',
       gh: 'ok',
-      repos: { '/w/app': { status: ['# branch.oid ' + HASH, '# branch.head (detached)'], branches: ['main'] } },
+      repos: {
+        '/w/app': {
+          status: ['# branch.oid ' + HASH, '# branch.head (detached)'],
+          branches: ['main'],
+        },
+      },
     },
   ],
   [
     'a repository before its first commit',
     {
       root: '/w/app',
-      repos: { '/w/app': { status: ['# branch.oid (initial)', '# branch.head main', '? README.md'], branches: [] } },
+      repos: {
+        '/w/app': {
+          status: ['# branch.oid (initial)', '# branch.head main', '? README.md'],
+          branches: [],
+        },
+      },
     },
   ],
   ['gh missing', { ...WORLD, gh: 'missing' }],
@@ -206,7 +229,10 @@ test('a long error fits the status line in one line and shows whole in a toast',
 })
 
 test('a short error raises no toast', async ($, on) => {
-  const { fake, ui } = await open($, on, { ...WORLD, bashFails: { 'git pull': 'fatal: no remote' } })
+  const { fake, ui } = await open($, on, {
+    ...WORLD,
+    bashFails: { 'git pull': 'fatal: no remote' },
+  })
 
   await ui.press({ key: 'pull:/w/app' })
 
@@ -277,7 +303,10 @@ test('a branch that cannot have a PR says so in the slot', async ($, on) => {
     root: '/w/app',
     gh: 'ok',
     repos: {
-      '/w/app': { status: branchRecords('main', { upstream: 'origin/main', ahead: 0, behind: 0 }), branches: ['main'] },
+      '/w/app': {
+        status: branchRecords('main', { upstream: 'origin/main', ahead: 0, behind: 0 }),
+        branches: ['main'],
+      },
     },
   })
 
@@ -317,7 +346,10 @@ const PR_STATES: [string, FakeWorld][] = [
       root: '/w/app',
       gh: 'ok',
       repos: {
-        '/w/app': { status: branchRecords('main', { upstream: 'origin/main', ahead: 0, behind: 0 }), branches: ['main'] },
+        '/w/app': {
+          status: branchRecords('main', { upstream: 'origin/main', ahead: 0, behind: 0 }),
+          branches: ['main'],
+        },
       },
     },
   ],
@@ -344,7 +376,12 @@ for (const [name, world] of PR_STATES) {
 test('the detached HEAD shows on the sync line, not a line of its own', async ($, on) => {
   const { ui } = await open($, on, {
     root: '/w/app',
-    repos: { '/w/app': { status: ['# branch.oid ' + HASH, '# branch.head (detached)'], branches: ['main'] } },
+    repos: {
+      '/w/app': {
+        status: ['# branch.oid ' + HASH, '# branch.head (detached)'],
+        branches: ['main'],
+      },
+    },
   })
 
   expect((await ui.find({ key: 'sync:/w/app' }))?.text).toBe('detached at aaaaaaa')
@@ -354,7 +391,12 @@ test('the detached HEAD shows on the sync line, not a line of its own', async ($
 test('a repository before its first commit shows its branch in the picker', async ($, on) => {
   const { ui } = await open($, on, {
     root: '/w/app',
-    repos: { '/w/app': { status: ['# branch.oid (initial)', '# branch.head main', '? README.md'], branches: [] } },
+    repos: {
+      '/w/app': {
+        status: ['# branch.oid (initial)', '# branch.head main', '? README.md'],
+        branches: [],
+      },
+    },
   })
   const picker = await ui.find({ key: 'branch:/w/app' })
 
@@ -407,8 +449,12 @@ test('a discard question replaces the end of its row, with no box', async ($, on
 
   expect(row?.text).toContain('edited.ts')
   expect(row?.text).toContain("Can't be undone")
-  expect((await ui.find({ key: 'confirm:/w/app' }))?.props).toEqual(expect.objectContaining({ label: 'Discard', plain: true }))
-  expect((await ui.find({ key: 'cancel:/w/app' }))?.props).toEqual(expect.objectContaining({ label: 'Cancel', plain: true }))
+  expect((await ui.find({ key: 'confirm:/w/app' }))?.props).toEqual(
+    expect.objectContaining({ label: 'Discard', plain: true }),
+  )
+  expect((await ui.find({ key: 'cancel:/w/app' }))?.props).toEqual(
+    expect.objectContaining({ label: 'Cancel', plain: true }),
+  )
   await ui.unmount()
 })
 
@@ -421,8 +467,12 @@ test('at a very narrow width the question keeps the file name and both buttons',
 
   expect(row?.text).toContain('☐ todo.md')
   expect(row?.text).not.toContain("Can't be undone")
-  expect((await ui.find({ key: 'confirm:/w/app' }))?.props).toEqual(expect.objectContaining({ label: 'Delete', plain: true }))
-  expect((await ui.find({ key: 'cancel:/w/app' }))?.props).toEqual(expect.objectContaining({ label: 'Cancel', plain: true }))
+  expect((await ui.find({ key: 'confirm:/w/app' }))?.props).toEqual(
+    expect.objectContaining({ label: 'Delete', plain: true }),
+  )
+  expect((await ui.find({ key: 'cancel:/w/app' }))?.props).toEqual(
+    expect.objectContaining({ label: 'Cancel', plain: true }),
+  )
   await ui.unmount()
 })
 
@@ -434,8 +484,12 @@ test('a stash question takes the Changes header in place', async ($, on) => {
   const header = await ui.find({ key: 'section:/w/app:changes' })
 
   expect(header?.text).toContain('Stash all changes, untracked too?')
-  expect((await ui.find({ key: 'confirm:/w/app' }))?.props).toEqual(expect.objectContaining({ label: 'Stash', plain: true }))
-  expect((await ui.find({ key: 'cancel:/w/app' }))?.props).toEqual(expect.objectContaining({ label: 'Cancel', plain: true }))
+  expect((await ui.find({ key: 'confirm:/w/app' }))?.props).toEqual(
+    expect.objectContaining({ label: 'Stash', plain: true }),
+  )
+  expect((await ui.find({ key: 'cancel:/w/app' }))?.props).toEqual(
+    expect.objectContaining({ label: 'Cancel', plain: true }),
+  )
   await ui.unmount()
 })
 

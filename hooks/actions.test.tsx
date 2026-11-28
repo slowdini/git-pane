@@ -61,7 +61,12 @@ function mountPane($: TestEngine, surface: RenderSurface) {
 }
 
 /** Starts a session with the pane open and draws it on `surface`. */
-async function openPane($: TestEngine, on: On, world: FakeWorld, surface: RenderSurface = 'desktop') {
+async function openPane(
+  $: TestEngine,
+  on: On,
+  world: FakeWorld,
+  surface: RenderSurface = 'desktop',
+) {
   const fake = await startPane($, on, world)
 
   return { fake, ui: await mountPane($, surface) }
@@ -81,7 +86,9 @@ test('pressing a changed file stages it, and a staged one unstages it', async ($
     await ui.press({ key: 'unstage:/w/app:src/staged.ts' })
 
     expect(ran(fake.commands, '-C', '/w/app', 'add', '-A', '--', 'src/edited.ts')).toBe(true)
-    expect(ran(fake.commands, '-C', '/w/app', 'restore', '--staged', '--', 'src/staged.ts')).toBe(true)
+    expect(ran(fake.commands, '-C', '/w/app', 'restore', '--staged', '--', 'src/staged.ts')).toBe(
+      true,
+    )
     // Staging says nothing: the row moving is the answer.
     expect(await ui.find({ type: 'Text', text: /^✓/ })).toBeUndefined()
     await ui.unmount()
@@ -259,9 +266,7 @@ test('Push pushes a tracked branch and publishes an untracked one', async ($, on
   await ui.press({ key: 'push:/w/app/lib' })
 
   expect(fake.bash).toContain("cd '/w/app' && GIT_TERMINAL_PROMPT=0 git push")
-  expect(fake.bash).toContain(
-    "cd '/w/app/lib' && GIT_TERMINAL_PROMPT=0 git push -u 'origin' 'dev'",
-  )
+  expect(fake.bash).toContain("cd '/w/app/lib' && GIT_TERMINAL_PROMPT=0 git push -u 'origin' 'dev'")
   expect(fake.bash.some(c => c.includes('--force'))).toBe(false)
   expect(await ui.find({ type: 'Text', text: '✓ Published dev to origin' })).toBeDefined()
   await ui.unmount()
@@ -310,7 +315,10 @@ test('the status line sits between the sync buttons and the commit field', async
 })
 
 test('a done line stays through a quiet refresh and clears when the repo changes', async ($, on) => {
-  const world: FakeWorld = { ...WORLD, repos: { ...WORLD.repos, '/w/app': { ...WORLD.repos['/w/app']! } } }
+  const world: FakeWorld = {
+    ...WORLD,
+    repos: { ...WORLD.repos, '/w/app': { ...WORLD.repos['/w/app']! } },
+  }
   const { fake, ui } = await openPane($, on, world)
 
   await ui.press({ key: 'fetch:/w/app' })

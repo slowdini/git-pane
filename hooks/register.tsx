@@ -121,7 +121,7 @@ export const register: Register = (on, options) => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => renderPane($, e)).catch(($, e) =>
-    renderFailure($, e),
+  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => renderPane($, e)).catch(
+    ($, e) => renderFailure($, e),
   )
 }

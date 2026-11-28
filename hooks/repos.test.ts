@@ -42,10 +42,9 @@ function fakeIO(world: {
 }
 
 test('a single repository session lists just that repo', async () => {
-  const repos = await discoverRepos(
-    fakeIO({ root: '/w/app', repos: { '/w/app': '/w/app' } }),
-    { scanChildRepos: true },
-  )
+  const repos = await discoverRepos(fakeIO({ root: '/w/app', repos: { '/w/app': '/w/app' } }), {
+    scanChildRepos: true,
+  })
 
   expect(repos).toEqual([{ root: '/w/app', name: 'app', isSession: true }])
 })
@@ -131,10 +130,5 @@ test('directories from /add-dir and absolute or ~ settings entries are included 
     { scanChildRepos: true },
   )
 
-  expect(repos.map(r => r.root)).toEqual([
-    '/w/app',
-    '/w/docs',
-    '/w/lib',
-    '/Users/me/tools',
-  ])
+  expect(repos.map(r => r.root)).toEqual(['/w/app', '/w/docs', '/w/lib', '/Users/me/tools'])
 })
