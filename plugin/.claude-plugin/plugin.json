@@ -1,6 +1,6 @@
 {
   "name": "git-pane",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A git pane beside the chat: status, staging, commits, branches, push/pull and PRs across every repo in the session.",
   "author": {
     "name": "slowdini"
