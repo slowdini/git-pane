@@ -1,7 +1,8 @@
 // The one file that touches the mod's $.state: the engine reads each atom's
 // plugin and key from this file's own consts, so the rest go through here.
-import { atom, read, update } from 'claude-code'
+
 import type { EngineInterface } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 
 import type {
   GitPaneConfirm,

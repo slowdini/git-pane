@@ -1,7 +1,6 @@
 import { expect, test } from 'claude-code/testing'
-
-import { discoverRepos, resolvePath } from './repos'
 import type { RepoIO } from './repos'
+import { discoverRepos, resolvePath } from './repos'
 
 test('resolvePath joins, normalizes and expands ~', () => {
   expect(resolvePath('/a/b', 'c')).toBe('/a/b/c')

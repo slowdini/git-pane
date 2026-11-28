@@ -16,8 +16,8 @@ import type {
   GitPaneStatus,
 } from '../types'
 import { plural } from './git'
-import { BLANK, buttonCells, labelled, widthTier, wrapping } from './layout'
 import type { Tier } from './layout'
+import { BLANK, buttonCells, labelled, widthTier, wrapping } from './layout'
 import {
   closeNewBranch,
   commit,
@@ -85,8 +85,9 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
   if (!(await getLoaded($))) return <Text dimColor>Reading repositories…</Text>
 
   const list = await getRepos($)
+  const [first] = list
 
-  if (list.length === 0) {
+  if (!first) {
     return (
       <Box flexDirection="column">
         <Text dimColor>No git repositories in this session.</Text>
@@ -108,7 +109,7 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
     getConfirms($),
     getCreating($),
   ])
-  const repo = list.find(r => r.root === picked) ?? list.find(r => r.isSession) ?? list[0]!
+  const repo = list.find(r => r.root === picked) ?? list.find(r => r.isSession) ?? first
   const ctx: Ctx = {
     e,
     repo,

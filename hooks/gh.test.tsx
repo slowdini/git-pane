@@ -1,9 +1,8 @@
-import { expect, test } from 'claude-code/testing'
-import type { TestBody } from 'claude-code/testing'
 import type { On } from 'claude-code'
-
-import { branchRecords, machine } from './fake-machine'
+import type { TestBody } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
+import { branchRecords, machine } from './fake-machine'
 import { summarizePr } from './gh'
 
 const PR_JSON = {

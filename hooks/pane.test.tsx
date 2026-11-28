@@ -1,9 +1,8 @@
-import { expect, test } from 'claude-code/testing'
-import type { FoundElement, TestBody } from 'claude-code/testing'
 import type { RenderSurface } from 'claude-code'
-
-import { HASH, branchRecords, changed, machine } from './fake-machine'
+import type { FoundElement, TestBody } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
+import { branchRecords, changed, HASH, machine } from './fake-machine'
 
 const PROPS = {
   title: 'Git',
@@ -260,15 +259,17 @@ test('a row too long for the pane is cut at its end: the directory first, then t
   // 40 columns leave 36 for the label, past the 3-column letter and a gap.
   const regular = await mount($, 'terminal', { bodyColumns: 40 })
   const deepRow = (await regular.find({ key: `file:/w/app:${deep}x.ts` }))?.text ?? ''
+  const deepLabel = `☐ x.ts  ${deep}`
 
-  expect(deepRow).toBe(`☐ x.ts  ${deep}`.slice(0, 35) + '…')
+  expect(deepRow).toBe(`${deepLabel.slice(0, 35)}…`)
   expect([...deepRow]).toHaveLength(36)
   await regular.unmount()
 
   const narrow = await mount($, 'terminal', { bodyColumns: 30 })
+  const longLabel = `☐ ${long}`
 
   expect((await narrow.find({ key: `file:/w/app:${long}` }))?.text).toBe(
-    `☐ ${long}`.slice(0, 25) + '…',
+    `${longLabel.slice(0, 25)}…`,
   )
   await narrow.unmount()
 })
@@ -430,7 +431,7 @@ test('a detached HEAD says where it points under the branch row', async ($, on) 
     root: '/w/app',
     repos: {
       '/w/app': {
-        status: ['# branch.oid ' + HASH, '# branch.head (detached)'],
+        status: [`# branch.oid ${HASH}`, '# branch.head (detached)'],
         branches: ['main'],
       },
     },

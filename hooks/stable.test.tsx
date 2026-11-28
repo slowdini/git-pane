@@ -1,12 +1,12 @@
 // The pane holds its shape: every zone draws in every state, at a fixed height
 // for its width tier, so a change of state swaps what a zone shows and never
 // moves what is below it.
-import { expect, test } from 'claude-code/testing'
-import type { FoundElement, TestBody } from 'claude-code/testing'
-import type { On, RenderSurface } from 'claude-code'
 
-import { HASH, branchRecords, changed, machine } from './fake-machine'
+import type { On, RenderSurface } from 'claude-code'
+import type { FoundElement, TestBody } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
+import { branchRecords, changed, HASH, machine } from './fake-machine'
 
 const NBSP = ' '
 
@@ -174,7 +174,7 @@ const HOLDING: [string, FakeWorld][] = [
       gh: 'ok',
       repos: {
         '/w/app': {
-          status: ['# branch.oid ' + HASH, '# branch.head (detached)'],
+          status: [`# branch.oid ${HASH}`, '# branch.head (detached)'],
           branches: ['main'],
         },
       },
@@ -378,7 +378,7 @@ test('the detached HEAD shows on the sync line, not a line of its own', async ($
     root: '/w/app',
     repos: {
       '/w/app': {
-        status: ['# branch.oid ' + HASH, '# branch.head (detached)'],
+        status: [`# branch.oid ${HASH}`, '# branch.head (detached)'],
         branches: ['main'],
       },
     },

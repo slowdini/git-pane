@@ -158,8 +158,8 @@ function sectionHeader(
   const isNarrow = tier === 'narrow'
   const asked =
     id === 'changes' && (pending?.action === 'stash' || pending?.action === 'pop') ? pending : null
-  let left
-  let right
+  let left: JSX.Element
+  let right: JSX.Element | null
 
   if (asked) {
     const [question, verb] =

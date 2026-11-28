@@ -1,9 +1,8 @@
-import { expect, test } from 'claude-code/testing'
-import type { TestBody } from 'claude-code/testing'
 import type { On, RenderSurface } from 'claude-code'
-
-import { branchRecords, changed, machine } from './fake-machine'
+import type { TestBody } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
+import { branchRecords, changed, machine } from './fake-machine'
 
 const WORLD: FakeWorld = {
   root: '/w/app',

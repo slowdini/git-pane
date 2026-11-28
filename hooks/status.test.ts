@@ -3,14 +3,14 @@ import { expect, test } from 'claude-code/testing'
 import { parseStatus } from './status'
 
 // `git status --porcelain=v2 --branch -z` output: every record ends in NUL.
-const z = (...records: string[]) => records.map(r => r + '\0').join('')
+const z = (...records: string[]) => records.map(r => `${r}\0`).join('')
 
 const HASH = 'a'.repeat(40)
 
 test('a clean branch tracking its upstream', () => {
   const status = parseStatus(
     z(
-      '# branch.oid ' + HASH,
+      `# branch.oid ${HASH}`,
       '# branch.head main',
       '# branch.upstream origin/main',
       '# branch.ab +2 -1',
@@ -33,7 +33,7 @@ test('a clean branch tracking its upstream', () => {
 test('staged, unstaged and untracked files land in their own lists', () => {
   const status = parseStatus(
     z(
-      '# branch.oid ' + HASH,
+      `# branch.oid ${HASH}`,
       '# branch.head feature',
       `1 M. N... 100644 100644 100644 ${HASH} ${HASH} src/staged.ts`,
       `1 .M N... 100644 100644 100644 ${HASH} ${HASH} src/edited.ts`,
@@ -60,7 +60,7 @@ test('staged, unstaged and untracked files land in their own lists', () => {
 test('a rename keeps the path it came from', () => {
   const status = parseStatus(
     z(
-      '# branch.oid ' + HASH,
+      `# branch.oid ${HASH}`,
       '# branch.head main',
       `2 R. N... 100644 100644 100644 ${HASH} ${HASH} R100 lib/new.ts`,
       'lib/old.ts',
@@ -73,7 +73,7 @@ test('a rename keeps the path it came from', () => {
 test('unmerged paths are conflicts, not staged or unstaged', () => {
   const status = parseStatus(
     z(
-      '# branch.oid ' + HASH,
+      `# branch.oid ${HASH}`,
       '# branch.head main',
       `u UU N... 100644 100644 100644 100644 ${HASH} ${HASH} ${HASH} app.ts`,
     ),
@@ -85,7 +85,7 @@ test('unmerged paths are conflicts, not staged or unstaged', () => {
 })
 
 test('a detached HEAD with no upstream', () => {
-  const status = parseStatus(z('# branch.oid ' + HASH, '# branch.head (detached)'))
+  const status = parseStatus(z(`# branch.oid ${HASH}`, '# branch.head (detached)'))
 
   expect(status.branch).toEqual({
     head: null,
@@ -105,7 +105,7 @@ test('a new repository before its first commit', () => {
 })
 
 test('ignored entries are left out', () => {
-  const status = parseStatus(z('# branch.oid ' + HASH, '# branch.head main', '! dist/'))
+  const status = parseStatus(z(`# branch.oid ${HASH}`, '# branch.head main', '! dist/'))
 
   expect(status.untracked).toEqual([])
 })
