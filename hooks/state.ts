@@ -19,8 +19,9 @@ const prereqs = atom(
   { git: 'ok', gh: 'ok' },
   { shape: 'prereqs-1' },
 )
-const collapsed = atom({ plugin: 'git-pane', key: 'collapsed' } as const, [], {
-  shape: 'collapsed-1',
+const active = atom({ plugin: 'git-pane', key: 'active' } as const, '')
+const creating = atom({ plugin: 'git-pane', key: 'creating' } as const, [], {
+  shape: 'creating-1',
 })
 const added = atom({ plugin: 'git-pane', key: 'added' } as const, [], { shape: 'added-1' })
 const isOpen = atom({ plugin: 'git-pane', key: 'isOpen' } as const, false)
@@ -29,9 +30,10 @@ const confirms = atom({ plugin: 'git-pane', key: 'confirms' } as const, {}, {
   shape: 'confirms-1',
 })
 const drafts = atom({ plugin: 'git-pane', key: 'drafts' } as const, {}, { shape: 'drafts-1' })
+const resets = atom({ plugin: 'git-pane', key: 'resets' } as const, {}, { shape: 'resets-1' })
 const busy = atom({ plugin: 'git-pane', key: 'busy' } as const, {}, { shape: 'busy-1' })
 const notices = atom({ plugin: 'git-pane', key: 'notices' } as const, {}, {
-  shape: 'notices-1',
+  shape: 'notices-2',
 })
 
 export function getRepos($: EngineInterface) {
@@ -50,14 +52,25 @@ export function setPrereqs($: EngineInterface, tools: GitPanePrereqs) {
   return update($, prereqs, () => tools)
 }
 
-export function getCollapsed($: EngineInterface) {
-  return read($, collapsed)
+export function getActive($: EngineInterface) {
+  return read($, active)
 }
 
-export function toggleCollapsed($: EngineInterface, root: string) {
-  return update($, collapsed, roots =>
-    roots.includes(root) ? roots.filter(r => r !== root) : [...roots, root],
-  )
+export function setActive($: EngineInterface, root: string) {
+  return update($, active, () => root)
+}
+
+export function getCreating($: EngineInterface) {
+  return read($, creating)
+}
+
+/** Opens or closes `root`'s new-branch field. */
+export function setCreating($: EngineInterface, root: string, isOpen: boolean) {
+  return update($, creating, roots => {
+    const rest = roots.filter(r => r !== root)
+
+    return isOpen ? [...rest, root] : rest
+  })
 }
 
 export function getAdded($: EngineInterface) {
@@ -76,12 +89,44 @@ export function setIsOpen($: EngineInterface, value: boolean) {
   return update($, isOpen, () => value)
 }
 
-export function getDrafts($: EngineInterface) {
-  return read($, drafts)
+// The fields' text as typed, beside `drafts`: the pane is drawn from this
+// copy, which subscribes the drawing to nothing, because a redraw on every
+// keystroke hands desktop a new value and it re-seats the field, flashing
+// its focus ring.
+const typed = new Map<string, string>()
+
+/** Fills the typed copy from `drafts`, which outlives a reload of this code. */
+export async function loadDrafts($: EngineInterface) {
+  const all = await read($, drafts)
+
+  typed.clear()
+  for (const [field, text] of Object.entries(all)) typed.set(field, text)
+}
+
+/** What a field holds as typed. Reading it never redraws the pane. */
+export function getDraft(field: string): string {
+  return typed.get(field) ?? ''
 }
 
 export function setDraft($: EngineInterface, field: string, text: string) {
+  typed.set(field, text)
+
   return update($, drafts, all => ({ ...all, [field]: text }))
+}
+
+/** How many times each field was cleared, by field key; part of its Input's key. */
+export function getResets($: EngineInterface) {
+  return read($, resets)
+}
+
+/**
+ * Empties a field and draws it afresh under a new key. A surface keeps what
+ * was typed until it is handed a different value, and the drawn value may
+ * still be the empty one from before the typing.
+ */
+export async function clearDraft($: EngineInterface, field: string) {
+  await setDraft($, field, '')
+  await update($, resets, all => ({ ...all, [field]: (all[field] ?? 0) + 1 }))
 }
 
 export function getBusy($: EngineInterface) {

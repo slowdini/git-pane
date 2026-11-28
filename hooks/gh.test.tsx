@@ -81,20 +81,55 @@ async function open($: Parameters<TestBody>[0], on: On, world: FakeWorld) {
   return { fake, ui }
 }
 
-test("the branch's PR shows with its review and checks", async ($, on) => {
+test("the branch's PR shows with its state, checks and review", async ($, on) => {
   const { ui } = await open($, on, { ...WORLD, prs: { '/w/app': PR_JSON } })
 
   const link = await ui.find({ type: 'Link' })
+  const color = async (shown: string) =>
+    (await ui.findAll({ type: 'Text' })).find(el => el.text === shown)?.props
+
   expect(link?.props.href).toBe('https://github.com/o/app/pull/12')
-  expect(link?.text).toContain('#12')
-  expect(await ui.find({ type: 'Text', text: /✗ 2 failed/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Approved/ })).toBeDefined()
+  // The kit's text for a Link holds its href too; the shown part is its children.
+  expect(link?.text).toContain('#12 Parse renames')
+  expect((await ui.find({ type: 'Text', text: /^#12$/ }))?.props.weight).toBe('semibold')
+  expect(await color('Open')).toEqual(expect.objectContaining({ color: 'success' }))
+  expect(await color('✓ 2')).toEqual(expect.objectContaining({ color: 'success' }))
+  expect(await color('✗ 2')).toEqual(expect.objectContaining({ color: 'error' }))
+  expect(await color('⋯ 2')).toEqual(expect.objectContaining({ color: 'warning' }))
+  expect(await color('Approved')).toEqual(expect.objectContaining({ dimColor: true }))
   await ui.unmount()
+})
+
+test('a wide pane keeps the PR summary on the link row; a regular one puts it below', async ($, on) => {
+  const world = { ...WORLD, prs: { '/w/app': PR_JSON } }
+  const wide = await open($, on, world)
+
+  expect((await wide.ui.find({ key: 'pr:/w/app' }))?.props.flexDirection).not.toBe('column')
+  await wide.ui.unmount()
+
+  const regular = await $.ui.mount({
+    plugin: 'git-pane',
+    component: 'Pane',
+    requestId: 'git-pane',
+    surface: 'desktop',
+    props: {
+      title: 'Git',
+      isFocused: false,
+      bodyColumns: 45,
+      placement: 'dock',
+      scroll: { offset: 0, bodyRows: 60 },
+      view: {},
+    },
+  })
+
+  expect((await regular.find({ key: 'pr:/w/app' }))?.props.flexDirection).toBe('column')
+  await regular.unmount()
 })
 
 test('a published branch with no PR offers Create PR, which opens the browser', async ($, on) => {
   const { fake, ui } = await open($, on, WORLD)
 
+  expect((await ui.find({ key: 'create-pr:/w/app' }))?.props.label).toBe('+ Create PR')
   await ui.press({ key: 'create-pr:/w/app' })
 
   expect(fake.commands.some(c => c.join(' ') === 'gh pr create --web')).toBe(true)
