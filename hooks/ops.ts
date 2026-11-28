@@ -82,10 +82,14 @@ export function bashOutput(text: string): string {
   return kept.slice(-6).join('\n') || 'The command failed.'
 }
 
+/** An error longer than this, or of more than one line, is also shown whole in a toast. */
+const STATUS_LINE_CHARS = 70
+
 /**
  * Runs one action on a repository: one at a time per repository, its label
  * shown while it runs, then a refresh, then its status line: `done` (read
- * once it succeeded) or the failure.
+ * once it succeeded) or the failure. The label stays until that line is set,
+ * so the status line never blanks between them.
  */
 async function act(
   $: EngineInterface,
@@ -105,23 +109,30 @@ async function act(
   await setBusy($, root, label)
   await setNotice($, root, null)
 
-  let outcome: Outcome
-
   try {
-    outcome = await action()
+    let outcome: Outcome
+
+    try {
+      outcome = await action()
+    } finally {
+      await refresh($)
+    }
+
+    // Set after the refresh, so reading the action's own change doesn't clear it.
+    if (!outcome.ok) {
+      await setNotice($, root, { kind: 'error', text: outcome.message })
+
+      if (outcome.message.includes('\n') || outcome.message.length > STATUS_LINE_CHARS) {
+        $.ui.toast(outcome.message, { timeoutMs: 10_000 })
+      }
+    } else if (done) {
+      await setNotice($, root, { kind: 'done', text: typeof done === 'string' ? done : done() })
+    }
+
+    return outcome.ok
   } finally {
     await setBusy($, root, null)
-    await refresh($)
   }
-
-  // Set after the refresh, so reading the action's own change doesn't clear it.
-  if (!outcome.ok) {
-    await setNotice($, root, { kind: 'error', text: outcome.message })
-  } else if (done) {
-    await setNotice($, root, { kind: 'done', text: typeof done === 'string' ? done : done() })
-  }
-
-  return outcome.ok
 }
 
 /** The repository at `root` as the pane last read it. */

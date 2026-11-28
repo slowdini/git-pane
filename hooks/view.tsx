@@ -1,7 +1,9 @@
 // The pane: one repository at a time, its zones always in one order (header,
 // sync buttons, status line, commit field, file sections), fitted to the
-// width it is given. Every color is a theme key, so the pane follows the
-// person's Claude theme on each surface.
+// width it is given. Every zone draws in every state, at a fixed height for
+// its width tier: a change of state swaps what a zone shows, never adds or
+// drops a line, so nothing below it moves. Every color is a theme key, so the
+// pane follows the person's Claude theme on each surface.
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import type {
@@ -14,7 +16,7 @@ import type {
   GitPaneStatus,
 } from '../types'
 import { plural } from './git'
-import { labelled, widthTier, wrapping } from './layout'
+import { BLANK, buttonCells, labelled, widthTier, wrapping } from './layout'
 import type { Tier } from './layout'
 import {
   closeNewBranch,
@@ -36,6 +38,7 @@ import {
   getConfirms,
   getCreating,
   getDraft,
+  getLoaded,
   getNotices,
   getPrereqs,
   getPrs,
@@ -79,6 +82,8 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
     )
   }
 
+  if (!(await getLoaded($))) return <Text dimColor>Reading repositories…</Text>
+
   const list = await getRepos($)
 
   if (list.length === 0) {
@@ -118,27 +123,30 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
     isCreating: creating.includes(repo.root),
   }
   const status = repo.status
-  const ghHint =
+  // The hint in two parts, for the PR slot's two lines below wide.
+  const ghHint: GhHint | null =
     tools.gh === 'missing'
-      ? 'Install the GitHub CLI (gh) to see pull requests here.'
+      ? ['Install the GitHub CLI (gh)', 'to see pull requests here.']
       : tools.gh === 'signed-out'
-        ? 'Run gh auth login to see pull requests here.'
+        ? ['Run gh auth login', 'to see pull requests here.']
         : null
 
   return (
     <Box flexDirection="column" gap={1}>
-      {header($, ctx, list)}
+      {header($, ctx, list, ghHint)}
       {status && actionBar($, ctx, status.branch)}
       {statusLine($, ctx)}
       {status && commitComposer($, ctx, status)}
       {status && sections($, ctx, status)}
-      {ghHint && <Text dimColor>{ghHint}</Text>}
     </Box>
   )
 }
 
+/** Why the pane can't show pull requests, as the PR slot's two lines. */
+type GhHint = readonly [string, string]
+
 /** The repository, its branch, where it stands against its upstream, and its PR. */
-function header($: EngineInterface, ctx: Ctx, list: GitPaneRepo[]) {
+function header($: EngineInterface, ctx: Ctx, list: GitPaneRepo[], ghHint: GhHint | null) {
   const { e, repo, tier } = ctx
   const { Box, Select, Text } = $.ui.resolve(e)
   const status = repo.status
@@ -160,30 +168,28 @@ function header($: EngineInterface, ctx: Ctx, list: GitPaneRepo[]) {
       )}
       {status && branchControls($, ctx, status.branch)}
       {status && (
-        <Text dimColor size="footnote" tabular wrap="truncate-end">
-          {syncText(status.branch)}
-        </Text>
+        <Box key={`sync:${repo.root}`}>
+          <Text dimColor size="footnote" tabular wrap="truncate-end">
+            {syncText(status.branch)}
+          </Text>
+        </Box>
       )}
-      {ctx.pr && prRow($, ctx, ctx.pr)}
-      {repo.error && (
-        <Text color="error" maxLines={3}>
-          {repo.error}
-        </Text>
-      )}
+      {status && prSlot($, ctx, ghHint)}
     </Box>
   )
 }
 
-/** The branch picker and `+ New`, or the new-branch field while it is open. */
+/** The branch picker and `+ New`, or in the same row the new-branch field while it is open. */
 function branchControls($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
   const { e, repo, tier } = ctx
-  const { Box, Button, Input, Select, Text } = $.ui.resolve(e)
+  const { Box, Button, Input, Select } = $.ui.resolve(e)
   const root = repo.root
   const field = `new-branch:${root}`
+  const row = `branch-row:${root}`
 
   if (ctx.isCreating) {
     return (
-      <Box justifyContent="space-between" gap={1}>
+      <Box key={row} justifyContent="space-between" gap={1}>
         <Input
           key={field}
           label="New branch"
@@ -199,31 +205,34 @@ function branchControls($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
   }
 
   const head = branch.head
+  // Before its first commit a repository lists no branches, but HEAD names one.
+  const names = repo.branches.length > 0 ? repo.branches : head ? [head] : []
 
   return (
-    <Box flexDirection="column">
-      <Box justifyContent="space-between" gap={1}>
-        {repo.branches.length > 0 && (
-          // Select refuses an empty list: a repository has no branches before its first commit.
-          <Select
-            key={`branch:${root}`}
-            {...labelled(tier, 'Branch')}
-            options={repo.branches.map(name => ({ value: name }))}
-            {...(head ? { value: head } : {})}
-            onSelect={name => {
-              if (name !== head) void switchBranch($, root, name)
-            }}
-          />
-        )}
-        <Button key={`create-branch:${root}`} plain dimColor label="+ New" onPress={() => openNewBranch($, root)} />
-      </Box>
-      {!head && <Text dimColor>{`detached at ${branch.oid?.slice(0, 7) ?? '?'}`}</Text>}
+    <Box key={row} justifyContent="space-between" gap={1}>
+      {names.length > 0 && (
+        // Select refuses an empty list.
+        <Select
+          key={`branch:${root}`}
+          {...labelled(tier, 'Branch')}
+          options={names.map(name => ({ value: name }))}
+          {...(head ? { value: head } : {})}
+          onSelect={name => {
+            if (name !== head) void switchBranch($, root, name)
+          }}
+        />
+      )}
+      <Button key={`create-branch:${root}`} plain dimColor label="+ New" onPress={() => openNewBranch($, root)} />
     </Box>
   )
 }
 
-/** `↑2 ↓1 · origin/main`, `✓ up to date · origin/main`, or `not published`. */
+/**
+ * `↑2 ↓1 · origin/main`, `✓ up to date · origin/main`, `not published`, or
+ * where a detached HEAD points.
+ */
 function syncText(branch: GitPaneBranch): string {
+  if (!branch.head) return `detached at ${branch.oid?.slice(0, 7) ?? '?'}`
   if (!branch.upstream) return 'not published'
 
   const counts = [branch.ahead > 0 && `↑${branch.ahead}`, branch.behind > 0 && `↓${branch.behind}`]
@@ -233,18 +242,52 @@ function syncText(branch: GitPaneBranch): string {
   return `${counts || '✓ up to date'} · ${branch.upstream}`
 }
 
-/** The branch's PR as a link and a summary, or `+ Create PR`. */
-function prRow($: EngineInterface, ctx: Ctx, info: GitPanePrInfo) {
+/**
+ * The branch's PR, drawn in every state at one height for the tier: one line
+ * at wide, two below it. A PR is its link and summary; otherwise the slot says
+ * why there is none (gh missing, still asking, no PR) and offers `+ Create PR`.
+ */
+function prSlot($: EngineInterface, ctx: Ctx, ghHint: GhHint | null) {
   const { e, repo, tier } = ctx
-  const { Box, Button, Link, Text } = $.ui.resolve(e)
+  const { Box, Button, Text } = $.ui.resolve(e)
+  const key = `pr:${repo.root}`
+  const info = ctx.pr
+  const isWide = tier === 'wide'
 
-  if (info.kind === 'none') {
-    return info.canCreate ? (
-      <Button key={`create-pr:${repo.root}`} plain dimColor label="+ Create PR" onPress={() => createPr($, repo.root)} />
-    ) : null
-  }
+  if (!ghHint && info?.kind === 'pr') return prRow($, ctx, info.pr)
 
-  const pr = info.pr
+  const [first, second] = ghHint
+    ? isWide
+      ? [ghHint.join(' '), null]
+      : ghHint
+    : [info ? 'No pull request' : '⋯ Checking for a pull request', null]
+  const line = (
+    <Box justifyContent="space-between" gap={1}>
+      <Text dimColor wrap="truncate-end">
+        {first}
+      </Text>
+      {!ghHint && info?.kind === 'none' && info.canCreate && (
+        <Button key={`create-pr:${repo.root}`} plain dimColor label="+ Create PR" onPress={() => createPr($, repo.root)} />
+      )}
+    </Box>
+  )
+
+  if (isWide) return <Box key={key}>{line}</Box>
+
+  return (
+    <Box key={key} flexDirection="column">
+      {line}
+      <Text dimColor wrap="truncate-end">
+        {second ?? BLANK}
+      </Text>
+    </Box>
+  )
+}
+
+/** The branch's PR as a link and a summary: one row at wide, two below it. */
+function prRow($: EngineInterface, ctx: Ctx, pr: GitPanePr) {
+  const { e, repo, tier } = ctx
+  const { Box, Link, Text } = $.ui.resolve(e)
   const isWide = tier === 'wide'
 
   return (
@@ -300,6 +343,13 @@ function prSummary($: EngineInterface, ctx: Ctx, pr: GitPanePr, isAfterLink: boo
   )
 }
 
+/**
+ * Room Pull keeps for its label with a count (`Pull ↓9`): the terminal's
+ * brackets, and desktop's hotkey badge besides. Push is last in its row, so
+ * its label can grow without moving anything.
+ */
+const PULL_CELLS = buttonCells('Pull ↓9', false) + 2
+
 /** Fetch, Pull and Push, with the counts in the labels. None is primary. */
 function actionBar($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
   const { e, repo, tier } = ctx
@@ -311,32 +361,57 @@ function actionBar($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
   return (
     <Box key={`actions:${root}`} gap={1} {...wrapping(tier)}>
       <Button key={`fetch:${root}`} hotkey="f" label="Fetch" onPress={() => fetch($, root)} />
-      <Button key={`pull:${root}`} hotkey="p" label={pullLabel} onPress={() => pull($, root)} />
+      <Box minWidth={PULL_CELLS}>
+        <Button key={`pull:${root}`} hotkey="p" label={pullLabel} onPress={() => pull($, root)} />
+      </Box>
       <Button key={`push:${root}`} hotkey="u" label={pushLabel} onPress={() => push($, repo)} />
     </Box>
   )
 }
 
-/** The one line saying what is running, what just worked, or what failed. */
+/**
+ * The one line saying what is running, what failed, or what just worked; a
+ * blank line when there's nothing to say, so it never comes and goes. An error
+ * is cut to this line: a long one is also shown whole in a toast.
+ */
 function statusLine($: EngineInterface, ctx: Ctx) {
-  const { Text } = $.ui.resolve(ctx.e)
-
-  if (ctx.busy) return <Text color="suggestion">{`⋯ ${ctx.busy}`}</Text>
-  if (!ctx.notice) return null
-
-  return ctx.notice.kind === 'error' ? (
-    <Text color="error" maxLines={3}>
-      {`✗ ${ctx.notice.text}`}
+  const { Box, Text } = $.ui.resolve(ctx.e)
+  const notice = ctx.notice
+  const error = notice?.kind === 'error' ? notice.text : ctx.repo.error
+  const line = ctx.busy ? (
+    <Text color="suggestion" wrap="truncate-end">
+      {`⋯ ${ctx.busy}`}
+    </Text>
+  ) : error ? (
+    <Text color="error" wrap="truncate-end">
+      {`✗ ${oneLine(error)}`}
+    </Text>
+  ) : notice ? (
+    <Text color="success" wrap="truncate-end">
+      {`✓ ${notice.text}`}
     </Text>
   ) : (
-    <Text color="success">{`✓ ${ctx.notice.text}`}</Text>
+    <Text>{BLANK}</Text>
   )
+
+  return <Box key={`status:${ctx.repo.root}`}>{line}</Box>
+}
+
+/** A message's lines run together, for a line that can't wrap. */
+function oneLine(text: string): string {
+  return text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /**
- * The commit message field. Desktop draws the field's own Commit button; every
- * other surface shows the field unframed, so it gets a primary Commit button.
- * A commit clears the field under a new key (`message:<root>#1`).
+ * The commit message field and one line under it. Desktop draws the field's
+ * own Commit button, so its line says what is staged; every other surface
+ * shows the field unframed, so its line is a primary Commit button once
+ * something is staged. A commit clears the field under a new key
+ * (`message:<root>#1`).
  */
 function commitComposer($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
   const { e, repo } = ctx
@@ -347,7 +422,7 @@ function commitComposer($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
   const staged = status.staged.length
 
   return (
-    <Box flexDirection="column">
+    <Box key={`composer:${root}`} flexDirection="column">
       <Input
         key={cleared > 0 ? `${field}#${cleared}` : field}
         placeholder="Commit message"
@@ -360,17 +435,22 @@ function commitComposer($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
           await commit($, root, message)
         }}
       />
-      {staged === 0 && <Text dimColor>Stage files to commit</Text>}
-      {staged > 0 && e.surface !== 'desktop' && (
-        <Button
-          key={`commit:${root}`}
-          hotkey="c"
-          // One primary at a time: an open question's verb takes it.
-          {...(ctx.pending ? {} : { variant: 'primary' as const })}
-          label={`Commit ${plural(staged, 'file')}`}
-          onPress={() => commitDraft($, root)}
-        />
-      )}
+      <Box key={`composer-line:${root}`}>
+        {staged === 0 ? (
+          <Text dimColor>Stage files to commit</Text>
+        ) : e.surface === 'desktop' ? (
+          <Text dimColor>{`${plural(staged, 'file')} staged`}</Text>
+        ) : (
+          <Button
+            key={`commit:${root}`}
+            hotkey="c"
+            // While a question waits, nothing else is primary: answering it comes first.
+            {...(ctx.pending ? {} : { variant: 'primary' as const })}
+            label={`Commit ${plural(staged, 'file')}`}
+            onPress={() => commitDraft($, root)}
+          />
+        )}
+      </Box>
     </Box>
   )
 }

@@ -23,6 +23,7 @@ Read the design system before changing how the pane looks or is laid out. That i
 - zones, controls, colors, spacing, glyphs and width tiers in `hooks/view.tsx`
 - file sections in `hooks/sections.tsx`
 - width handling in `hooks/layout.ts`
+- anything that makes part of the pane appear, disappear or change height. Every zone keeps its place and height in every state; the design system's *Hold the space* principle says how, and `hooks/stable.test.tsx` checks it.
 
 Mods draw differently on each surface. Check the verification table before relying on a control or prop. If the table doesn't cover it, first try it in a throwaway session mod, and never commit that mod. The plugin-authoring skill covers how to make one. Then add the result to the table.
 
