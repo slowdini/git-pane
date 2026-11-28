@@ -50,6 +50,16 @@ claude plugin install git-pane --marketplace slowdini/git-pane
 
 In the desktop app, click **+** next to the prompt box, then **Plugins** > **Add marketplace**, enter `slowdini/git-pane`, then **Add plugin**.
 
+## Updates
+
+The plugin installs from the latest release, and each release is listed on the repository's [Releases page](https://github.com/slowdini/git-pane/releases).
+
+Claude Code doesn't update plugins from this marketplace automatically unless you turn that on. To turn it on, open `/plugin` in a session and enable auto-update for the `git-pane` marketplace on its Marketplaces tab. To update by hand, run this from a shell, then restart Claude Code:
+
+```bash
+claude plugin update git-pane@git-pane
+```
+
 ## Use
 
 Run `/git-pane` to open the pane. In the desktop app you can also click **git** beside the message box, or right-click the conversation and choose **Open git pane**. If you leave the pane open, it opens again in your next session. Close it with its close button to stop that.
@@ -113,6 +123,8 @@ The checks also run on their own:
 Typechecking needs the type declarations Claude Code writes to `.claude-plugin/types/` when it loads the mod, for example from `claude --plugin-dir`. Until then, the hooks skip the typecheck. CI can't load the mod, so it doesn't typecheck.
 
 To run it from a checkout, start Claude Code with `claude --plugin-dir /path/to/git-pane`. Adding the folder as a local marketplace doesn't run your checkout: the marketplace entry always installs the plugin from the `main` branch on GitHub.
+
+Open pull requests against `dev`, the default branch. A release merges `dev` into `main`, which is what installers get. [RELEASE.md](RELEASE.md) covers how to cut one.
 
 ## License
 
