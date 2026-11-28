@@ -13,6 +13,7 @@ import {
   getPrs,
   getRepos,
   setIsOpen,
+  setLoaded,
   setNotice,
   setPrereqs,
   setPrs,
@@ -63,8 +64,10 @@ async function readAll($: EngineInterface): Promise<void> {
     if (tools.git === 'missing') return
 
     const refs = await discoverRepos(repoIO($), config)
-    const next = await Promise.all(refs.map(ref => readRepo($, ref)))
     const previous = await getRepos($)
+    const next = (await Promise.all(refs.map(ref => readRepo($, ref)))).map(repo =>
+      keepLastRead(repo, previous),
+    )
 
     // Every write redraws the pane, so leave an unchanged value alone.
     if (JSON.stringify(next) === JSON.stringify(previous)) return
@@ -73,7 +76,21 @@ async function readAll($: EngineInterface): Promise<void> {
     await clearStaleDone($, previous, next)
   } catch (error) {
     $.ui.log(`git-pane: refresh failed: ${String(error)}`, { to: 'debug' })
+  } finally {
+    await setLoaded($)
   }
+}
+
+/**
+ * A read that failed keeps what the last good read saw, with the error added,
+ * so the pane holds its shape and says what went wrong on its status line.
+ */
+function keepLastRead(repo: GitPaneRepo, previous: GitPaneRepo[]): GitPaneRepo {
+  if (repo.status || !repo.error) return repo
+
+  const last = previous.find(p => p.root === repo.root)
+
+  return last?.status ? { ...last, error: repo.error } : repo
 }
 
 /** Drops the done line of each repository that changed since it was set. */

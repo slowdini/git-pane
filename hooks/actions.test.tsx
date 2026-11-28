@@ -199,7 +199,7 @@ test("a failed commit keeps the message and shows git's output", async ($, on) =
 
   expect(fake.bash.some(c => c.includes('git commit'))).toBe(true)
   expect(error?.text.startsWith('✗ ')).toBe(true)
-  expect(error?.props).toEqual(expect.objectContaining({ color: 'error', maxLines: 3 }))
+  expect(error?.props).toEqual(expect.objectContaining({ color: 'error', wrap: 'truncate-end' }))
   expect((await ui.find({ key: 'message:/w/app' }))?.props.value).toBe('Ship it')
   await ui.unmount()
 })

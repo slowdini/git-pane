@@ -61,18 +61,20 @@ const ranGit = (commands: string[][], ...args: string[]) =>
 /** Where the first element `is` picks sits in document order; -1 when absent. */
 const at = (all: FoundElement[], is: (el: FoundElement) => boolean) => all.findIndex(is)
 
-test('discarding a file asks first, right under its row, then restores it from the index', async ($, on) => {
+test('discarding a file asks first, in its own row, then restores it from the index', async ($, on) => {
   const { fake, ui } = await open($, on, WORLD)
 
   await ui.press({ key: 'discard:/w/app:src/edited.ts' })
 
   const all = await ui.findAll({})
-  const question = at(all, el => el.type === 'Text' && el.text === "Discard your changes to edited.ts? This can't be undone.")
+  const row = at(all, el => el.key === 'row:/w/app:src/edited.ts')
 
-  expect(question).toBeGreaterThan(at(all, el => el.key === 'discard:/w/app:src/edited.ts'))
-  expect(question).toBeLessThan(at(all, el => el.key === 'stage:/w/app:notes/todo.md'))
+  expect(all[row]?.text).toContain("☐ edited.tsCan't be undone")
+  expect(at(all, el => el.key === 'confirm:/w/app')).toBeGreaterThan(row)
+  expect(at(all, el => el.key === 'confirm:/w/app')).toBeLessThan(at(all, el => el.key === 'stage:/w/app:notes/todo.md'))
   expect((await ui.find({ key: 'confirm:/w/app' }))?.props).toEqual(
-    expect.objectContaining({ label: 'Discard', variant: 'primary' }),
+    // Plain at every width: a filled button is taller than the row it sits in.
+    expect.objectContaining({ label: 'Discard', plain: true }),
   )
   expect(ranGit(fake.commands, 'restore', '--worktree', '--', 'src/edited.ts')).toBe(false)
 
@@ -88,7 +90,8 @@ test('discarding an untracked file deletes it, after asking', async ($, on) => {
   const { fake, ui } = await open($, on, WORLD)
 
   await ui.press({ key: 'discard:/w/app:notes/todo.md' })
-  expect(await ui.find({ type: 'Text', text: "Delete the untracked todo.md? This can't be undone." })).toBeDefined()
+  expect((await ui.find({ key: 'row:/w/app:notes/todo.md' }))?.text).toContain('☐ todo.md')
+  expect((await ui.find({ key: 'confirm:/w/app' }))?.props.label).toBe('Delete')
   await ui.press({ key: 'confirm:/w/app' })
 
   expect(ranGit(fake.commands, 'clean', '-f', '-d', '-q', '--', 'notes/todo.md')).toBe(true)
@@ -114,16 +117,18 @@ test('staged files offer no discard', async ($, on) => {
   await ui.unmount()
 })
 
-test('Stash and Pop each ask under the Changes header, then run', async ($, on) => {
+test('Stash and Pop each ask in the Changes header, then run', async ($, on) => {
   const { fake, ui } = await open($, on, WORLD)
 
   await ui.press({ key: 'stash:/w/app' })
 
   const all = await ui.findAll({})
-  const question = at(all, el => el.type === 'Text' && el.text === 'Stash all changes, untracked files included?')
+  const header = at(all, el => el.key === 'section:/w/app:changes')
+  const question = at(all, el => el.type === 'Text' && el.text === 'Stash all changes, untracked too?')
 
-  expect(question).toBeGreaterThan(at(all, el => el.key === 'stage-all:/w/app'))
+  expect(question).toBeGreaterThan(header)
   expect(question).toBeLessThan(at(all, el => el.key === 'stage:/w/app:src/edited.ts'))
+  expect(await ui.find({ key: 'stage-all:/w/app' })).toBeUndefined()
   await ui.press({ key: 'confirm:/w/app' })
   expect(ranGit(fake.commands, 'stash', 'push', '-u')).toBe(true)
   expect(await ui.find({ type: 'Text', text: '✓ Stashed all changes' })).toBeDefined()

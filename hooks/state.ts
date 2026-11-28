@@ -25,6 +25,7 @@ const creating = atom({ plugin: 'git-pane', key: 'creating' } as const, [], {
 })
 const added = atom({ plugin: 'git-pane', key: 'added' } as const, [], { shape: 'added-1' })
 const isOpen = atom({ plugin: 'git-pane', key: 'isOpen' } as const, false)
+const loaded = atom({ plugin: 'git-pane', key: 'loaded' } as const, false)
 const prs = atom({ plugin: 'git-pane', key: 'prs' } as const, {}, { shape: 'prs-1' })
 const confirms = atom({ plugin: 'git-pane', key: 'confirms' } as const, {}, {
   shape: 'confirms-1',
@@ -87,6 +88,15 @@ export function getIsOpen($: EngineInterface) {
 
 export function setIsOpen($: EngineInterface, value: boolean) {
   return update($, isOpen, () => value)
+}
+
+export function getLoaded($: EngineInterface) {
+  return read($, loaded)
+}
+
+/** Marks the repositories read once; later calls write nothing, so nothing redraws. */
+export async function setLoaded($: EngineInterface) {
+  if (!(await read($, loaded))) await update($, loaded, () => true)
 }
 
 // The fields' text as typed, beside `drafts`: the pane is drawn from this

@@ -48,9 +48,10 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'git-pane' }, async $ => {
+    // Read first, so the pane's first draw is the repository, not an empty pane.
+    await refresh($)
     await openPane($)
     await $.store.set('isOpen', true)
-    await refresh($)
     await refreshPrs($)
 
     return { text: 'Git pane opened.' }

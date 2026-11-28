@@ -147,7 +147,7 @@ test('picking another repo swaps the body and is remembered for the session root
 
   expect(await ui.find({ key: 'branch:/w/app/lib' })).toBeDefined()
   expect(await ui.find({ key: 'branch:/w/app' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /Working tree clean/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'No changes' })).toBeDefined()
   expect(world.store.get('activeRepos')).toEqual({ '/w/app': '/w/app/lib' })
   await ui.unmount()
 })
@@ -290,7 +290,7 @@ test('a narrow pane drops Select labels, wraps its button rows and hides directo
   expect((await narrow.find({ key: 'repo' }))?.props.label).toBeUndefined()
   expect((await narrow.find({ key: 'branch:/w/app' }))?.props.label).toBeUndefined()
   expect((await narrow.find({ key: 'actions:/w/app' }))?.props.flexWrap).toBe('wrap')
-  expect((await narrow.find({ key: 'section:/w/app:changes' }))?.props.flexWrap).toBe('wrap')
+  expect((await narrow.find({ key: 'section:/w/app:changes' }))?.props.flexDirection).toBe('column')
   expect((await narrow.find({ key: 'file:/w/app:src/edited.ts' }))?.text).toBe('☐ edited.ts')
   await narrow.unmount()
 
@@ -466,7 +466,7 @@ test('the minimized widget shows a one-line glance per repo', async ($, on) => {
   await ui.unmount()
 })
 
-test('a repository before its first commit offers + New, with no branch picker', async ($, on) => {
+test('a repository before its first commit shows its one branch and offers + New', async ($, on) => {
   machine(on, {
     root: '/w/new',
     repos: {
@@ -480,7 +480,7 @@ test('a repository before its first commit offers + New, with no branch picker',
     const ui = await mount($, surface)
 
     expect(await ui.find({ key: 'stage:/w/new:README.md' })).toBeDefined()
-    expect(await ui.find({ key: 'branch:/w/new' })).toBeUndefined()
+    expect((await ui.find({ key: 'branch:/w/new' }))?.props.options).toEqual([{ value: 'main' }])
     expect(await ui.find({ key: 'new-branch:/w/new' })).toBeUndefined()
 
     await ui.press({ key: 'create-branch:/w/new' })

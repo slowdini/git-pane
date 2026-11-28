@@ -2,6 +2,12 @@
 // rows of controls and hides file directories; wide keeps the PR summary on
 // the link's row.
 
+/**
+ * What a line holds when its zone has nothing to say, so the line keeps its
+ * place. A no-break space: a lone space may collapse to nothing.
+ */
+export const BLANK = '\u00A0'
+
 /** How much room the pane has, from its `bodyColumns`. */
 export type Tier = 'narrow' | 'regular' | 'wide'
 
@@ -43,4 +49,12 @@ export function fitParts(parts: readonly string[], width: number): string[] {
   }
 
   return kept
+}
+
+/**
+ * Cells a Button takes on the terminal: its label, plus `[ ` and ` ]` unless
+ * it is plain. Desktop's face is proportional, so this is its estimate too.
+ */
+export function buttonCells(label: string, isPlain: boolean): number {
+  return [...label].length + (isPlain ? 0 : 4)
 }

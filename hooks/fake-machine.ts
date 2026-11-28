@@ -8,6 +8,8 @@ export type FakeRepo = {
   status: string[]
   branches?: string[]
   stashes?: number
+  /** When set, `git status` fails with this on stderr. */
+  statusFails?: string
 }
 
 export type FakeWorld = {
@@ -29,6 +31,8 @@ export type FakeWorld = {
   bashFails?: Record<string, string>
   /** When set, every Bash call waits for it: a test looks at the pane mid-action. */
   bashGate?: Promise<void>
+  /** When set, every `gh pr view` waits for it: a test looks at the pane before gh answers. */
+  ghGate?: Promise<void>
   store?: Record<string, unknown>
 }
 
@@ -39,10 +43,14 @@ export type Machine = {
   bash: string[]
   /** Every pane the mod opened, by id. */
   opened: string[]
+  /** How many commands had run when each pane opened. */
+  commandsAtOpen: number[]
   /** What the mod keeps in `$.store`. */
   store: Map<string, unknown>
   /** The clock the mod's timers run on, moved only by the test. */
   clock: MockClock
+  /** Every toast the mod raised, in order. */
+  toasts: { text: string; timeoutMs?: number }[]
 }
 
 const ok = (stdout: string) => ({
@@ -69,6 +77,7 @@ function answer(world: FakeWorld, argv: readonly string[], cwd: string | undefin
     return repo ? ok(path + '\n') : fail('fatal: not a git repository')
   }
   if (!repo) return fail('fatal: not a git repository')
+  if (rest[0] === 'status' && repo.statusFails) return fail(repo.statusFails)
   if (rest[0] === 'status') return ok(repo.status.map(r => r + '\0').join(''))
   if (rest[0] === 'for-each-ref') return ok((repo.branches ?? []).map(b => b + '\n').join(''))
   if (rest[0] === 'stash' && rest[1] === 'list') {
@@ -106,6 +115,8 @@ export function machine(on: On, world: FakeWorld): Machine {
   const commands: string[][] = []
   const bash: string[] = []
   const opened: string[] = []
+  const toasts: { text: string; timeoutMs?: number }[] = []
+  const commandsAtOpen: number[] = []
 
   const clock = mock.clock(on)
   const store = new Map(Object.entries(world.store ?? {}))
@@ -121,10 +132,15 @@ export function machine(on: On, world: FakeWorld): Machine {
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('ui.open', (_, e) => {
     opened.push(e.id)
+    commandsAtOpen.push(commands.length)
 
     return { value: { isPlaced: true } }
   })
-  on('ui.toast', () => ({ value: undefined }))
+  on('ui.toast', (_, e) => {
+    toasts.push({ text: e.text, ...(e.timeoutMs === undefined ? {} : { timeoutMs: e.timeoutMs }) })
+
+    return { value: undefined }
+  })
   on('settings.read', () => ({ value: {} }))
   on('fs.list', (_, e) => ({
     value: (world.dirs?.[e.path] ?? []).map(child => ({
@@ -138,8 +154,10 @@ export function machine(on: On, world: FakeWorld): Machine {
   on('fs.exists', (_, e) => ({
     value: e.path.endsWith('/.git') ? e.path.slice(0, -5) in world.repos : true,
   }))
-  on('process.run', (_, e) => {
+  on('process.run', async (_, e) => {
     commands.push([...e.argv])
+
+    if (e.argv[0] === 'gh' && e.argv[1] === 'pr' && e.argv[2] === 'view') await world.ghGate
 
     if (world.hasGit === false && e.argv[0] === 'git') {
       throw new Error('spawn git ENOENT')
@@ -161,7 +179,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
   })
 
-  return { commands, bash, opened, store, clock }
+  return { commands, bash, opened, commandsAtOpen, store, clock, toasts }
 }
 
 export const HASH = 'a'.repeat(40)

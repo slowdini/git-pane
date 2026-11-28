@@ -103,6 +103,8 @@ declare module 'claude-code' {
       notices: Shaped<Record<string, GitPaneNotice>>
       /** Whether the pane is open now, so timers only work while it shows. */
       isOpen: boolean
+      /** Whether the repositories have been read once, so the pane says it is reading until then. */
+      loaded: boolean
     }
   }
 }
