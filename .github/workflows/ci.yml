@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    env:
+      # Keep the Claude Code that the job installs from updating itself mid-run.
+      DISABLE_UPDATES: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dev tools
+        run: npm ci
+
+      - name: Lint and format
+        run: npx biome ci .
+
+      # The latest Claude Code on purpose: the mod API is early access, so a
+      # release that breaks the mod fails here before users meet it.
+      - name: Install Claude Code
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Validate the plugin
+        run: claude plugin validate --strict .
+
+      - name: Run the tests
+        run: claude plugin test .
+
+  # A release is a merge into main, and installed copies update only when
+  # plugin.json's version changes, so each PR into main must come from dev (or
+  # a hotfix branch) and carry a new version.
+  release-guard:
+    name: Release guard
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$HEAD_REF" in
+            dev | hotfix/*) echo "Releasing from $HEAD_REF." ;;
+            *)
+              echo "::error::Pull requests into main come from dev or a hotfix/* branch, not $HEAD_REF."
+              exit 1
+              ;;
+          esac
+
+      - name: Check the version is new
+        run: |
+          VERSION=$(jq -r .version .claude-plugin/plugin.json)
+          if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::plugin.json's version must be X.Y.Z, not $VERSION."
+            exit 1
+          fi
+
+          LATEST=$(git tag --list 'v*' --sort=-v:refname | head -n1)
+          if [ -z "$LATEST" ]; then
+            echo "No release tag yet, so $VERSION is the first release."
+            exit 0
+          fi
+
+          LATEST=${LATEST#v}
+          HIGHEST=$(printf '%s\n%s\n' "$LATEST" "$VERSION" | sort -V | tail -n1)
+          if [ "$VERSION" = "$LATEST" ] || [ "$HIGHEST" != "$VERSION" ]; then
+            echo "::error::plugin.json's version ($VERSION) must be greater than the latest release (v$LATEST). Installed copies update only when the version changes."
+            exit 1
+          fi
+          echo "Releasing $VERSION, after v$LATEST."
