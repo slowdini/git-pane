@@ -48,7 +48,7 @@ export async function discoverRepos(
   // and keep what exists.
   for (const entry of additional) {
     const isAnchored = entry.startsWith('/') || entry.startsWith('~')
-    const bases = isAnchored ? [root] : [root, root + '/.claude']
+    const bases = isAnchored ? [root] : [root, `${root}/.claude`]
 
     for (const base of bases) {
       const path = resolvePath(base, entry, home)
@@ -95,7 +95,7 @@ export function resolvePath(base: string, path: string, home = ''): string {
   if (path === '~' || path.startsWith('~/')) {
     full = home + path.slice(1)
   } else if (!path.startsWith('/')) {
-    full = base + '/' + path
+    full = `${base}/${path}`
   }
 
   const parts: string[] = []
@@ -106,7 +106,7 @@ export function resolvePath(base: string, path: string, home = ''): string {
     else parts.push(part)
   }
 
-  return '/' + parts.join('/')
+  return `/${parts.join('/')}`
 }
 
 export function basename(path: string): string {

@@ -98,7 +98,9 @@ export function plural(count: number, noun: string): string {
 export function splitPath(path: string): { name: string; dir: string } {
   const cut = path.lastIndexOf('/', path.length - 2)
 
-  return cut < 0 ? { name: path, dir: '' } : { name: path.slice(cut + 1), dir: path.slice(0, cut + 1) }
+  return cut < 0
+    ? { name: path, dir: '' }
+    : { name: path.slice(cut + 1), dir: path.slice(0, cut + 1) }
 }
 
 /** The remote an upstream such as `origin/main` belongs to. */

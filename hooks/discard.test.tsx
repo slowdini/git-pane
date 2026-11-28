@@ -1,9 +1,8 @@
-import { expect, test } from 'claude-code/testing'
-import type { FoundElement, TestBody } from 'claude-code/testing'
 import type { On, RenderSurface } from 'claude-code'
-
-import { branchRecords, changed, machine } from './fake-machine'
+import type { FoundElement, TestBody } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
+import { branchRecords, changed, machine } from './fake-machine'
 
 const WORLD: FakeWorld = {
   root: '/w/app',
@@ -71,7 +70,9 @@ test('discarding a file asks first, in its own row, then restores it from the in
 
   expect(all[row]?.text).toContain("☐ edited.tsCan't be undone")
   expect(at(all, el => el.key === 'confirm:/w/app')).toBeGreaterThan(row)
-  expect(at(all, el => el.key === 'confirm:/w/app')).toBeLessThan(at(all, el => el.key === 'stage:/w/app:notes/todo.md'))
+  expect(at(all, el => el.key === 'confirm:/w/app')).toBeLessThan(
+    at(all, el => el.key === 'stage:/w/app:notes/todo.md'),
+  )
   expect((await ui.find({ key: 'confirm:/w/app' }))?.props).toEqual(
     // Plain at every width: a filled button is taller than the row it sits in.
     expect.objectContaining({ label: 'Discard', plain: true }),
@@ -124,7 +125,10 @@ test('Stash and Pop each ask in the Changes header, then run', async ($, on) => 
 
   const all = await ui.findAll({})
   const header = at(all, el => el.key === 'section:/w/app:changes')
-  const question = at(all, el => el.type === 'Text' && el.text === 'Stash all changes, untracked too?')
+  const question = at(
+    all,
+    el => el.type === 'Text' && el.text === 'Stash all changes, untracked too?',
+  )
 
   expect(question).toBeGreaterThan(header)
   expect(question).toBeLessThan(at(all, el => el.key === 'stage:/w/app:src/edited.ts'))
@@ -171,7 +175,9 @@ test('a question whose file is no longer changed is not drawn and leaves Commit 
   const { fake, ui } = await open($, on, world, 'terminal')
 
   await ui.press({ key: 'discard:/w/app:src/edited.ts' })
-  world.repos['/w/app']!.status = world.repos['/w/app']!.status.filter(r => !r.endsWith('src/edited.ts'))
+  world.repos['/w/app']!.status = world.repos['/w/app']!.status.filter(
+    r => !r.endsWith('src/edited.ts'),
+  )
   await fake.clock.advance(5_000)
 
   expect(await ui.find({ key: 'confirm:/w/app' })).toBeUndefined()

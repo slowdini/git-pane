@@ -41,7 +41,7 @@ export function fitParts(parts: readonly string[], width: number): string[] {
 
   for (const part of cells) {
     if (part.length > room) {
-      kept.push(part.slice(0, Math.max(room, 0)).join('') + '…')
+      kept.push(`${part.slice(0, Math.max(room, 0)).join('')}…`)
       break
     }
     kept.push(part.join(''))

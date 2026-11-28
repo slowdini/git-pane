@@ -62,9 +62,7 @@ export type GitPanePr = {
 }
 
 /** What the pane knows of a repository's current branch on GitHub. */
-export type GitPanePrInfo =
-  | { kind: 'pr'; pr: GitPanePr }
-  | { kind: 'none'; canCreate: boolean }
+export type GitPanePrInfo = { kind: 'pr'; pr: GitPanePr } | { kind: 'none'; canCreate: boolean }
 
 /** A destructive action waiting for the person's yes in the pane. */
 export type GitPaneConfirm =

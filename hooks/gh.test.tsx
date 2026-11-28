@@ -1,9 +1,8 @@
-import { expect, test } from 'claude-code/testing'
-import type { TestBody } from 'claude-code/testing'
 import type { On } from 'claude-code'
-
-import { branchRecords, machine } from './fake-machine'
+import type { TestBody } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
+import { branchRecords, machine } from './fake-machine'
 import { summarizePr } from './gh'
 
 const PR_JSON = {
@@ -36,9 +35,9 @@ test('a PR summary counts its checks by outcome', () => {
 })
 
 test('a PR with no checks or review', () => {
-  expect(
-    summarizePr({ ...PR_JSON, reviewDecision: '', statusCheckRollup: null }),
-  ).toEqual(expect.objectContaining({ review: null, checks: { passed: 0, failed: 0, pending: 0 } }))
+  expect(summarizePr({ ...PR_JSON, reviewDecision: '', statusCheckRollup: null })).toEqual(
+    expect.objectContaining({ review: null, checks: { passed: 0, failed: 0, pending: 0 } }),
+  )
 })
 
 const WORLD: FakeWorld = {
@@ -46,7 +45,11 @@ const WORLD: FakeWorld = {
   gh: 'ok',
   repos: {
     '/w/app': {
-      status: branchRecords('parse-renames', { upstream: 'origin/parse-renames', ahead: 0, behind: 0 }),
+      status: branchRecords('parse-renames', {
+        upstream: 'origin/parse-renames',
+        ahead: 0,
+        behind: 0,
+      }),
       branches: ['main', 'parse-renames'],
     },
   },

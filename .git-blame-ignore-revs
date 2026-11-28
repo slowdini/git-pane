@@ -1,0 +1,5 @@
+# Formatting-only commits, which git blame skips. `npm install` points local
+# git at this file, and GitHub's blame view reads it on its own.
+
+# Format the repository with biome
+789a9ec0185bde1e088029bf886e187dce5dbaa5

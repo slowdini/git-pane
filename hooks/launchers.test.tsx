@@ -1,11 +1,11 @@
 // The ways a person opens the pane besides /git-pane: a row in the desktop
 // app's right-click menu, and the `git` chip beside its message box.
-import { expect, test } from 'claude-code/testing'
-import type { TestBody } from 'claude-code/testing'
-import type { RenderSurface } from 'claude-code'
 
-import { branchRecords, machine } from './fake-machine'
+import type { RenderSurface } from 'claude-code'
+import type { TestBody } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
+import { branchRecords, machine } from './fake-machine'
 
 const START = { cwd: '/w/app', surface: 'desktop', isInteractive: true } as const
 
@@ -36,7 +36,12 @@ function menu($: TestEngine) {
 }
 
 function beside<S extends RenderSurface>($: TestEngine, surface: S, props: object = {}) {
-  return $.ui.mount({ plugin: 'git-pane', surface, component: 'BesidePrompt', props: { ...BESIDE, ...props } })
+  return $.ui.mount({
+    plugin: 'git-pane',
+    surface,
+    component: 'BesidePrompt',
+    props: { ...BESIDE, ...props },
+  })
 }
 
 test('/git-pane opens the pane titled git-pane', async ($, on) => {

@@ -50,6 +50,16 @@ claude plugin install git-pane --marketplace slowdini/git-pane
 
 In the desktop app, click **+** next to the prompt box, then **Plugins** > **Add marketplace**, enter `slowdini/git-pane`, then **Add plugin**.
 
+## Updates
+
+The plugin installs from the latest release, and each release is listed on the repository's [Releases page](https://github.com/slowdini/git-pane/releases).
+
+Claude Code doesn't update plugins from this marketplace automatically unless you turn that on. To turn it on, open `/plugin` in a session and enable auto-update for the `git-pane` marketplace on its Marketplaces tab. To update by hand, run this from a shell, then restart Claude Code:
+
+```bash
+claude plugin update git-pane@git-pane
+```
+
 ## Use
 
 Run `/git-pane` to open the pane. In the desktop app you can also click **git** beside the message box, or right-click the conversation and choose **Open git pane**. If you leave the pane open, it opens again in your next session. Close it with its close button to stop that.
@@ -73,11 +83,11 @@ A workspace folder holding several repositories, or a project that names its sib
 
 Set these in the plugin's settings (the config menu in a terminal session).
 
-| Option | Default | What it does |
-| --- | --- | --- |
-| `pollSeconds` | `5` | How often the pane re-reads git status while it's open. |
-| `autoFetchMinutes` | `0` | Runs `git fetch --prune` on every listed repository this often while the pane is open. `0` turns it off. |
-| `scanChildRepos` | `true` | Also list repositories found directly inside the session's folder. |
+| Option             | Default | What it does                                                                                             |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------------- |
+| `pollSeconds`      | `5`     | How often the pane re-reads git status while it's open.                                                  |
+| `autoFetchMinutes` | `0`     | Runs `git fetch --prune` on every listed repository this often while the pane is open. `0` turns it off. |
+| `scanChildRepos`   | `true`  | Also list repositories found directly inside the session's folder.                                       |
 
 ## How actions run
 
@@ -88,17 +98,33 @@ Set these in the plugin's settings (the config menu in a terminal session).
 
 ## Development
 
-The mod is a Claude Code plugin with a hooks module in `hooks/`. To work on it:
+The mod is a Claude Code plugin with a hooks module in `hooks/`. Working on it needs Node.js and Claude Code. Start with:
 
 ```bash
-claude plugin validate .
+npm install
 ```
 
-```bash
-claude plugin test .
-```
+That installs biome and TypeScript, the only dev dependencies, and turns on the repository's git hooks. Nothing from `package.json` ships to plugin users.
+
+| Command             | What it does                                    |
+| ------------------- | ----------------------------------------------- |
+| `npm run check`     | Lints and checks formatting with biome.         |
+| `npm run fix`       | Applies biome's formatting and safe fixes.      |
+| `npm run typecheck` | Typechecks with `tsc`.                          |
+| `npm test`          | Runs the tests with `claude plugin test`.       |
+| `npm run validate`  | Validates the plugin and marketplace manifests. |
+
+The checks also run on their own:
+
+- **On commit:** the pre-commit hook in `.githooks/` checks the staged files with biome, and typechecks when TypeScript is staged.
+- **In Claude Code:** the project's hooks in `.claude/settings.json` format each file Claude edits, and typecheck before Claude finishes a turn that changed TypeScript.
+- **On pull requests:** CI runs biome, `claude plugin validate --strict` and the tests.
+
+Typechecking needs the type declarations Claude Code writes to `.claude-plugin/types/` when it loads the mod, for example from `claude --plugin-dir`. Until then, the hooks skip the typecheck. CI can't load the mod, so it doesn't typecheck.
 
 To run it from a checkout, start Claude Code with `claude --plugin-dir /path/to/git-pane`. Adding the folder as a local marketplace doesn't run your checkout: the marketplace entry always installs the plugin from the `main` branch on GitHub.
+
+Open pull requests against `dev`, the default branch. A release merges `dev` into `main`, which is what installers get. [RELEASE.md](RELEASE.md) covers how to cut one.
 
 ## License
 

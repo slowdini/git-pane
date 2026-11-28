@@ -17,16 +17,20 @@ const RUN = {
 const fetches = (commands: string[][]) =>
   commands.filter(c => c.join(' ').endsWith('-C /w/app fetch --prune')).length
 
-test('with autoFetchMinutes set, open repos are fetched on that interval', { options: { autoFetchMinutes: 2 } }, async ($, on) => {
-  const fake = machine(on, WORLD)
-  await $.session.start({ cwd: '/w/app', surface: 'desktop', isInteractive: true })
-  await $.command.run(RUN)
+test(
+  'with autoFetchMinutes set, open repos are fetched on that interval',
+  { options: { autoFetchMinutes: 2 } },
+  async ($, on) => {
+    const fake = machine(on, WORLD)
+    await $.session.start({ cwd: '/w/app', surface: 'desktop', isInteractive: true })
+    await $.command.run(RUN)
 
-  await fake.clock.advance(119_000)
-  expect(fetches(fake.commands)).toBe(0)
-  await fake.clock.advance(1_000)
-  expect(fetches(fake.commands)).toBe(1)
-})
+    await fake.clock.advance(119_000)
+    expect(fetches(fake.commands)).toBe(0)
+    await fake.clock.advance(1_000)
+    expect(fetches(fake.commands)).toBe(1)
+  },
+)
 
 test('auto-fetch is off by default', async ($, on) => {
   const fake = machine(on, WORLD)

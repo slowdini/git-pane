@@ -3,8 +3,8 @@ import type { EngineInterface } from 'claude-code'
 import type { GitPanePrereqs, GitPaneRepo } from '../types'
 import { readPr } from './gh'
 import { checkPrereqs, readGit, readRepo, toplevel } from './git'
-import { discoverRepos } from './repos'
 import type { RepoIO } from './repos'
+import { discoverRepos } from './repos'
 import {
   getAdded,
   getIsOpen,
@@ -122,8 +122,10 @@ export async function refreshPrs($: EngineInterface): Promise<void> {
   if ((await getPrereqs($)).gh !== 'ok') return
 
   const list = await getRepos($)
-  const infos = await Promise.all(list.map(repo => readPr($, repo)))
-  const next = Object.fromEntries(list.map((repo, i) => [repo.root, infos[i]!]))
+  const entries = await Promise.all(
+    list.map(async repo => [repo.root, await readPr($, repo)] as const),
+  )
+  const next = Object.fromEntries(entries)
 
   if (JSON.stringify(next) !== JSON.stringify(await getPrs($))) await setPrs($, next)
 }
