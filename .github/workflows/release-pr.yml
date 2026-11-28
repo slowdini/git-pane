@@ -48,7 +48,7 @@ jobs:
 
       - name: Check the version is new
         run: |
-          CURRENT=$(jq -r .version .claude-plugin/plugin.json)
+          CURRENT=$(jq -r .version plugin/.claude-plugin/plugin.json)
           LATEST=$(git tag --list 'v*' --sort=-v:refname | head -n1)
           LATEST=${LATEST#v}
           for OTHER in "$CURRENT" "$LATEST"; do
@@ -71,9 +71,9 @@ jobs:
 
       - name: Bump the version
         run: |
-          jq --arg version "$VERSION" '.version = $version' .claude-plugin/plugin.json > "$RUNNER_TEMP/plugin.json"
-          mv "$RUNNER_TEMP/plugin.json" .claude-plugin/plugin.json
-          npx biome format --write .claude-plugin/plugin.json
+          jq --arg version "$VERSION" '.version = $version' plugin/.claude-plugin/plugin.json > "$RUNNER_TEMP/plugin.json"
+          mv "$RUNNER_TEMP/plugin.json" plugin/.claude-plugin/plugin.json
+          npx biome format --write plugin/.claude-plugin/plugin.json
           git diff
 
       - name: Commit and push the bump

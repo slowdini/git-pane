@@ -8,8 +8,9 @@
     {
       "name": "git-pane",
       "source": {
-        "source": "github",
-        "repo": "slowdini/git-pane",
+        "source": "git-subdir",
+        "url": "slowdini/git-pane",
+        "path": "plugin",
         "ref": "main"
       }
     }

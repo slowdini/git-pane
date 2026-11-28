@@ -23,7 +23,7 @@ jobs:
       - name: Read the version
         id: version
         run: |
-          VERSION=$(jq -r .version .claude-plugin/plugin.json)
+          VERSION=$(jq -r .version plugin/.claude-plugin/plugin.json)
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
             echo "v$VERSION is already tagged, so there's nothing to release."
