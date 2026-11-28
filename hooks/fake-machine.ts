@@ -43,6 +43,8 @@ export type Machine = {
   bash: string[]
   /** Every pane the mod opened, by id. */
   opened: string[]
+  /** The title of each pane the mod opened, in the same order as `opened`. */
+  titles: (string | undefined)[]
   /** How many commands had run when each pane opened. */
   commandsAtOpen: number[]
   /** What the mod keeps in `$.store`. */
@@ -115,6 +117,7 @@ export function machine(on: On, world: FakeWorld): Machine {
   const commands: string[][] = []
   const bash: string[] = []
   const opened: string[] = []
+  const titles: (string | undefined)[] = []
   const toasts: { text: string; timeoutMs?: number }[] = []
   const commandsAtOpen: number[] = []
 
@@ -132,6 +135,7 @@ export function machine(on: On, world: FakeWorld): Machine {
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('ui.open', (_, e) => {
     opened.push(e.id)
+    titles.push(e.title)
     commandsAtOpen.push(commands.length)
 
     return { value: { isPlaced: true } }
@@ -179,7 +183,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
   })
 
-  return { commands, bash, opened, commandsAtOpen, store, clock, toasts }
+  return { commands, bash, opened, titles, commandsAtOpen, store, clock, toasts }
 }
 
 export const HASH = 'a'.repeat(40)
