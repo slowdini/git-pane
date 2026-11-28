@@ -5,14 +5,18 @@ import type { EngineInterface } from 'claude-code'
 
 import type { GitPaneConfirm, GitPaneFile, GitPaneRepo } from '../types'
 import { openNewPr } from './gh'
-import { firstLine, lines } from './git'
+import { firstLine, lines, plural, remoteOf, splitPath } from './git'
 import { refresh, refreshPrs } from './refresh'
 import {
+  clearDraft,
   getBusy,
   getConfirms,
-  getDrafts,
+  getDraft,
+  getRepos,
+  setActive,
   setBusy,
   setConfirm,
+  setCreating,
   setDraft,
   setNotice,
 } from './state'
@@ -20,6 +24,8 @@ import {
 const ENV = { GIT_TERMINAL_PROMPT: '0' }
 /** Ten minutes: pre-commit and pre-push hooks can be slow. */
 const HOOK_TIMEOUT_MS = 600_000
+/** The `$.store` key of each session root's picked repository. */
+const ACTIVE_REPOS = 'activeRepos'
 
 type Outcome = { ok: true } | { ok: false; message: string }
 
@@ -78,13 +84,15 @@ export function bashOutput(text: string): string {
 
 /**
  * Runs one action on a repository: one at a time per repository, its label
- * shown while it runs, its failure shown in the section, then a refresh.
+ * shown while it runs, then a refresh, then its status line: `done` (read
+ * once it succeeded) or the failure.
  */
 async function act(
   $: EngineInterface,
   root: string,
   label: string,
   action: () => Promise<Outcome>,
+  done?: string | (() => string),
 ): Promise<boolean> {
   const running = (await getBusy($))[root]
 
@@ -97,18 +105,54 @@ async function act(
   await setBusy($, root, label)
   await setNotice($, root, null)
 
+  let outcome: Outcome
+
   try {
-    const outcome = await action()
-
-    if (!outcome.ok) {
-      await setNotice($, root, { kind: 'error', text: outcome.message })
-    }
-
-    return outcome.ok
+    outcome = await action()
   } finally {
     await setBusy($, root, null)
     await refresh($)
   }
+
+  // Set after the refresh, so reading the action's own change doesn't clear it.
+  if (!outcome.ok) {
+    await setNotice($, root, { kind: 'error', text: outcome.message })
+  } else if (done) {
+    await setNotice($, root, { kind: 'done', text: typeof done === 'string' ? done : done() })
+  }
+
+  return outcome.ok
+}
+
+/** The repository at `root` as the pane last read it. */
+async function findRepo($: EngineInterface, root: string): Promise<GitPaneRepo | undefined> {
+  return (await getRepos($)).find(repo => repo.root === root)
+}
+
+/** Shows `root` in the pane, now and in this session root's next sessions. */
+export async function pickRepo($: EngineInterface, root: string) {
+  await setActive($, root)
+
+  const saved = await $.store.get(ACTIVE_REPOS)
+  const picks = typeof saved === 'object' && saved !== null ? saved : {}
+  await $.store.set(ACTIVE_REPOS, { ...picks, [await $.session.root()]: root })
+}
+
+/** Shows the repository picked in this session root's last session, if any. */
+export async function restorePickedRepo($: EngineInterface) {
+  const saved = (await $.store.get(ACTIVE_REPOS)) as Record<string, unknown> | undefined
+  const root = saved?.[await $.session.root()]
+
+  if (typeof root === 'string') await setActive($, root)
+}
+
+export async function openNewBranch($: EngineInterface, root: string) {
+  await setCreating($, root, true)
+}
+
+export async function closeNewBranch($: EngineInterface, root: string) {
+  await setCreating($, root, false)
+  await setDraft($, `new-branch:${root}`, '')
 }
 
 export async function stage($: EngineInterface, root: string, path: string) {
@@ -145,50 +189,79 @@ export async function commit($: EngineInterface, root: string, message: string) 
     return false
   }
 
-  const isDone = await act($, root, 'Committing…', () =>
-    hookedGit($, root, `commit -m ${shellQuote(text)}`),
+  const staged = (await findRepo($, root))?.status?.staged.length ?? 0
+  const isDone = await act(
+    $,
+    root,
+    'Committing…',
+    () => hookedGit($, root, `commit -m ${shellQuote(text)}`),
+    `Committed ${plural(staged, 'file')}`,
   )
 
-  if (isDone) await setDraft($, `message:${root}`, '')
+  if (isDone) await clearDraft($, `message:${root}`)
 
   return isDone
 }
 
 /** Commits whatever the message field holds now, not when it was drawn. */
 export async function commitDraft($: EngineInterface, root: string) {
-  const drafts = await getDrafts($)
-
-  return commit($, root, drafts[`message:${root}`] ?? '')
+  return commit($, root, getDraft(`message:${root}`))
 }
 
 export async function switchBranch($: EngineInterface, root: string, name: string) {
-  return act($, root, 'Switching…', () => hookedGit($, root, `switch ${shellQuote(name)}`))
+  return act(
+    $,
+    root,
+    'Switching…',
+    () => hookedGit($, root, `switch ${shellQuote(name)}`),
+    `Switched to ${name}`,
+  )
 }
 
+/** Creates the branch and switches to it; the field closes once that worked. */
 export async function createBranch($: EngineInterface, root: string, name: string) {
   const branch = name.trim()
 
   if (!branch) return false
 
-  const isDone = await act($, root, 'Creating branch…', async () => {
-    const check = await writeGit($, root, ['check-ref-format', '--branch', branch])
+  const isDone = await act(
+    $,
+    root,
+    'Creating branch…',
+    async () => {
+      const check = await writeGit($, root, ['check-ref-format', '--branch', branch])
 
-    if (!check.ok) return { ok: false, message: `"${branch}" is not a valid branch name.` }
+      if (!check.ok) return { ok: false, message: `"${branch}" is not a valid branch name.` }
 
-    return hookedGit($, root, `switch -c ${shellQuote(branch)}`)
-  })
+      return hookedGit($, root, `switch -c ${shellQuote(branch)}`)
+    },
+    `Created ${branch}`,
+  )
 
-  if (isDone) await setDraft($, `new-branch:${root}`, '')
+  if (isDone) await closeNewBranch($, root)
 
   return isDone
 }
 
+/** `from origin`, from the branch's upstream; empty when it has none. */
+async function fromRemote($: EngineInterface, root: string): Promise<string> {
+  const upstream = (await findRepo($, root))?.status?.branch.upstream
+
+  return upstream ? ` from ${remoteOf(upstream)}` : ''
+}
+
 export async function fetch($: EngineInterface, root: string) {
-  return act($, root, 'Fetching…', () => writeGit($, root, ['fetch', '--prune'], 120_000))
+  return act(
+    $,
+    root,
+    'Fetching…',
+    () => writeGit($, root, ['fetch', '--prune'], 120_000),
+    `Fetched${await fromRemote($, root)}`,
+  )
 }
 
 export async function pull($: EngineInterface, root: string) {
-  return act($, root, 'Pulling…', () => hookedGit($, root, 'pull'))
+  return act($, root, 'Pulling…', () => hookedGit($, root, 'pull'), `Pulled${await fromRemote($, root)}`)
 }
 
 /** Pushes the branch, or publishes it to a remote when it tracks none. */
@@ -201,25 +274,40 @@ export async function push($: EngineInterface, repo: GitPaneRepo) {
     return false
   }
   if (branch.upstream) {
-    const isDone = await act($, repo.root, 'Pushing…', () => hookedGit($, repo.root, 'push'))
+    const isDone = await act(
+      $,
+      repo.root,
+      'Pushing…',
+      () => hookedGit($, repo.root, 'push'),
+      branch.ahead > 0
+        ? `Pushed ${plural(branch.ahead, 'commit')}`
+        : `Pushed to ${remoteOf(branch.upstream)}`,
+    )
     await refreshPrs($)
 
     return isDone
   }
 
   const head = branch.head
-  const isDone = await act($, repo.root, 'Publishing…', async () => {
-    const remotes = lines(
-      (await $.process.run(['git', '-C', repo.root, 'remote'], { env: ENV })).stdout,
-    )
-    const remote = remotes.includes('origin') ? 'origin' : remotes[0]
+  let remote = ''
+  const isDone = await act(
+    $,
+    repo.root,
+    'Publishing…',
+    async () => {
+      const remotes = lines(
+        (await $.process.run(['git', '-C', repo.root, 'remote'], { env: ENV })).stdout,
+      )
+      remote = remotes.includes('origin') ? 'origin' : (remotes[0] ?? '')
 
-    if (!remote) {
-      return { ok: false, message: 'This repo has no remote to publish to. Add one with git remote add.' }
-    }
+      if (!remote) {
+        return { ok: false, message: 'This repo has no remote to publish to. Add one with git remote add.' }
+      }
 
-    return hookedGit($, repo.root, `push -u ${shellQuote(remote)} ${shellQuote(head)}`)
-  })
+      return hookedGit($, repo.root, `push -u ${shellQuote(remote)} ${shellQuote(head)}`)
+    },
+    () => `Published ${head} to ${remote}`,
+  )
   await refreshPrs($)
 
   return isDone
@@ -234,7 +322,7 @@ export async function createPr($: EngineInterface, root: string) {
   })
 }
 
-/** Asks in the section before a discard, stash or pop runs. */
+/** Asks, under the control that was pressed, before a discard, stash or pop runs. */
 export async function ask($: EngineInterface, root: string, confirm: GitPaneConfirm) {
   await setConfirm($, root, confirm)
 }
@@ -243,23 +331,42 @@ export async function cancel($: EngineInterface, root: string) {
   await setConfirm($, root, null)
 }
 
-/** Runs the action the person just confirmed in `root`'s section. */
+/** Runs the action the person just confirmed in `root`. */
 export async function confirm($: EngineInterface, root: string) {
   const pending = (await getConfirms($))[root]
   await setConfirm($, root, null)
 
   if (!pending) return false
   if (pending.action === 'stash') {
-    return act($, root, 'Stashing…', () => writeGit($, root, ['stash', 'push', '-u']))
+    return act(
+      $,
+      root,
+      'Stashing…',
+      () => writeGit($, root, ['stash', 'push', '-u']),
+      'Stashed all changes',
+    )
   }
   if (pending.action === 'pop') {
-    return act($, root, 'Applying stash…', () => writeGit($, root, ['stash', 'pop']))
+    return act(
+      $,
+      root,
+      'Applying stash…',
+      () => writeGit($, root, ['stash', 'pop']),
+      'Applied the latest stash',
+    )
   }
 
   // A discard only touches the working tree: what is staged stays staged.
+  const { name } = splitPath(pending.path)
   const args = pending.isUntracked
     ? ['clean', '-f', '-d', '-q', '--', pending.path]
     : ['restore', '--worktree', '--', pending.path]
 
-  return act($, root, 'Discarding…', () => writeGit($, root, args))
+  return act(
+    $,
+    root,
+    'Discarding…',
+    () => writeGit($, root, args),
+    pending.isUntracked ? `Deleted ${name}` : `Discarded changes to ${name}`,
+  )
 }

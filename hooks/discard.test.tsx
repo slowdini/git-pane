@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
-import type { TestBody } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { FoundElement, TestBody } from 'claude-code/testing'
+import type { On, RenderSurface } from 'claude-code'
 
 import { branchRecords, changed, machine } from './fake-machine'
 import type { FakeWorld } from './fake-machine'
@@ -28,7 +28,12 @@ const RUN = {
   presentation: { isFullscreen: true, columns: 160 },
 } as const
 
-async function open($: Parameters<TestBody>[0], on: On, world: FakeWorld) {
+async function open(
+  $: Parameters<TestBody>[0],
+  on: On,
+  world: FakeWorld,
+  surface: RenderSurface = 'desktop',
+) {
   const fake = machine(on, world)
   await $.session.start({ cwd: world.root, surface: 'desktop', isInteractive: true })
   await $.command.run(RUN)
@@ -36,7 +41,7 @@ async function open($: Parameters<TestBody>[0], on: On, world: FakeWorld) {
     plugin: 'git-pane',
     component: 'Pane',
     requestId: 'git-pane',
-    surface: 'desktop',
+    surface,
     props: {
       title: 'Git',
       isFocused: false,
@@ -53,18 +58,29 @@ async function open($: Parameters<TestBody>[0], on: On, world: FakeWorld) {
 const ranGit = (commands: string[][], ...args: string[]) =>
   commands.some(c => c.join(' ').endsWith(['-C', '/w/app', ...args].join(' ')))
 
-test('discarding a file asks first, then restores it from the index', async ($, on) => {
+/** Where the first element `is` picks sits in document order; -1 when absent. */
+const at = (all: FoundElement[], is: (el: FoundElement) => boolean) => all.findIndex(is)
+
+test('discarding a file asks first, right under its row, then restores it from the index', async ($, on) => {
   const { fake, ui } = await open($, on, WORLD)
 
   await ui.press({ key: 'discard:/w/app:src/edited.ts' })
 
-  expect(await ui.find({ type: 'Text', text: /Discard your changes to src\/edited\.ts\? This can't be undone\./ })).toBeDefined()
+  const all = await ui.findAll({})
+  const question = at(all, el => el.type === 'Text' && el.text === "Discard your changes to edited.ts? This can't be undone.")
+
+  expect(question).toBeGreaterThan(at(all, el => el.key === 'discard:/w/app:src/edited.ts'))
+  expect(question).toBeLessThan(at(all, el => el.key === 'stage:/w/app:notes/todo.md'))
+  expect((await ui.find({ key: 'confirm:/w/app' }))?.props).toEqual(
+    expect.objectContaining({ label: 'Discard', variant: 'primary' }),
+  )
   expect(ranGit(fake.commands, 'restore', '--worktree', '--', 'src/edited.ts')).toBe(false)
 
   await ui.press({ key: 'confirm:/w/app' })
 
   expect(ranGit(fake.commands, 'restore', '--worktree', '--', 'src/edited.ts')).toBe(true)
   expect(await ui.find({ key: 'confirm:/w/app' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: '✓ Discarded changes to edited.ts' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -72,10 +88,11 @@ test('discarding an untracked file deletes it, after asking', async ($, on) => {
   const { fake, ui } = await open($, on, WORLD)
 
   await ui.press({ key: 'discard:/w/app:notes/todo.md' })
-  expect(await ui.find({ type: 'Text', text: /Delete the untracked notes\/todo\.md\?/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: "Delete the untracked todo.md? This can't be undone." })).toBeDefined()
   await ui.press({ key: 'confirm:/w/app' })
 
   expect(ranGit(fake.commands, 'clean', '-f', '-d', '-q', '--', 'notes/todo.md')).toBe(true)
+  expect(await ui.find({ type: 'Text', text: '✓ Deleted todo.md' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -97,18 +114,26 @@ test('staged files offer no discard', async ($, on) => {
   await ui.unmount()
 })
 
-test('Stash and Pop each ask, then run', async ($, on) => {
+test('Stash and Pop each ask under the Changes header, then run', async ($, on) => {
   const { fake, ui } = await open($, on, WORLD)
 
   await ui.press({ key: 'stash:/w/app' })
-  expect(await ui.find({ type: 'Text', text: /Stash all changes in app, untracked files included\?/ })).toBeDefined()
+
+  const all = await ui.findAll({})
+  const question = at(all, el => el.type === 'Text' && el.text === 'Stash all changes, untracked files included?')
+
+  expect(question).toBeGreaterThan(at(all, el => el.key === 'stage-all:/w/app'))
+  expect(question).toBeLessThan(at(all, el => el.key === 'stage:/w/app:src/edited.ts'))
   await ui.press({ key: 'confirm:/w/app' })
   expect(ranGit(fake.commands, 'stash', 'push', '-u')).toBe(true)
+  expect(await ui.find({ type: 'Text', text: '✓ Stashed all changes' })).toBeDefined()
 
   await ui.press({ key: 'stash-pop:/w/app' })
-  expect(await ui.find({ type: 'Text', text: /Apply the latest stash/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Apply the latest stash and drop it?' })).toBeDefined()
+  expect((await ui.find({ key: 'confirm:/w/app' }))?.props.label).toBe('Apply')
   await ui.press({ key: 'confirm:/w/app' })
   expect(ranGit(fake.commands, 'stash', 'pop')).toBe(true)
+  expect(await ui.find({ type: 'Text', text: '✓ Applied the latest stash' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -120,5 +145,40 @@ test('Pop is offered only when there is a stash', async ($, on) => {
 
   expect(await ui.find({ key: 'stash-pop:/w/app' })).toBeUndefined()
   expect(await ui.find({ key: 'stash:/w/app' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a clean tree with a stash still offers Pop, under a Changes header of 0', async ($, on) => {
+  const { ui } = await open($, on, {
+    root: '/w/app',
+    repos: { '/w/app': { status: branchRecords('main'), branches: ['main'], stashes: 1 } },
+  })
+
+  expect(await ui.find({ key: 'stash-pop:/w/app' })).toBeDefined()
+  expect(await ui.find({ key: 'stash:/w/app' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'Changes' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^0$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a question whose file is no longer changed is not drawn and leaves Commit primary', async ($, on) => {
+  const world: FakeWorld = { ...WORLD, repos: { '/w/app': { ...WORLD.repos['/w/app']! } } }
+  const { fake, ui } = await open($, on, world, 'terminal')
+
+  await ui.press({ key: 'discard:/w/app:src/edited.ts' })
+  world.repos['/w/app']!.status = world.repos['/w/app']!.status.filter(r => !r.endsWith('src/edited.ts'))
+  await fake.clock.advance(5_000)
+
+  expect(await ui.find({ key: 'confirm:/w/app' })).toBeUndefined()
+  expect((await ui.find({ key: 'commit:/w/app' }))?.props.variant).toBe('primary')
+  await ui.unmount()
+})
+
+test('while a question is open the terminal Commit button is no longer primary', async ($, on) => {
+  const { ui } = await open($, on, WORLD, 'terminal')
+
+  expect((await ui.find({ key: 'commit:/w/app' }))?.props.variant).toBe('primary')
+  await ui.press({ key: 'discard:/w/app:src/edited.ts' })
+  expect((await ui.find({ key: 'commit:/w/app' }))?.props.variant).toBeUndefined()
   await ui.unmount()
 })

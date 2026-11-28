@@ -1,26 +1,33 @@
 # git-pane
 
-A git panel for Claude Code, modeled on the git panel in editors like Zed. It shows every repository in the session in a pane beside the chat, and lets you stage, commit, switch branches, push, pull and follow pull requests without leaving Claude or typing git commands.
+A git panel for Claude Code, modeled on the git panel in editors like Zed. It shows the repositories in the session in a pane beside the chat, and lets you stage, commit, switch branches, push, pull and follow pull requests without leaving Claude or typing git commands.
 
 It works in the Claude desktop app's Code tab and in the terminal (docked beside the transcript in fullscreen mode, above the prompt otherwise).
 
 ## What the pane shows
 
-For each repository:
+The pane shows one repository at a time. When the session has more than one, a **Repo** picker at the top chooses which, and the pane remembers your choice for the next session in the same folder.
 
-- The branch, its upstream, and how far it is ahead or behind
-- Conflicts, staged files and changed files, each with its status letter
-- The branch's pull request with its review state and a summary of CI checks, or a **Create PR** button
+From top to bottom:
+
+1. The repository, its branch, how far it is ahead of or behind its upstream, and the branch's pull request with its state, CI checks and review, or a **+ Create PR** button.
+2. **Fetch**, **Pull** and **Push** (or **Publish** for a branch with no upstream yet).
+3. One status line: what's running, what just worked, or what failed.
+4. The commit message field.
+5. Conflicts, staged files and changed files, each file with its status letter.
 
 And from the pane you can:
 
 - Stage or unstage a file by pressing its row, or use **Stage all** / **Unstage all**
 - Write a message and commit
-- Switch to another branch, or create one
-- **Fetch**, **Pull**, and **Push**, or **Publish** a branch that has no upstream yet
-- Discard a file's changes, **Stash** everything, and **Pop** the latest stash. Each of these asks for confirmation in the pane first.
+- Switch to another branch, or create one with **+ New**
+- Discard a file's changes with its **✕**, and **Stash** or **Pop** from the Changes header. Each of these asks for confirmation right under the control you pressed.
 
-When the desktop app minimizes the pane to a widget, it shows one line per repository: branch, ahead/behind, and the number of changes.
+While the pane has the keyboard, **f**, **p** and **u** fetch, pull and push. In the terminal, **c** commits; in the desktop app, use the message field's own Commit button or press Enter.
+
+The pane fits the width it's given: in a narrow pane the buttons wrap and file rows leave out the folder. Above the prompt (the terminal outside fullscreen), each file section shows its first five files and how many more there are.
+
+When the desktop app minimizes the pane to a widget, it shows one line per repository: branch, ahead/behind, and the number of changes and conflicts.
 
 ## Requirements
 

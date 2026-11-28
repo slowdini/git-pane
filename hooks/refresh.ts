@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { GitPanePrereqs } from '../types'
+import type { GitPanePrereqs, GitPaneRepo } from '../types'
 import { readPr } from './gh'
 import { checkPrereqs, readGit, readRepo, toplevel } from './git'
 import { discoverRepos } from './repos'
@@ -8,10 +8,12 @@ import type { RepoIO } from './repos'
 import {
   getAdded,
   getIsOpen,
+  getNotices,
   getPrereqs,
   getPrs,
   getRepos,
   setIsOpen,
+  setNotice,
   setPrereqs,
   setPrs,
   setRepos,
@@ -22,8 +24,8 @@ export const PANE = 'git-pane'
 /** The options the mod was loaded with (its manifest's `userConfig`). */
 const config = { scanChildRepos: true }
 
-let isRefreshing = false
-let isRefreshQueued = false
+let running: Promise<void> | null = null
+let queued: Promise<void> | null = null
 let checked: Promise<GitPanePrereqs> | null = null
 let pending: { cancel: () => void } | null = null
 
@@ -31,15 +33,30 @@ export function configure(options: { scanChildRepos: boolean }): void {
   config.scanChildRepos = options.scanChildRepos
 }
 
-/** Re-reads every repository; asks that overlap run once more, not twice. */
-export async function refresh($: EngineInterface): Promise<void> {
-  if (isRefreshing) {
-    isRefreshQueued = true
+/**
+ * Re-reads every repository. A call made while a read runs waits for the one
+ * read queued after it, which every call made meanwhile shares: a caller
+ * always sees what changed before it called, and a burst costs two reads.
+ */
+export function refresh($: EngineInterface): Promise<void> {
+  if (!running) {
+    running = readAll($).finally(() => {
+      running = null
+    })
 
-    return
+    return running
   }
-  isRefreshing = true
 
+  queued ??= running.then(() => {
+    queued = null
+
+    return refresh($)
+  })
+
+  return queued
+}
+
+async function readAll($: EngineInterface): Promise<void> {
   try {
     const tools = await checkPrereqsOnce($)
 
@@ -47,17 +64,26 @@ export async function refresh($: EngineInterface): Promise<void> {
 
     const refs = await discoverRepos(repoIO($), config)
     const next = await Promise.all(refs.map(ref => readRepo($, ref)))
+    const previous = await getRepos($)
 
     // Every write redraws the pane, so leave an unchanged value alone.
-    if (JSON.stringify(next) !== JSON.stringify(await getRepos($))) await setRepos($, next)
+    if (JSON.stringify(next) === JSON.stringify(previous)) return
+
+    await setRepos($, next)
+    await clearStaleDone($, previous, next)
   } catch (error) {
     $.ui.log(`git-pane: refresh failed: ${String(error)}`, { to: 'debug' })
-  } finally {
-    isRefreshing = false
+  }
+}
 
-    if (isRefreshQueued) {
-      isRefreshQueued = false
-      $.clock.after(0, () => void refresh($))
+/** Drops the done line of each repository that changed since it was set. */
+async function clearStaleDone($: EngineInterface, previous: GitPaneRepo[], next: GitPaneRepo[]) {
+  const notices = await getNotices($)
+  const before = new Map(previous.map(repo => [repo.root, JSON.stringify(repo)]))
+
+  for (const repo of next) {
+    if (notices[repo.root]?.kind === 'done' && before.get(repo.root) !== JSON.stringify(repo)) {
+      await setNotice($, repo.root, null)
     }
   }
 }

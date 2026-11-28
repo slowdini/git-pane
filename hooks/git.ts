@@ -85,3 +85,23 @@ export function lines(text: string): string[] {
 export function firstLine(text: string): string {
   return lines(text)[0]?.replace(/^(fatal|error): /, '') ?? ''
 }
+
+/** `1 file`, `3 files`. */
+export function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
+}
+
+/**
+ * A path's last part and its directory with a trailing slash (`''` at the
+ * top). An untracked folder (`docs/design/`) keeps its slash on the name.
+ */
+export function splitPath(path: string): { name: string; dir: string } {
+  const cut = path.lastIndexOf('/', path.length - 2)
+
+  return cut < 0 ? { name: path, dir: '' } : { name: path.slice(cut + 1), dir: path.slice(0, cut + 1) }
+}
+
+/** The remote an upstream such as `origin/main` belongs to. */
+export function remoteOf(upstream: string): string {
+  return upstream.split('/')[0] ?? upstream
+}

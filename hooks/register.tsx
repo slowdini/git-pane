@@ -1,5 +1,6 @@
 import type { Register } from 'claude-code'
 
+import { restorePickedRepo } from './ops'
 import {
   autoFetchIfOpen,
   configure,
@@ -11,7 +12,7 @@ import {
   refreshPrsIfOpen,
   refreshSoon,
 } from './refresh'
-import { addDirectory, setIsOpen } from './state'
+import { addDirectory, loadDrafts, setIsOpen } from './state'
 import { renderFailure, renderPane } from './view'
 
 /** Tools whose calls can change files, after which the pane re-reads git. */
@@ -29,6 +30,8 @@ export const register: Register = (on, options) => {
       name: 'git-pane',
       description: 'Open the git pane: status, staging, commits, branches and sync for every repo',
     })
+    await restorePickedRepo($)
+    await loadDrafts($)
 
     if ((await $.store.get('isOpen')) === true) {
       await openPane($)

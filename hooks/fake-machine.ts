@@ -27,6 +27,8 @@ export type FakeWorld = {
   defaultBranch?: string
   /** Bash commands that fail: a fragment of the command, and what it prints. */
   bashFails?: Record<string, string>
+  /** When set, every Bash call waits for it: a test looks at the pane mid-action. */
+  bashGate?: Promise<void>
   store?: Record<string, unknown>
 }
 
@@ -146,9 +148,10 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { value: answer(world, e.argv, e.init?.cwd) }
   })
 
-  on('tool.call', (_, e) => {
+  on('tool.call', async (_, e) => {
     const command = String((e as { command?: unknown }).command ?? '')
     bash.push(command)
+    await world.bashGate
     const failure = Object.entries(world.bashFails ?? {}).find(([part]) => command.includes(part))
 
     if (failure) {

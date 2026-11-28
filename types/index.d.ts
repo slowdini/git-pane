@@ -72,9 +72,9 @@ export type GitPaneConfirm =
   | { action: 'stash' }
   | { action: 'pop' }
 
-/** A message shown in a repository's section after an action. */
+/** The status line's message after an action: what it did, or why it failed. */
 export type GitPaneNotice = {
-  kind: 'error' | 'info'
+  kind: 'error' | 'done'
   text: string
 }
 
@@ -83,19 +83,23 @@ declare module 'claude-code' {
     'git-pane': {
       repos: Shaped<GitPaneRepo[]>
       prereqs: Shaped<GitPanePrereqs>
-      /** Roots of the repositories whose files are hidden. */
-      collapsed: Shaped<string[]>
+      /** The root of the repository the pane shows; empty for the session's own. */
+      active: string
+      /** Roots of the repositories whose new-branch field is open. */
+      creating: Shaped<string[]>
       /** Folders added with /add-dir this session. */
       added: Shaped<string[]>
       /** Each repository's pull request, by root; read with gh. */
       prs: Shaped<Record<string, GitPanePrInfo>>
-      /** The question waiting in each repository's section, by root. */
+      /** The question waiting in each repository, by root. */
       confirms: Shaped<Record<string, GitPaneConfirm>>
-      /** Text typed into the pane's fields, by field key. */
+      /** Text typed into the pane's fields, by field key; the pane draws from a copy. */
       drafts: Shaped<Record<string, string>>
+      /** How many times each field was cleared, by field key; part of its Input's key. */
+      resets: Shaped<Record<string, number>>
       /** The action running in each repository, by root: `Pushing…`. */
       busy: Shaped<Record<string, string>>
-      /** The last action's message for each repository, by root. */
+      /** The last action's status line for each repository, by root. */
       notices: Shaped<Record<string, GitPaneNotice>>
       /** Whether the pane is open now, so timers only work while it shows. */
       isOpen: boolean
