@@ -29,6 +29,9 @@ jobs:
       - name: Lint and format
         run: npx biome ci .
 
+      - name: Check design/tokens.css matches tokens.json
+        run: node scripts/design-tokens.mjs --check
+
       # The latest Claude Code on purpose: the mod API is early access, so a
       # release that breaks the mod fails here before users meet it.
       # DISABLE_UPDATES must stay unset here: with it set, the installer skips

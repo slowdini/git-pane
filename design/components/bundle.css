@@ -1,0 +1,230 @@
+/* git-pane previews: reference drawings of the mod's elements on each surface.
+   Every color is a token from tokens.json; the real pane inherits the person's theme. */
+
+html,
+body {
+  margin: 0;
+  background: var(--ref-surface);
+  color: var(--text);
+}
+.gp-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 16px;
+  box-sizing: border-box;
+}
+.gp-panel {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.gp-tag {
+  margin: 0 0 8px;
+  font: 600 10px / 14px var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--inactive);
+}
+.gp-note {
+  margin: 8px 0 0;
+  font: 12px / 16px var(--font-ui);
+  color: var(--inactive);
+}
+
+/* desktop drawing */
+.gp-d {
+  font: 13px / 18px var(--font-ui);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gp-d .gp-heading {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.gp-btn {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--ref-control);
+  color: var(--text);
+  white-space: nowrap;
+}
+.gp-btn.primary {
+  background: var(--text);
+  color: var(--inverseText);
+}
+.gp-key {
+  font-size: 10px;
+  line-height: 14px;
+  padding: 0 4px;
+  border: 1px solid var(--inactive);
+  border-radius: 3px;
+  color: var(--inactive);
+}
+.gp-plain {
+  color: var(--inactive);
+  white-space: nowrap;
+  cursor: default;
+}
+.gp-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.gp-field > .gp-label {
+  color: var(--inactive);
+}
+/* Select pill: as wide as its value */
+.gp-box {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--ref-field);
+}
+/* Input field: fills the row; its submit button follows it */
+.gp-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--ref-line);
+  border-radius: 6px;
+  background: var(--ref-field);
+  color: var(--inactive);
+}
+.gp-input.tall {
+  min-height: 44px;
+}
+.gp-plain.full {
+  color: var(--text);
+}
+.gp-link {
+  color: var(--suggestion);
+}
+
+/* terminal drawing: one cell = one character of the mono face */
+.gp-t {
+  font: 13px / 17px var(--font-mono);
+  white-space: pre;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.gp-t .gp-acc {
+  color: var(--suggestion);
+  font-weight: 700;
+}
+.gp-t .gp-inv {
+  background: var(--text);
+  color: var(--inverseText);
+}
+
+/* shared */
+.gp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.gp-t .gp-row {
+  gap: 0;
+}
+.gp-between {
+  justify-content: space-between;
+}
+.gp-wrap {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.gp-zone {
+  margin-top: 12px;
+}
+.gp-grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gp-meta {
+  color: var(--inactive);
+}
+.gp-d .gp-meta {
+  font-size: 12px;
+  line-height: 16px;
+}
+.gp-b {
+  font-weight: 600;
+}
+.gp-t .gp-b {
+  font-weight: 700;
+}
+.gp-added {
+  color: var(--git-added);
+}
+.gp-modified {
+  color: var(--git-modified);
+}
+.gp-deleted {
+  color: var(--git-deleted);
+}
+.gp-renamed {
+  color: var(--git-renamed);
+}
+.gp-conflicted {
+  color: var(--git-conflicted);
+  font-weight: 700;
+}
+.gp-open {
+  color: var(--pr-open);
+}
+.gp-merged {
+  color: var(--pr-merged);
+}
+.gp-closed {
+  color: var(--pr-closed);
+}
+.gp-pass {
+  color: var(--check-passed);
+}
+.gp-fail {
+  color: var(--check-failed);
+}
+.gp-pend {
+  color: var(--check-pending);
+}
+.gp-busy {
+  color: var(--status-busy);
+}
+.gp-done {
+  color: var(--status-done);
+}
+.gp-err {
+  color: var(--status-error);
+}
+.gp-warn {
+  color: var(--confirm-question);
+}
+.gp-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ref-line);
+  overflow: hidden;
+}
+.gp-bar > i {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--status-busy);
+}

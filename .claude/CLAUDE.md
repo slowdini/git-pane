@@ -6,42 +6,36 @@ The plugin itself lives in `plugin/`, and installs get only that folder. Keep `p
 
 Branch from `dev` and open pull requests against it. `main` is the release branch that installers get; [RELEASE.md](../RELEASE.md) covers releases and hotfixes.
 
-## Design artifacts
+## Design
 
-Two private claude.ai artifacts hold the pane's design. They open only for people they're shared with.
+The pane's design lives in [`design/`](../design/), outside `plugin/`, so installs never get it.
 
-- **Design system:** https://claude.ai/artifact/XW4cXAHtdMQrDC89rFDkSb
-  - Start with `project/README.md`. It covers the principles, the theme-key color mapping, spacing, width tiers, controls and glyphs.
+- **Design system:** start with [design/README.md](../design/README.md). It covers the principles, the theme-key color mapping, spacing, width tiers, controls and glyphs, and lists the folder's other files.
   - It also has a verification table recording what each surface (desktop app, terminal) actually draws.
-  - There's a guide and a preview for each component, and `components/index.d.ts` lists the props.
-- **Screen specs:** https://claude.ai/artifact/BukBueJqmLZWzPdmDQybyV
-  - A Design canvas showing the docked pane in the desktop app and in the terminal, annotated zone by zone.
-  - Notes on the canvas cover the inline and widget forms.
+  - There's a guide and a preview for each component in `design/components/`, and `design/components/index.d.ts` lists the props.
+  - `design/tokens.json` holds the tokens, each with a usage note.
+- **Screen specs:** `design/screens/` has the docked pane in the desktop app and in the terminal, annotated zone by zone, and notes on the inline and widget forms.
 
-Read them with the Artifact tool's `read` action, not a web fetch. If the read fails because you don't have access, say so. Don't fill in the design from memory.
+The guides, `design/README.md` and `tokens.json` hold the rules; the previews and screen boards only draw them. Don't fill in the design from memory.
 
-### When to read them
+### When to read it
 
 Read the design system before changing how the pane looks or is laid out. That includes:
 
 - zones, controls, colors, spacing, glyphs and width tiers in `plugin/hooks/view.tsx`
 - file sections in `plugin/hooks/sections.tsx`
+- the branch row in `plugin/hooks/branch-row.tsx`
 - width handling in `plugin/hooks/layout.ts`
 - anything that makes part of the pane appear, disappear or change height. Every zone keeps its place and height in every state; the design system's _Hold the space_ principle says how, and `plugin/hooks/stable.test.tsx` checks it.
 
 Mods draw differently on each surface. Check the verification table before relying on a control or prop. If the table doesn't cover it, first try it in a throwaway session mod, and never commit that mod. The plugin-authoring skill covers how to make one. Then add the result to the table.
 
-### Keeping them current
+### Keeping it current
 
-The code is what ships. When a change makes an artifact wrong, update the artifact as part of the same work:
+The code is what ships. When a change makes the design wrong, update the design in the same pull request:
 
-- the component's guide and preview
-- `project/README.md`, including the color mapping and verification table
-- the tokens, if a value changed
-- the matching screen-spec board
-
-To update one, read it first, edit its files, then republish it to the same URL. Each artifact's `SKILL.md` holds its type's instructions for editing it. The canvas keeps its own copy of the design system's tokens in `project/ds/gitpane/tokens.json`. Copy them again whenever the tokens change.
-
-If you replace an artifact instead of updating it, change its link here.
-
-The repository is public and the design is not. Don't copy the artifacts' content (tokens, previews, specs or screenshots) into issues, pull requests or committed files.
+- the component's guide and preview, and its props in `design/components/index.d.ts`
+- `design/README.md`, including the color mapping and verification table
+- `design/tokens.json`, if a value changed, then `npm run design` to regenerate `design/tokens.css`
+- the matching screen board in `design/screens/`, or its notes
+- `design/index.html`, when a component is added, renamed or removed
