@@ -3,7 +3,6 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { GitPanePr, GitPanePrInfo, GitPaneRepo } from '../types'
-import { readGit } from './git'
 
 const FIELDS = 'number,title,state,isDraft,url,reviewDecision,statusCheckRollup'
 /** gh must never stop to ask: there is no one at its terminal. */
@@ -72,10 +71,44 @@ export async function readPr($: EngineInterface, repo: GitPaneRepo): Promise<Git
     return { kind: 'none', canCreate: false }
   }
 
-  const head = await readGit($, repo.root, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
-  const defaultBranch = head.exitCode === 0 ? head.stdout.trim().replace(/^[^/]+\//, '') : null
+  return { kind: 'none', canCreate: branch.head !== repo.defaultBranch }
+}
 
-  return { kind: 'none', canCreate: branch.head !== defaultBranch }
+/**
+ * Head commits of the last 100 PRs merged into `base`. A local branch still
+ * at one of them is merged even when a squash or rebase left it unreached.
+ */
+export async function readMergedTips(
+  $: EngineInterface,
+  root: string,
+  base: string,
+): Promise<string[]> {
+  try {
+    const list = await $.process.run(
+      [
+        'gh',
+        'pr',
+        'list',
+        '--state',
+        'merged',
+        '--base',
+        base,
+        '--limit',
+        '100',
+        '--json',
+        'headRefOid',
+      ],
+      { cwd: root, env: GH_ENV, timeoutMs: 20_000 },
+    )
+
+    if (list.exitCode !== 0) return []
+
+    const prs = JSON.parse(list.stdout) as { headRefOid?: unknown }[]
+
+    return prs.map(pr => pr.headRefOid).filter((oid): oid is string => typeof oid === 'string')
+  } catch {
+    return []
+  }
 }
 
 /** Opens GitHub's new-PR page for the current branch in the browser. */

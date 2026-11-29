@@ -31,7 +31,7 @@ const WORLD: FakeWorld = {
         changed('.M', 'src/edited.ts'),
         '? notes/todo.md',
       ],
-      branches: ['feature', 'main'],
+      branches: ['feature', 'main', 'spike'],
       stashes: 1,
     },
   },
@@ -109,6 +109,15 @@ async function rowCount(ui: Ui): Promise<number> {
 
 const isBordered = (el: FoundElement) => el.type === 'Box' && el.props.borderStyle !== undefined
 
+/** How many Selects the branch row holds: those drawn after it and before the sync line. */
+async function rowSelects(ui: Ui): Promise<number> {
+  const all = await ui.findAll({})
+  const start = all.findIndex(el => el.key === 'branch-row:/w/app')
+  const end = all.findIndex(el => el.key === 'sync:/w/app')
+
+  return all.slice(start, end).filter(el => el.type === 'Select').length
+}
+
 test('every zone draws in every state, in one order, on both surfaces', async ($, on) => {
   const world: FakeWorld = { ...WORLD, bashFails: { 'git push': LONG_ERROR } }
   machine(on, world)
@@ -154,8 +163,38 @@ test('every zone draws in every state, in one order, on both surfaces', async ($
     expect(await ui.find({ key: 'new-branch:/w/app' })).toBeDefined()
     expect(await skeleton(ui)).toEqual(expected)
     await ui.press({ key: 'cancel-branch:/w/app' })
+
+    // Delete mode, then its question, take the branch row's place with its one Select.
+    expect(await rowSelects(ui)).toBe(1)
+    await ui.press({ key: 'delete-branch-open:/w/app' })
+    expect(await ui.find({ key: 'delete-pick:/w/app' })).toBeDefined()
+    expect(await skeleton(ui)).toEqual(expected)
+    expect(await rowSelects(ui)).toBe(1)
+    await ui.select({ key: 'delete-pick:/w/app', value: 'spike' })
+    await ui.press({ key: 'delete-branch:/w/app' })
+    expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined()
+    expect(await skeleton(ui)).toEqual(expected)
+    expect(await rowSelects(ui)).toBe(1)
+    await ui.press({ key: 'cancel:/w/app' })
+    await ui.press({ key: 'cancel-delete:/w/app' })
     await ui.unmount()
   }
+})
+
+test('at a narrow width the delete question keeps the branch row to one Select and both buttons', async ($, on) => {
+  const { ui } = await open($, on, WORLD, 'terminal', 30)
+
+  await ui.press({ key: 'delete-branch-open:/w/app' })
+  expect((await ui.find({ key: 'delete-pick:/w/app' }))?.props.label).toBeUndefined()
+  await ui.select({ key: 'delete-pick:/w/app', value: 'spike' })
+  await ui.press({ key: 'delete-branch:/w/app' })
+
+  expect(await skeleton(ui)).toEqual(SKELETON('/w/app'))
+  expect(await rowSelects(ui)).toBe(1)
+  expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined()
+  expect(await ui.find({ key: 'cancel:/w/app' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Unmerged' })).toBeDefined()
+  await ui.unmount()
 })
 
 const HOLDING: [string, FakeWorld][] = [

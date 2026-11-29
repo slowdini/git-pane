@@ -38,12 +38,14 @@ const DISCARD_COST = "Can't be undone"
 
 /**
  * The waiting question, while what asked it is still drawn: the changed file's
- * row for a discard, the Changes header for a stash or pop. A question with
+ * row for a discard, the Changes header for a stash or pop, the delete picker
+ * still on its branch for a delete. A question with
  * nowhere to show is left out, so it can't hold the pane's one primary.
  */
 export function drawnQuestion(
   pending: GitPaneConfirm | undefined,
   repo: GitPaneRepo,
+  deletePick: string | undefined,
 ): GitPaneConfirm | undefined {
   const status = repo.status
 
@@ -51,9 +53,11 @@ export function drawnQuestion(
 
   const changes = [...status.unstaged, ...status.untracked]
   const isDrawn =
-    pending.action === 'discard'
-      ? changes.some(file => file.path === pending.path)
-      : changes.length > 0 || repo.stashes > 0
+    pending.action === 'delete-branch'
+      ? deletePick === pending.branch && repo.branches.includes(pending.branch)
+      : pending.action === 'discard'
+        ? changes.some(file => file.path === pending.path)
+        : changes.length > 0 || repo.stashes > 0
 
   return isDrawn ? pending : undefined
 }
@@ -328,7 +332,7 @@ function renamedFrom(path: string, origPath: string): string {
  * button taller than a row, so a filled pair would push the list down. The
  * verb is drawn at full strength, Cancel dim, beside the cost in `warning`.
  */
-function confirmButtons($: EngineInterface, ctx: Ctx, verb: string) {
+export function confirmButtons($: EngineInterface, ctx: Ctx, verb: string) {
   const { Button } = $.ui.resolve(ctx.e)
   const root = ctx.repo.root
 
@@ -339,6 +343,6 @@ function confirmButtons($: EngineInterface, ctx: Ctx, verb: string) {
 }
 
 /** Cells the verb and Cancel take, with the gap between them. */
-function confirmCells(verb: string): number {
+export function confirmCells(verb: string): number {
   return buttonCells(verb, true) + 1 + buttonCells('Cancel', true)
 }

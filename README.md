@@ -21,6 +21,8 @@ And from the pane you can:
 - Stage or unstage a file by pressing its row, or use **Stage all** / **Unstage all**
 - Write a message and commit
 - Switch to another branch, or create one with **+ New**
+- Delete a branch with **Delete** beside **+ New**: pick the branch, then press **Delete**. A branch merged into the default branch goes at once; any other asks first. Deleting the branch you're on switches to the default branch first, and isn't allowed while you have uncommitted changes. **Merged, not on remote** deletes every merged branch whose remote branch is gone or that was never pushed.
+  - A branch counts as merged when the remote's default branch reaches it, or, with `gh` signed in, when it still points at the last commit of a merged pull request (which covers squash and rebase merges).
 - Discard a file's changes with its **✕**, and **Stash** or **Pop** from the Changes header. Each of these asks for confirmation right under the control you pressed.
 
 While the pane has the keyboard, **f**, **p** and **u** fetch, pull and push. In the terminal, **c** commits; in the desktop app, use the message field's own Commit button or press Enter.
@@ -32,7 +34,7 @@ When the desktop app minimizes the pane to a widget, it shows one line per repos
 ## Requirements
 
 - **git 2.11 or later**, required.
-- **GitHub CLI (`gh`)**, optional, signed in with `gh auth login`. It's only used for the pull request row. Without it the pane says so and everything else works.
+- **GitHub CLI (`gh`)**, optional, signed in with `gh auth login`. It's used for the pull request row and to recognize squash-merged branches. Without it the pane says so and everything else works.
 
 ## Install
 
@@ -92,7 +94,7 @@ Set these in the plugin's settings (the config menu in a terminal session).
 ## How actions run
 
 - Commit, push, pull and switching branches run through Claude Code's Bash tool, so your repository's git hooks (pre-commit, commit-msg, pre-push, post-checkout) run as they do in a terminal.
-- Reading status, staging, fetch, discard and stash run git directly.
+- Reading status, staging, fetch, discard, stash and deleting a branch run git directly. The remote's default branch comes from `git ls-remote`, asked when the pane opens and after **Fetch**, since the local `origin/HEAD` keeps whatever it was at clone time.
 - Push never forces. Network commands run with `GIT_TERMINAL_PROMPT=0`, so a missing credential fails with an error instead of waiting for input.
 - Colors come from your Claude Code theme, so the pane follows light mode, dark mode and custom themes.
 

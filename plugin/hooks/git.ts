@@ -1,7 +1,15 @@
 import type { EngineInterface, ProcessRunResult } from 'claude-code'
 
 import type { GitPanePrereqs, GitPaneRepo } from '../types'
+import {
+  BRANCH_FORMAT,
+  mergedBranches,
+  parseBranchRefs,
+  parseWorktrees,
+  resolveDefault,
+} from './branches'
 import type { RepoRef } from './repos'
+import { getRemote } from './state'
 import { parseStatus } from './status'
 
 /** Never prompt for credentials: a missing one should fail, not hang. */
@@ -34,30 +42,99 @@ export async function toplevel($: EngineInterface, path: string): Promise<string
   }
 }
 
-/** Reads a repository's status, branches and stash count in one go. */
+/**
+ * Reads a repository's status, branches and stash count in one go, then
+ * which branches its default branch holds.
+ */
 export async function readRepo($: EngineInterface, ref: RepoRef): Promise<GitPaneRepo> {
-  const repo: GitPaneRepo = { ...ref, status: null, branches: [], stashes: 0, error: null }
+  const repo: GitPaneRepo = {
+    ...ref,
+    status: null,
+    branches: [],
+    stashes: 0,
+    error: null,
+    defaultBranch: null,
+    branchInfo: {},
+    merged: [],
+  }
 
   try {
-    const [status, branches, stashes] = await Promise.all([
+    const [status, branches, stashes, worktrees, originHead, remote] = await Promise.all([
       readGit($, ref.root, ['status', '--porcelain=v2', '--branch', '-z']),
-      readGit($, ref.root, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']),
+      readGit($, ref.root, ['for-each-ref', `--format=${BRANCH_FORMAT}`, 'refs/heads']),
       readGit($, ref.root, ['stash', 'list', '--format=%gd']),
+      readGit($, ref.root, ['worktree', 'list', '--porcelain']),
+      readGit($, ref.root, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']),
+      getRemote($),
     ])
 
     if (status.exitCode !== 0) {
       return { ...repo, error: firstLine(status.stderr) || 'git status failed' }
     }
 
+    const refs = parseBranchRefs(branches.stdout)
+    const names = refs.map(r => r.name)
+    const elsewhere = new Set(parseWorktrees(worktrees.stdout, ref.root))
+    const known = remote[ref.root]
+    const defaultBranch = resolveDefault(
+      known?.defaultBranch ?? null,
+      originHead.exitCode === 0 ? originHead.stdout.trim() || null : null,
+      names,
+    )
+
     return {
       ...repo,
       status: parseStatus(status.stdout),
-      branches: lines(branches.stdout),
+      branches: names,
       stashes: lines(stashes.stdout).length,
+      defaultBranch,
+      branchInfo: Object.fromEntries(
+        refs.map(r => [
+          r.name,
+          { oid: r.oid, upstream: r.upstream, inWorktree: elsewhere.has(r.name) },
+        ]),
+      ),
+      merged: defaultBranch
+        ? mergedBranches(
+            refs,
+            await reachedBy($, ref.root, defaultBranch, names),
+            known?.mergedTips ?? [],
+            defaultBranch,
+          )
+        : [],
     }
   } catch (error) {
     return { ...repo, error: String(error) }
   }
+}
+
+/**
+ * The local branches reached by the default branch, as origin has it and as
+ * it is here: one `--merged` each, as several in one call needs git 2.29+.
+ * A ref that isn't there reaches nothing.
+ */
+async function reachedBy(
+  $: EngineInterface,
+  root: string,
+  defaultBranch: string,
+  names: readonly string[],
+): Promise<string[][]> {
+  const refs = [`refs/remotes/origin/${defaultBranch}`]
+
+  if (names.includes(defaultBranch)) refs.push(`refs/heads/${defaultBranch}`)
+
+  const runs = await Promise.all(
+    refs.map(target =>
+      readGit($, root, [
+        'for-each-ref',
+        `--merged=${target}`,
+        '--format=%(refname:short)',
+        'refs/heads',
+      ]),
+    ),
+  )
+
+  return runs.map(run => (run.exitCode === 0 ? lines(run.stdout) : []))
 }
 
 /** Which of git and gh are installed, and whether gh is signed in. */

@@ -9,8 +9,8 @@ import {
   PANE,
   refresh,
   refreshIfOpen,
-  refreshPrs,
-  refreshPrsIfOpen,
+  refreshRemote,
+  refreshRemoteIfOpen,
   refreshSoon,
 } from './refresh'
 import { addDirectory, getIsOpen, loadDrafts, setIsOpen } from './state'
@@ -39,10 +39,10 @@ export const register: Register = (on, options) => {
 
     if ((await $.store.get('isOpen')) === true) {
       await openPane($)
-      $.clock.after(0, () => void refresh($).then(() => refreshPrs($)))
+      $.clock.after(0, () => void refresh($).then(() => refreshRemote($)))
     }
     $.clock.every(pollMs, () => void refreshIfOpen($))
-    $.clock.every(PR_POLL_MS, () => void refreshPrsIfOpen($))
+    $.clock.every(PR_POLL_MS, () => void refreshRemoteIfOpen($))
 
     if (fetchMinutes > 0) {
       $.clock.every(fetchMinutes * 60_000, () => void autoFetchIfOpen($))
