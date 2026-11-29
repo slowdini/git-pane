@@ -1,0 +1,232 @@
+# git-pane design system
+
+git-pane is a git panel that sits beside the chat in Claude Code. A mod draws it on two surfaces: the desktop app's Code tab and the terminal. It has no look of its own. Every color, face and control shape comes from the person's Claude theme. This design system decides which theme role each piece uses, how the pane is ordered, and how it fits the width it gets.
+
+The other files in this folder are listed under [_Files_](#files) at the end.
+
+> **Checked on 2026-11-27** with a specimen pane on desktop (Code tab, default dark theme, docked) and in the terminal (fullscreen, Claude dark theme, docked). **2026-11-28**: a height probe on desktop (dock, 92 columns) measured which elements hold exactly one line. Not yet probed: the terminal's inline placement, narrow widths, the light themes, text truncation (nothing was long enough to cut), and the height probe on the terminal. A launcher probe the same day, on desktop, checked a click on a `Client` beside the message box, right-click menu rows, and the side panel's tab for a plugin pane. See _Verification_ at the end.
+
+## Principles
+
+1. **Inherit, never paint.** Pass ThemeKey names (`success`, `warning`, …) to `color` and `borderColor`. Never pass a hex value, and never give the pane or a zone a `backgroundColor`. Each surface draws the keys from its own palette (the desktop's hues differ from the terminal's, as the color tokens' themes show), and the meaning holds on both.
+2. **One tree, two surfaces.** Write each component once. Branch on `e.surface` only where the surfaces differ in kind. There are two such places: the terminal needs a visible Commit button (see CommitComposer), and only the desktop draws GitChip and the menu row (see _Opening the pane_). Desktop-only props (`size`, `weight`) are polish on top.
+3. **Never color alone.** Every status also carries a letter (`M`, `A`, `D`) or a glyph (`✓` `✗` `⋯`).
+4. **Color outside Buttons.** Desktop ignores a colored Text inside a Button; it draws the Button's own label color. Put status letters and other colored marks beside the Button, never inside it.
+5. **One primary.** At most one `variant="primary"` Button shows at a time.
+6. **Confirm in place.** Discard, Stash, Pop and deleting a branch that isn't known to be merged ask with an InlineConfirm that takes the place of what asked: the file's row, the Changes header, or the branch row. A merged branch deletes without asking.
+7. **Columns go to file names.** No indents, no decorative borders, no padding on the pane body.
+8. **Hold the space.** Every zone and control has a fixed place and a fixed height for its width tier, and draws in every state, even with nothing to say. A change of state swaps what's inside that space; it never adds or removes a line, so nothing below it moves.
+   - Idle zones draw a placeholder: a blank line (a no-break space), a dim `Nothing staged`, `⋯ Checking for a pull request`.
+   - Swap in place: a question takes the row or header that asked it, the new-branch field and delete mode take the branch row.
+   - Rows that change state use one-line elements only. On desktop a filled Button, a Select and an Input stand about 1.4 lines tall, so a row that sometimes holds one and sometimes doesn't would change height. Use `plain` Buttons there.
+   - Horizontal space too: a control whose label grows (`Pull` → `Pull ↓1`) sits in a `minWidth` Box when something follows it in its row.
+   - No animation. Mods have no layout transitions (a Box has no transition props; motion only comes from a `Client`'s timer frames), so don't plan on easing a shift. Avoid the shift.
+   - Exceptions, which are content or a change of mode rather than state: the file rows themselves (they sit last, with nothing below them), whole-pane states (reading, no git, no repos, a repo that can't be read on first look), the Conflicts section during a merge, the heading becoming the RepoPicker after `/add-dir`, and a change of width tier.
+
+## Surfaces and placements
+
+| `e.props.placement` | Where                                      | Measured                                | Draw                                                              |
+| ------------------- | ------------------------------------------ | --------------------------------------- | ----------------------------------------------------------------- |
+| `dock`              | Desktop side pane                          | 74 bodyColumns                          | The full pane (wide tier)                                         |
+| `dock`              | Terminal, fullscreen                       | 89 bodyColumns in a 112-column terminal | The full pane (wide tier)                                         |
+| `inline`            | Terminal, not fullscreen, above the prompt | not probed                              | The full pane, each section capped at 5 rows plus a `+n more` row |
+| `widget`            | Desktop, pane minimized                    | not probed                              | Glance only, with no controls                                     |
+
+Treat any other placement value as `dock`. Hover works on both surfaces (the fullscreen terminal follows the mouse), but nothing may depend on it: keyboard users and the inline placement never hover.
+
+## Opening the pane
+
+Every way in does the same thing: read git, open the pane, and remember it as open for the next session.
+
+- **`/git-pane`**, on every surface.
+- **GitChip**, desktop only: the word `git` in the gutter beside the message box. One click opens the pane. See its guide.
+- **Open git pane**, desktop only: a row in the right-click menu on the conversation, shown only while the pane is closed. The desktop draws the menu itself, so the row is one `Button`: the label `Open git pane`, and a dim `Text` inside it, `Status, staging and commits`, which the desktop draws as the row's second line.
+
+The desktop's side panel labels every plugin pane's tab **Plugin**, with its generic plugin icon. A mod can't change either: the label and icon are fixed by tile kind, and `ui.open` has no icon. The pane's `title`, `git-pane`, shows only where panes are tabbed against each other: the desktop's plugin-pane strip, drawn when two or more plugin panes are open, and the terminal's tab row.
+
+## Layout
+
+The pane body is one column `Box` with `gap={1}` (`space-row`) between zones and nothing inside a zone. The body shows the **active repo only**. The zones always come in this order, and every zone draws in every state, at its fixed height (principle 8):
+
+1. **Header**: RepoPicker (only with 2+ repos; one repo shows its name as `heading`), BranchControls, SyncLine, PrRow. PrRow also carries the GitHub CLI hint when `gh` is missing or signed out.
+2. **ActionBar**: Fetch, Pull, Push.
+3. **StatusLine**: one busy, error or done line, and a blank line when idle.
+4. **CommitComposer**: the message field, then one line: the hint, the staged count, or the terminal's Commit button.
+5. **Sections**: Conflicts (only during a merge), then Staged and Changes, always: each a SectionHeader over its FileRows, or over a dim placeholder row when it has none.
+
+Before the first read the body is one dim line, `Reading repositories…` (EmptyState).
+
+| Zone           | wide           | regular        | narrow                   |
+| -------------- | -------------- | -------------- | ------------------------ |
+| BranchControls | 1 control row  | 1 control row  | 1 control row            |
+| SyncLine       | 1 line         | 1 line         | 1 line                   |
+| PrRow          | 1 line         | 2 lines        | 2 lines                  |
+| ActionBar      | 1 control row  | 1 control row  | 1–2 control rows (wraps) |
+| StatusLine     | 1 line         | 1 line         | 1 line                   |
+| CommitComposer | field + 1 line | field + 1 line | field + 1 line           |
+| SectionHeader  | 1 line         | 1 line         | 2 lines (title, actions) |
+
+A control row is as tall as a Select or a filled Button (about 1.4 lines on desktop, one row on the terminal); BranchControls holds one in every state: the branch Select, the new-branch Input or the delete mode's Select, which stand the same height.
+
+Right-align trailing parts with a row `Box` and `justifyContent="space-between"`. It works on both surfaces; never pad with spaces.
+
+## Color
+
+Leave `color` unset for ordinary text (`text`). Pass `dimColor` for `meta`: both surfaces draw it as `inactive`. Everything else maps to exactly one ThemeKey:
+
+| What                              | Token                                           | Mod prop                                    |
+| --------------------------------- | ----------------------------------------------- | ------------------------------------------- |
+| Status letter A, ?                | `git-added`, `git-untracked`                    | `color="success"`                           |
+| Status letter M, T                | `git-modified`                                  | `color="warning"`                           |
+| Status letter D                   | `git-deleted`                                   | `color="error"`                             |
+| Status letter R, C                | `git-renamed`                                   | `color="suggestion"`                        |
+| Status letter U                   | `git-conflicted`                                | `color="error"` + `bold`                    |
+| PR Open / Draft / Merged / Closed | `pr-open`, `pr-draft`, `pr-merged`, `pr-closed` | `success` / `dimColor` / `merged` / `error` |
+| Checks ✓ / ✗ / ⋯                  | `check-passed`, `check-failed`, `check-pending` | `success` / `error` / `warning`             |
+| Busy, done, error lines           | `status-busy`, `status-done`, `status-error`    | `suggestion` / `success` / `error`          |
+| A waiting question's words        | `confirm-question`                              | `color="warning"`                           |
+
+Don't use:
+
+- `subtle`: readable on desktop, 1.9:1 on the terminal.
+- `claude`, `permission`, `planMode`, `autoAccept`, `ide`, `bashBorder` or `promptBorder`: they mean things in Claude's own UI.
+- Any `backgroundColor`. Both surfaces draw it as a full-width fill, which reads as an alert.
+
+`diffAdded` and `diffRemoved` are reserved for inline diffs. They're a bright green and red on desktop but dark fills on the terminal, so probe them before using them.
+
+## Type
+
+Desktop draws five `size` steps and four weights. The terminal ignores `size` and draws `semibold` and `bold` as bold, `medium` as regular. Use three levels:
+
+- **Heading**: the repo name with one repo. Desktop `heading` (`size="heading" weight="semibold"`); terminal `cell-bold`.
+- **Label**: section titles. Desktop `label` (`weight="semibold"`); terminal `cell-bold`.
+- **Body**: everything else. Desktop `body`, or `meta` for metadata (`size="footnote" dimColor`); terminal `cell`, with `dimColor` for metadata.
+
+Don't use `medium` (it differs by surface), `size="title"`, `italic`, `underline` or `inverse`. Desktop draws `inverse` as a full-width band.
+
+## Spacing
+
+Use numbers. On the terminal they're literal (1 = one cell across, one row down). Desktop draws 1 as about 10px either way. Step names scale differently per surface, so the pane doesn't use them:
+
+| Value       | Terminal, across | Terminal, down | Desktop       |
+| ----------- | ---------------- | -------------- | ------------- |
+| `1`         | 1 cell           | 1 row          | ~10px         |
+| `2`         | 2 cells          | 2 rows         | ~20px         |
+| `xs` / `sm` | 1 cell           | 0 rows         | ~6px / ~8px   |
+| `md`        | 2 cells          | 1 row          | ~12px         |
+| `lg` / `xl` | 3 / 4 cells      | —              | ~24px / ~40px |
+
+There are only two spacing values: `space-row` (`gap={1}` between zones) and `space-col` (`gap={1}` between inline items). A row of Buttons always gets `gap={1}`, because the terminal's brackets touch without it. The pane has no bordered element, so no padding.
+
+## Width tiers
+
+Read `e.props.bodyColumns` once per render and pick a tier (`widthTier` tokens). Both measured docks are **wide**.
+
+- **narrow** (< 36): Select fields drop their `label`; the ActionBar wraps (`flexWrap="wrap"`); FileRow hides the directory; each SectionHeader puts its actions on a line of their own, blank when there are none; InlineConfirm leaves out a file row's cost and shortens the branch row's words to `Unmerged`.
+- **regular** (36–59): PrRow takes two lines in every state; a PR's summary goes on the second.
+- **wide** (60+): PrRow is one line; a PR's summary sits on the link's row.
+
+## Controls
+
+- **Button**: labels are sentence-case verbs ("Stage all", "Pull ↓1"); counts go after an arrow.
+  - Desktop draws default and `secondary` alike (a gray fill), and primary as a fill in the text color. The terminal draws `[ label ]`, with primary in the `suggestion` hue.
+  - Height: on desktop a filled Button (default, `secondary`, primary) stands about 1.4 lines; a `plain` one is exactly a line. Rows that change state use `plain` (principle 8).
+  - Row and section actions are `plain dimColor`.
+  - Key every Button `<action>:<repo root>[:<path>]`.
+- **Select**:
+  - Desktop draws the label to the left and a pill as wide as its value. The terminal draws `Label: value ▾`.
+  - `label` is a noun ("Repo", "Branch"). Never draw a Select with no options.
+- **Input**:
+  - Desktop draws a framed field with a **visible submit button** labeled with `submitLabel`.
+  - The terminal draws `Label: placeholder`, with no frame. It shows the submit hint only while the field is focused, and a `rows={2}` field looks like one dim line until then.
+  - `placeholder` says what to type; `submitLabel` is the verb.
+- **Hotkeys**:
+  - Desktop shows a keycap badge on every Button with a `hotkey`. The terminal shows it only on a `plain` Button (`p: Pull`), though it still works on the others while the pane is focused.
+  - The pane uses `f` Fetch, `p` Pull, `u` Push and `c` Commit.
+- **Link**: desktop draws it in its link color; the terminal draws plain text (still clickable where the terminal supports links).
+- **Progress**: without a `value` both surfaces draw only text ("… Running…"), so the busy line uses a Text instead.
+
+## Glyphs
+
+All of these are one cell on the terminal. Desktop's face is proportional, so nothing lines up there by design.
+
+| Glyph   | Means                                                 | Used in                                        | ASCII fallback  |
+| ------- | ----------------------------------------------------- | ---------------------------------------------- | --------------- |
+| `↑` `↓` | ahead / behind                                        | SyncLine, Push, Pull, Glance                   | `^` `v`         |
+| `✓`     | passed / up to date / done                            | PrRow, SyncLine, StatusLine                    | `ok`            |
+| `✗`     | failed                                                | PrRow, StatusLine                              | `x`             |
+| `⋯`     | pending / busy                                        | PrRow, StatusLine                              | `...`           |
+| `☐` `☑` | unstaged (press to stage) / staged (press to unstage) | FileRow                                        | `[ ]` `[x]`     |
+| `✕`     | discard                                               | FileRow                                        | `x`             |
+| `+`     | create                                                | New branch, Create PR                          | (ASCII already) |
+| `·`     | separator                                             | SyncLine, PrRow, SectionHeader, BranchControls | `-`             |
+| `←`     | renamed from                                          | FileRow                                        | `<-`            |
+
+Retired after the probe: the full-width `＋` (two cells on the terminal) and `⎇` (drawn as an unrelated symbol in common fonts on both surfaces).
+
+## Content
+
+- Sentence case everywhere. No exclamation marks, no emoji.
+- Say what happened, with the count: "Pushed 2 commits", "Committed 3 files".
+- A delete names what it takes to undo it: `Deleted feature-x (was 3e58ed2)`. Deleting the branch you're on says where you landed: `Switched to dev and deleted feature-x`.
+- A question names its cost, beside a verb that names the action: `Can't be undone` · **Discard**, `Not merged into dev` · **Delete**. The row it takes already names the file or branch.
+- Paths: the file name first, its directory after (`view.tsx  hooks/`). The part that matters stays visible when the end is cut.
+- Errors: git's own message, kept to three lines (`maxLines={3}`). Both surfaces end a cut line with `…`.
+
+## Reserved for later
+
+- **Inline diffs** (issue 1): a FileRow will expand in place below itself. That pushes the rows below, so it must be something the person asks for and expects, and the design has to say how it meets principle 8. `diffAdded` / `diffRemoved` need probing first.
+- **Generated commit messages** (issue 2): an action beside the commit control.
+
+## Verification
+
+| Claim                                                                                               | Desktop                                                           | Terminal                                                           |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------ |
+| ThemeKey Text colors                                                                                | ✓ own palette                                                     | ✓ Claude's theme values exactly; only the ground is the terminal's |
+| `dimColor` = `inactive`                                                                             | ✓                                                                 | ✓                                                                  |
+| `subtle` readable                                                                                   | ✓ (same as inactive)                                              | ✗ 1.9:1                                                            |
+| Text `size` steps                                                                                   | ✓ five distinct                                                   | ignored                                                            |
+| `weight`                                                                                            | medium ≈ semibold                                                 | medium = regular; semibold/bold = bold                             |
+| Numeric `gap` / `padding`                                                                           | ✓ ~10px per unit                                                  | ✓ literal cells / rows                                             |
+| `borderStyle="round"` + `borderColor`                                                               | ✓ (single looks the same)                                         | ✓ box-drawing, rounded                                             |
+| `borderDimColor`, `dashed`                                                                          | ✗ invisible / solid                                               | bright / dashed: inconsistent, unused                              |
+| Button variants                                                                                     | ✓ gray fill; primary text-color fill                              | ✓ `[ ]`; primary in `suggestion`                                   |
+| Colored Text inside a Button                                                                        | ✗ drawn in the label color                                        | ✓ kept                                                             |
+| Hotkey display                                                                                      | ✓ badge on all                                                    | plain Buttons only                                                 |
+| Select                                                                                              | label left, pill sized to value                                   | `Label: value ▾`                                                   |
+| Input                                                                                               | framed, visible submit button                                     | unframed; submit hint only on focus                                |
+| Progress, no value                                                                                  | text "Running…"                                                   | text "Running…"                                                    |
+| Link styling                                                                                        | ✓ link color                                                      | plain text                                                         |
+| `maxLines`                                                                                          | ✓                                                                 | ✓                                                                  |
+| `truncate-*` on a long path                                                                         | not probed (fit at 74)                                            | not probed (fit at 89)                                             |
+| Glyph widths                                                                                        | n/a (proportional)                                                | ✓ one cell, except `＋`                                            |
+| Hover                                                                                               | ✓                                                                 | ✓ (fullscreen, mouse)                                              |
+| One line each: Text, `<Text> </Text>`, a no-break space, `Box minHeight={1}`                        | ✓ 20px each (2026-11-28 probe)                                    | not probed (cells: one row expected)                               |
+| `plain` Button, and a row of them, one line                                                         | ✓ 20px                                                            | not probed                                                         |
+| Filled Button (default, primary), Select, `Input rows={1}`                                          | ✗ about 28px, 1.4 lines; all the same height                      | not probed (one row expected)                                      |
+| Row with filled confirm buttons                                                                     | ✗ grows the row by about 8px                                      | —                                                                  |
+| `minWidth` on a Box around a Button                                                                 | ✓ holds; a cell is about the width of a "0"                       | not probed                                                         |
+| Inline placement, narrow tier, light themes                                                         | —                                                                 | not probed                                                         |
+| `BesidePrompt` cell with a `Client`: a click posts, and `ui.open` from `ui.message` places the pane | ✓ placed; nothing beside the message box moves (2026-11-28 probe) | not used                                                           |
+| `ContextMenu` rows (a `Button`, dim `Text` as its second line)                                      | ✓ on empty conversation space and on assistant text               | — (desktop only)                                                   |
+| Pane `title` in the side panel's tab                                                                | ✗ always **Plugin**                                               | —                                                                  |
+| Pane tab icon                                                                                       | ✗ no API; the generic plugin icon                                 | —                                                                  |
+| Plugin-pane strip, two or more plugin panes open                                                    | ✓ appears                                                         | not probed                                                         |
+
+## Files
+
+Everything here is plain text, so read it with ordinary file tools. To see the drawings, open [index.html](index.html) in a browser and pick a theme.
+
+| Path                             | What it holds                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `README.md`                      | This guide: principles, layout, the color mapping, type, spacing, width tiers, controls, glyphs, content rules and the verification table.       |
+| `tokens.json`                    | The tokens, each with a usage note. Color tokens carry a value per theme; `{name}` refers to another token.                                      |
+| `tokens.css`                     | CSS variables for the previews, generated from `tokens.json`. Run `npm run design` after changing `tokens.json`; CI fails when it's out of date. |
+| `components/<Name>/README.md`    | A component's guide. Its first sentence sums it up.                                                                                              |
+| `components/<Name>/preview.html` | A reference drawing of the component on desktop and in the terminal. It loads `tokens.css`, `components/bundle.css` and `preview.js`.            |
+| `components/index.d.ts`          | Each component's props, as documentation. The components are functions in `plugin/hooks/`, not web components.                                   |
+| `components/bundle.css`          | The previews' shared styles.                                                                                                                     |
+| `components/Cover/preview.html`  | The cover at the top of `index.html`.                                                                                                            |
+| `screens/`                       | The screen specs: the docked pane on each surface, annotated zone by zone, and notes on the forms the boards don't draw.                         |
+| `index.html`                     | A gallery of the cover, the previews and links to the screens. A new component needs a card here.                                                |
+| `preview.js`                     | Applies the theme a preview's `?theme=` names.                                                                                                   |

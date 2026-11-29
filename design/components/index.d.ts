@@ -1,0 +1,175 @@
+/**
+ * git-pane components, as the mod's render helpers would take them.
+ * Documentation only: each is a function in plugin/hooks/view.tsx,
+ * plugin/hooks/sections.tsx or plugin/hooks/branch-row.tsx (GitChip: a hook in
+ * plugin/hooks/register.tsx and its surface module plugin/hooks/chip.tsx) that
+ * returns mod elements from $.ui.resolve(e), not a web component. Every one
+ * draws in every state at a fixed height for its tier (principle 8, Hold the
+ * space).
+ */
+
+/** From e.props.bodyColumns: narrow < 36, regular 36–59, wide ≥ 60. */
+export type Tier = 'narrow' | 'regular' | 'wide'
+
+export interface RepoPickerProps {
+  /** Every repo in the session, in discovery order. Two or more; with one, draw a heading instead. */
+  repos: { root: string; name: string }[]
+  /** The active repo's root. Default: the session's own repo. */
+  active: string
+  tier: Tier
+  onSelect(root: string): void
+}
+
+export interface BranchControlsProps {
+  /** Local branch names. Empty before the first commit: offer `head` alone. */
+  branches: string[]
+  /** Current branch, or null when detached (the SyncLine says where it points). */
+  head: string | null
+  /** Whether the new-branch Input is showing. Kept in $.state. */
+  isCreating: boolean
+  /**
+   * Branches the delete mode offers: local ones minus the default branch and any
+   * checked out in another worktree; the current one only when `defaultBranch` is
+   * known. Labelled `name · current · merged` as they apply. Empty: no Delete button.
+   */
+  deletable: { name: string; isCurrent: boolean; isMerged: boolean }[]
+  /** Merged branches, not the current one, whose remote branch is gone or was never pushed: the `Merged, not on remote (N)` option, absent at 0. */
+  staleMerged: number
+  /** The repo's default branch, named in the question; null when unknown (`Can't tell if merged`). */
+  defaultBranch: string | null
+  /** The delete mode's pick, a branch name or `:merged`; null while the mode is closed. Kept in $.state. */
+  deletePick: string | null
+  /** A waiting question about an unmerged pick; the Select stays and the row's right end asks. */
+  question?: InlineConfirmProps
+  tier: Tier
+  onSwitch(name: string): void
+  onCreate(name: string): void
+  /** `Delete`, keyed `delete-branch-open:<root>`. Closes the new-branch Input. */
+  onOpenDelete(): void
+  /** The `delete-pick:<root>` Select. Clears a waiting question. */
+  onPick(value: string): void
+  /** The mode's `Delete`, keyed `delete-branch:<root>`: runs at once when merged, else asks. */
+  onDelete(value: string): void
+  /** The mode's `Cancel`, keyed `cancel-delete:<root>`: closes the mode. */
+  onCancelDelete(): void
+}
+
+export interface SyncLineProps {
+  /** Null when detached: the line reads `detached at <oid>`. */
+  head: string | null
+  /** Short commit id, for a detached HEAD. */
+  oid?: string
+  /** e.g. "origin/test-branch"; absent when the branch is not published. */
+  upstream?: string
+  ahead: number
+  behind: number
+}
+
+export interface PrRowProps {
+  /** Absent until gh answers: `⋯ Checking for a pull request`. */
+  pr?:
+    | { kind: 'none'; canCreate: boolean }
+    | {
+        kind: 'pr'
+        number: number
+        title: string
+        url: string
+        state: 'OPEN' | 'CLOSED' | 'MERGED'
+        isDraft: boolean
+        checks: { passed: number; failed: number; pending: number }
+        review: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
+      }
+  /** Why gh can't be asked; the slot shows the hint instead of a PR. */
+  gh: 'ok' | 'missing' | 'signed-out'
+  /** One line at wide, two below it, in every state. */
+  tier: Tier
+  onCreate(): void
+}
+
+export interface ActionBarProps {
+  upstream?: string
+  ahead: number
+  behind: number
+  tier: Tier
+  onFetch(): void
+  onPull(): void
+  onPush(): void
+}
+
+export interface StatusLineProps {
+  /** An action in progress, e.g. "Pushing to origin". Wins over the rest. */
+  busy?: string
+  notice?: { kind: 'done' | 'error'; text: string }
+  /** The repo's read error; shown like an error notice. */
+  readError?: string
+  /** None of the above: the line draws blank, never absent. */
+}
+
+export interface CommitComposerProps {
+  /** The draft, from $.state. */
+  message: string
+  staged: number
+  /** e.surface. Desktop relies on the Input's own submit button; every other surface also gets a primary Commit button. */
+  surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
+  /** False while an InlineConfirm waits. */
+  isPrimary: boolean
+  onInput(text: string): void
+  onCommit(message: string): void
+}
+
+export interface SectionHeaderProps {
+  title: 'Conflicts' | 'Staged' | 'Changes'
+  count: number
+  /** Right-aligned plain actions, in order, optional ones first. */
+  actions: { key: string; label: string; onPress(): void }[]
+  /** The dim row drawn under the header when the section has no files. */
+  empty?: 'Nothing staged' | 'No changes'
+  /** A waiting Stash or Pop question takes the header's place. */
+  question?: InlineConfirmProps
+  /** At narrow the actions take a second line, blank when there are none. */
+  tier: Tier
+}
+
+export interface FileRowProps {
+  file: { code: string; path: string; origPath?: string }
+  kind: 'stage' | 'unstage'
+  canDiscard: boolean
+  tier: Tier
+  onPress(): void
+  onDiscard?(): void
+}
+
+export interface InlineConfirmProps {
+  /**
+   * `Can't be undone` in a file row (left out at narrow), the Stash or Pop question, or
+   * in the branch row `Not merged into <default>` (`Unmerged` at narrow; `Can't tell if merged` without a default branch).
+   */
+  words: string
+  /** Discard, Delete, Stash or Apply: a plain Button at full strength. */
+  verb: string
+  onConfirm(): void
+  onCancel(): void
+}
+
+export interface EmptyStateProps {
+  kind: 'reading' | 'no-repos' | 'no-git'
+}
+
+export interface GlanceProps {
+  repos: {
+    name: string
+    head: string
+    ahead: number
+    behind: number
+    changes: number
+    conflicts: number
+  }[]
+}
+
+/** The `git` chip beside the desktop's message box: a BesidePrompt cell holding one Client. Desktop only. */
+export interface GitChipProps {
+  /** The BesidePrompt cell's room. Under 3 columns the chip is left out. */
+  maxColumns: number
+  /** A left press and release on the chip: opens the pane, as /git-pane does. */
+  onOpen(): void
+}

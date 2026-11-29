@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<script src="../../preview.js"></script><title>GitChip preview</title>
+<style>
+.gc-composer { display: flex; align-items: flex-end; gap: 10px; }
+.gc-box { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--ref-line); border-radius: 10px; background: var(--ref-field); color: var(--inactive); }
+.gc-chip { font: 13px/18px var(--font-mono); padding-bottom: 2px; }
+.gc-chip.hover { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="gp-pair">
+<section class="gp-panel"><p class="gp-tag">Desktop, at rest</p><div class="gp-d">
+<div class="gc-composer"><div class="gc-box">Reply to Claude…</div><span class="gc-chip gp-meta">git</span></div>
+</div></section>
+<section class="gp-panel"><p class="gp-tag">Desktop, under the pointer</p><div class="gp-d">
+<div class="gc-composer"><div class="gc-box">Reply to Claude…</div><span class="gc-chip hover">git</span></div>
+</div><p class="gp-note">A click opens the pane. The terminal draws no chip; it has /git-pane.</p></section>
+</div>
+</body>
+</html>

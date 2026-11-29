@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>git-pane, desktop docked pane</title>
+<style>
+body{margin:0}
+a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
+</style>
+</head>
+<body>
+<div style="width: 1180px; height: 1000px; box-sizing: border-box; padding: 40px 40px 40px 56px; display: flex; gap: 48px; background: #101010; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;">
+
+  <div style="width: 688px; height: 920px; flex-shrink: 0; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #181818; border: 1px solid #2c2c2c; border-radius: 10px; color: #efefef; font-size: 14px; line-height: 20px;">
+
+    <div style="position: relative; display: flex; flex-direction: column; gap: 4px;">
+      <span aria-hidden="true" style="position: absolute; left: -46px; top: 2px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">1</span>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="color: #9b9b9b;">Repo</span>
+        <button type="button" aria-haspopup="listbox" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #242424; color: #efefef; font: inherit;">git-pane <span aria-hidden="true" style="color: #9b9b9b; font-size: 11px;">⌄</span></button>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="color: #9b9b9b;">Branch</span>
+          <button type="button" aria-haspopup="listbox" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #242424; color: #efefef; font: inherit;">test-branch <span aria-hidden="true" style="color: #9b9b9b; font-size: 11px;">⌄</span></button>
+        </div>
+        <span style="color: #9b9b9b;"><button type="button" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">+ New</button> · <button type="button" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">Delete</button></span>
+      </div>
+      <span style="font-size: 12px; line-height: 16px; color: #9b9b9b;">↑2 ↓1 · origin/test-branch</span>
+      <div style="display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap;">
+        <a href="#pr" style="overflow: hidden; text-overflow: ellipsis;">#14 Reorganize the pane layout</a>
+        <span style="font-size: 12px; color: #9b9b9b;">· <span style="color: #68ba54;">Open</span> · <span style="color: #68ba54;">✓ 3</span> <span style="color: #e57e77;">✗ 1</span> <span style="color: #d39629;">⋯ 1</span> · Review required</span>
+      </div>
+    </div>
+
+    <div style="position: relative; display: flex; gap: 10px;">
+      <span aria-hidden="true" style="position: absolute; left: -46px; top: 4px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">2</span>
+      <button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Fetch <span style="padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">F</span></button>
+      <button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Pull ↓1 <span style="padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">P</span></button>
+      <button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Push ↑2 <span style="padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">U</span></button>
+    </div>
+
+    <div style="position: relative;">
+      <span aria-hidden="true" style="position: absolute; left: -46px; top: 0; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">3</span>
+      <span style="color: #68ba54;">✓ Fetched from origin</span>
+    </div>
+
+    <div style="position: relative; display: flex; flex-direction: column; gap: 6px;"><div style="display: flex; align-items: flex-start; gap: 8px;">
+      <span aria-hidden="true" style="position: absolute; left: -46px; top: 8px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">4</span>
+      <label style="flex: 1; min-width: 0; display: flex;"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">Commit message</span><textarea rows="2" placeholder="Commit message" style="flex: 1; min-width: 0; height: 56px; box-sizing: border-box; padding: 8px 12px; border: 1px solid #464646; border-radius: 8px; background: #242424; color: #efefef; font: inherit; resize: none;"></textarea></label>
+      <button type="button" style="padding: 3px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Commit</button>
+    </div>
+      <span style="font-size: 12px; line-height: 16px; color: #9b9b9b;">2 files staged</span>
+    </div>
+
+    <div style="position: relative; display: flex; flex-direction: column;">
+      <span aria-hidden="true" style="position: absolute; left: -46px; top: 0; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">5</span>
+      <div style="display: flex; justify-content: space-between; align-items: baseline;">
+        <span><span style="font-weight: 600;">Staged</span> <span style="color: #9b9b9b;">2</span></span>
+        <button type="button" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">Unstage all</button>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; height: 24px;">
+        <button type="button" style="padding: 0; border: 0; background: none; color: #efefef; font: inherit; text-align: left;"><span style="color: #9b9b9b;">☑</span> view.tsx <span style="color: #9b9b9b;">hooks/</span></button>
+        <span style="color: #d39629; width: 32px; text-align: left;">M</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; height: 24px;">
+        <button type="button" style="padding: 0; border: 0; background: none; color: #efefef; font: inherit; text-align: left;"><span style="color: #9b9b9b;">☑</span> layout.ts <span style="color: #9b9b9b;">hooks/</span></button>
+        <span style="color: #68ba54; width: 32px; text-align: left;">A</span>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline;">
+        <span><span style="font-weight: 600;">Changes</span> <span style="color: #9b9b9b;">3</span></span>
+        <span style="color: #9b9b9b;"><button type="button" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">Pop (1)</button> · <button type="button" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">Stash</button> · <button type="button" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">Stage all</button></span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; height: 24px;">
+        <button type="button" style="padding: 0; border: 0; background: none; color: #efefef; font: inherit; text-align: left;"><span style="color: #9b9b9b;">☐</span> README.md</button>
+        <span style="display: flex; gap: 10px; width: 32px;"><span style="color: #d39629;">M</span><button type="button" aria-label="Discard changes to README.md" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">✕</button></span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; height: 24px;">
+        <button type="button" style="padding: 0; border: 0; background: none; color: #efefef; font: inherit; text-align: left;"><span style="color: #9b9b9b;">☐</span> notes.md <span style="color: #9b9b9b;">docs/design/</span></button>
+        <span style="display: flex; gap: 10px; width: 32px;"><span style="color: #68ba54;">?</span><button type="button" aria-label="Delete notes.md" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">✕</button></span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; height: 24px;">
+        <button type="button" style="padding: 0; border: 0; background: none; color: #efefef; font: inherit; text-align: left;"><span style="color: #9b9b9b;">☐</span> old.ts <span style="color: #9b9b9b;">hooks/</span></button>
+        <span style="display: flex; gap: 10px; width: 32px;"><span style="color: #e57e77;">D</span><button type="button" aria-label="Discard deletion of old.ts" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">✕</button></span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; color: #d6d6d6; font-size: 14px; line-height: 21px;">
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; color: #f2f2f2;">Desktop · Code tab, docked</h1>
+      <p style="margin: 0; color: #9a9a9a;">74 bodyColumns, wide tier · sampled default dark theme</p>
+    </div>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">1 Header</b>: RepoPicker (Select, only with 2+ repos), BranchControls (Select + plain “+ New · Delete”), SyncLine (<code>size="footnote" dimColor</code>), PrRow (Link, then the summary on the same row at wide). PrRow always draws: <code>⋯ Checking for a pull request</code> until gh answers, <code>No pull request</code> with a plain “+ Create PR”, or the gh hint. No gaps inside the zone.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">2 ActionBar</b>: default Buttons with <code>gap={1}</code>. Hotkeys f · p · u, which desktop shows as badges. Counts live in the labels, and nothing here is primary. Pull sits in a <code>minWidth={13}</code> Box, so Push stays put when a count appears.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">3 StatusLine</b>: one Text, always drawn: <code>✓</code> plus the message in <code>success</code>, busy <code>⋯ … </code> in <code>suggestion</code>, errors in <code>error</code> cut to one line (a long one also shows whole in a toast), and a blank line when idle.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">4 CommitComposer</b>: <code>Input rows={2} submitLabel="Commit"</code>. Desktop draws the Commit button itself, so there's no second one. Under it, always one dim line: “2 files staged”, or “Stage files to commit”.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">5 Sections</b>: Staged and Changes always draw, over a dim “Nothing staged” or “No changes” row when empty. Each SectionHeader has its title in <code>weight="semibold"</code>, the count in <code>dimColor</code>, and plain dim actions right-aligned. Each FileRow is one plain Button (check, name, directory), with the status letter <em>outside</em> it at the right edge (desktop drops color inside Buttons) and a <code>✕</code> on Changes rows.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">Spacing and borders</b>: zones are separated by <code>gap={1}</code> (about 10–12px here); nothing else is spaced. No borders: a Discard, Stash or Pop question takes the row or header that asked it (InlineConfirm: the cost in <code>warning</code>, then plain Discard and Cancel), so nothing moves.</p>
+    <p style="margin: 0; color: #9a9a9a;">Narrower panes: at regular, PrRow takes two lines in every state, the PR summary on the second. At narrow, Select labels also drop, the ActionBar wraps, directories hide, and each SectionHeader keeps a second line for its actions.</p>
+  </div>
+</div>
+</body>
+</html>

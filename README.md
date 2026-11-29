@@ -117,16 +117,19 @@ That installs biome and TypeScript, the only dev dependencies, and turns on the 
 | `npm run typecheck` | Typechecks with `tsc`.                     |
 | `npm test`          | Runs the tests with `claude plugin test`.  |
 | `npm run validate`  | Validates the marketplace and the plugin.  |
+| `npm run design`    | Regenerates `design/tokens.css`.           |
 
 The checks also run on their own:
 
 - **On commit:** the pre-commit hook in `.githooks/` checks the staged files with biome, and typechecks when TypeScript is staged.
 - **In Claude Code:** the project's hooks in `.claude/settings.json` format each file Claude edits, and typecheck before Claude finishes a turn that changed TypeScript.
-- **On pull requests:** CI runs biome, `claude plugin validate --strict` and the tests.
+- **On pull requests:** CI runs biome, `claude plugin validate --strict` and the tests, and checks that `design/tokens.css` matches `design/tokens.json`.
 
 Typechecking needs the type declarations Claude Code writes to `plugin/.claude-plugin/types/` when it loads the mod, for example from `claude --plugin-dir`. Until then, the hooks skip the typecheck. CI can't load the mod, so it doesn't typecheck.
 
 To run it from a checkout, start Claude Code with `claude --plugin-dir /path/to/git-pane/plugin`. Adding the repository as a local marketplace doesn't run your checkout: the marketplace entry always installs the plugin from `plugin/` on the `main` branch on GitHub.
+
+The pane's design lives in `design/`: the design system, a guide and a preview for each component, and the screen specs. Start with [design/README.md](design/README.md), and open `design/index.html` in a browser to see the drawings. A change to how the pane looks updates the design in the same pull request.
 
 Open pull requests against `dev`, the default branch. A release merges `dev` into `main`, which is what installers get. [RELEASE.md](RELEASE.md) covers how to cut one.
 

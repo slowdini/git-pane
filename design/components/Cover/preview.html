@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<script src="../../preview.js"></script>
+<title>git-pane</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--ref-surface); color:var(--text); font-family:var(--font-ui); overflow:hidden; }
+  .cover { position:relative; width:960px; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; width:480px; height:288px; }
+  .merged { fill:var(--merged); }
+  .success { fill:var(--success); }
+  .ink { fill:var(--text); }
+  .warning { fill:var(--warning); }
+  .cut { fill:var(--ref-surface); }
+  .rail { fill:none; stroke:var(--ref-surface); stroke-width:8px; }
+  .words { position:absolute; left:24px; bottom:24px; max-width:440px; }
+  .name { margin:0; font-family:var(--font-mono); font-size:88px; line-height:.95; font-weight:600; letter-spacing:-.02em; color:var(--text); }
+  .tag { margin:18px 0 0 4px; font-size:14px; line-height:20px; color:var(--inactive); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288" aria-hidden="true">
+<!--
+  blocks      merged 120×288 slab bled off the top · success 152×144 · text (ink) 200×216 bled off the right · warning 72×36 once (modified is a state, kept small) — about a third of 960×288
+  arrangement flush modular grid, every block touching its neighbour, bottoms on one line 24px above the edge
+  pattern     a literal motif, a commit graph, because the system is a git panel: a rail and commit discs cut into merged, one quarter-circle branch into success, and a git-log column of discs and lines cut into the ink block
+  scales      sides in space-col (8px) multiples; pitch 36 = two space-row; discs 24 = three columns, rx 12 = half; rails and log lines 8 = space-col; square corners (no radius tokens)
+-->
+<rect class="merged" x="24" y="-24" width="120" height="288"/>
+<rect class="warning" x="144" y="84" width="72" height="36"/>
+<rect class="success" x="144" y="120" width="152" height="144"/>
+<rect class="ink" x="296" y="48" width="200" height="216"/>
+<path class="rail" d="M84 -24 V264"/>
+<path class="rail" d="M84 144 H148 A72 72 0 0 1 220 216 V264"/>
+<rect class="cut" x="72" y="24" width="24" height="24" rx="12"/>
+<rect class="cut" x="72" y="60" width="24" height="24" rx="12"/>
+<rect class="cut" x="72" y="96" width="24" height="24" rx="12"/>
+<rect class="cut" x="72" y="204" width="24" height="24" rx="12"/>
+<rect class="cut" x="208" y="228" width="24" height="24" rx="12"/>
+<rect class="cut" x="328" y="72" width="24" height="24" rx="12"/>
+<rect class="cut" x="368" y="80" width="72" height="8" rx="4"/>
+<rect class="cut" x="328" y="108" width="24" height="24" rx="12"/>
+<rect class="cut" x="368" y="116" width="104" height="8" rx="4"/>
+<rect class="cut" x="328" y="144" width="24" height="24" rx="12"/>
+<rect class="cut" x="368" y="152" width="56" height="8" rx="4"/>
+<rect class="cut" x="328" y="180" width="24" height="24" rx="12"/>
+<rect class="cut" x="368" y="188" width="88" height="8" rx="4"/>
+<rect class="cut" x="328" y="216" width="24" height="24" rx="12"/>
+<rect class="cut" x="368" y="224" width="64" height="8" rx="4"/>
+</svg>
+</div>
+<div class="words">
+<p class="name">git-pane</p>
+<p class="tag">A git panel that wears your Claude theme.</p>
+</div>
+</div>
+</body>
+</html>
