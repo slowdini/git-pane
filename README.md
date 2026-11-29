@@ -64,7 +64,9 @@ claude plugin update git-pane@git-pane
 
 ## Use
 
-Run `/git-pane` to open the pane. In the desktop app you can also click **git** beside the message box, or right-click the conversation and choose **Open git pane**. If you leave the pane open, it opens again in your next session. Close it with its close button to stop that.
+Run `/git-pane` to open the pane. In the desktop app you can also click **git** beside the message box, or right-click the conversation and choose **Open git pane**. Click **git** again to close the pane. That closes it even while it's hidden behind another tab, so if the pane is open but out of sight, the first click closes it and the second opens it again.
+
+If you leave the pane open, it opens again in your next session. Close it to stop that. In the desktop app, close it with **git**: the X on the side panel's **Plugin** tab doesn't close plugin panes, and the pane comes back at the end of the tabs.
 
 The desktop app labels the pane's tab **Plugin**, with its generic plugin icon, as it does for every plugin pane.
 

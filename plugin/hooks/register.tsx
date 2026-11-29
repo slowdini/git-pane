@@ -3,6 +3,7 @@ import type { Register } from 'claude-code'
 import { restorePickedRepo } from './ops'
 import {
   autoFetchIfOpen,
+  closeForPerson,
   configure,
   openForPerson,
   openPane,
@@ -70,7 +71,8 @@ export const register: Register = (on, options) => {
     )
   }).catch((_, e, next) => next(e))
 
-  // The `git` chip beside the desktop's message box; a click on it opens the pane.
+  // The `git` chip beside the desktop's message box; a click on it opens the
+  // pane, or closes it while it's open.
   on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
     if (e.surface !== 'desktop' || e.props.maxColumns < CHIP_COLUMNS) return next(e)
 
@@ -84,7 +86,7 @@ export const register: Register = (on, options) => {
   }).catch((_, e, next) => next(e))
 
   on('ui.message', async ($, e, next) => {
-    if (e.element === CHIP) await openForPerson($)
+    if (e.element === CHIP) await ((await getIsOpen($)) ? closeForPerson($) : openForPerson($))
 
     return next(e)
   }).catch((_, e, next) => next(e))

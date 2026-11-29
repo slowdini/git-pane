@@ -4,7 +4,7 @@ git-pane is a git panel that sits beside the chat in Claude Code. A mod draws it
 
 The other files in this folder are listed under [_Files_](#files) at the end.
 
-> **Checked on 2026-11-27** with a specimen pane on desktop (Code tab, default dark theme, docked) and in the terminal (fullscreen, Claude dark theme, docked). **2026-11-28**: a height probe on desktop (dock, 92 columns) measured which elements hold exactly one line. Not yet probed: the terminal's inline placement, narrow widths, the light themes, text truncation (nothing was long enough to cut), and the height probe on the terminal. A launcher probe the same day, on desktop, checked a click on a `Client` beside the message box, right-click menu rows, and the side panel's tab for a plugin pane. See _Verification_ at the end.
+> **Checked on 2026-11-27** with a specimen pane on desktop (Code tab, default dark theme, docked) and in the terminal (fullscreen, Claude dark theme, docked). **2026-11-28**: a height probe on desktop (dock, 92 columns) measured which elements hold exactly one line. Not yet probed: the terminal's inline placement, narrow widths, the light themes, text truncation (nothing was long enough to cut), and the height probe on the terminal. A launcher probe the same day, on desktop, checked a click on a `Client` beside the message box, right-click menu rows, and the side panel's tab for a plugin pane. A close probe the same day checked the **Plugin** tab's X and the plugin-pane strip's X, and on 2026-11-29 a click on a `Client` that closes the pane, or opens one hidden behind another tab. See _Verification_ at the end.
 
 ## Principles
 
@@ -39,8 +39,10 @@ Treat any other placement value as `dock`. Hover works on both surfaces (the ful
 Every way in does the same thing: read git, open the pane, and remember it as open for the next session.
 
 - **`/git-pane`**, on every surface.
-- **GitChip**, desktop only: the word `git` in the gutter beside the message box. One click opens the pane. See its guide.
+- **GitChip**, desktop only: the word `git` in the gutter beside the message box. One click opens the pane, and a click while it's open closes it. See its guide.
 - **Open git pane**, desktop only: a row in the right-click menu on the conversation, shown only while the pane is closed. The desktop draws the menu itself, so the row is one `Button`: the label `Open git pane`, and a dim `Text` inside it, `Status, staging and commits`, which the desktop draws as the row's second line.
+
+Closing the pane by hand (its close mark, or the chip) also forgets it for the next session. On the desktop, the X on the side panel's **Plugin** tab doesn't close a plugin pane: the mod never hears of it, and the tab comes back at the end of the row. The X on a pane in the plugin-pane strip does close it, and so does the chip, so the chip is the desktop's way to close the pane while it's the only plugin pane open. The chip closes the pane whenever it's open, even while it's hidden behind another tab: opening a pane that's already open doesn't bring it forward, so the chip can't do that. A second click opens it afresh, and a fresh open comes to the front of the plugin-pane strip.
 
 The desktop's side panel labels every plugin pane's tab **Plugin**, with its generic plugin icon. A mod can't change either: the label and icon are fixed by tile kind, and `ui.open` has no icon. The pane's `title`, `git-pane`, shows only where panes are tabbed against each other: the desktop's plugin-pane strip, drawn when two or more plugin panes are open, and the terminal's tab row.
 
@@ -212,6 +214,11 @@ Retired after the probe: the full-width `＋` (two cells on the terminal) and `�
 | Pane `title` in the side panel's tab                                                                | ✗ always **Plugin**                                               | —                                                                  |
 | Pane tab icon                                                                                       | ✗ no API; the generic plugin icon                                 | —                                                                  |
 | Plugin-pane strip, two or more plugin panes open                                                    | ✓ appears                                                         | not probed                                                         |
+| The **Plugin** tab's X closes a plugin pane                                                         | ✗ no `ui.close` reaches the mod; the tab comes back (2026-11-28)  | —                                                                  |
+| A pane's X in the plugin-pane strip closes it                                                       | ✓ `ui.close`, origin `person` (2026-11-28)                        | —                                                                  |
+| `$.ui.close` from `ui.message` (a click on a `Client`) closes the pane and its tab                  | ✓ (2026-11-29 probe)                                              | —                                                                  |
+| `$.ui.open` on an open pane hidden behind another tab brings it forward                             | ✗ answers `isPlaced: true`, stays hidden (2026-11-29 probe)       | —                                                                  |
+| `$.ui.panes()` `isShown` while the pane is behind another tab                                       | ✓ false; also `isPlaced` false behind a non-plugin tab            | —                                                                  |
 
 ## Files
 

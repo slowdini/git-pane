@@ -44,6 +44,12 @@ function beside<S extends RenderSurface>($: TestEngine, surface: S, props: objec
   })
 }
 
+/** A left click on the chip: pressed and let go on it. */
+async function click(ui: Awaited<ReturnType<typeof beside<'desktop'>>>) {
+  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'git-chip' })
+  await ui.pointer({ type: 'up', x: 1, y: 0, button: 'left', in: 'git-chip' })
+}
+
 test('/git-pane opens the pane titled git-pane', async ($, on) => {
   const world = machine(on, WORLD)
   await $.session.start(START)
@@ -106,6 +112,34 @@ test('a click on the chip opens the pane', async ($, on) => {
   await ui.pointer({ type: 'up', x: 1, y: 0, button: 'left', in: 'git-chip' })
 
   expect(world.opened).toEqual(['git-pane'])
+  expect(world.store.get('isOpen')).toBe(true)
+  await ui.unmount()
+})
+
+test('a click on the chip while the pane is open closes it, for the next session too', async ($, on) => {
+  const world = machine(on, WORLD)
+  await $.session.start(START)
+  await $.command.run(RUN)
+  const ui = await beside($, 'desktop')
+
+  await click(ui)
+
+  expect(world.closed).toEqual(['git-pane'])
+  expect(world.store.get('isOpen')).toBe(false)
+  await ui.unmount()
+})
+
+test('the chip opens the pane again after closing it', async ($, on) => {
+  const world = machine(on, WORLD)
+  await $.session.start(START)
+  const ui = await beside($, 'desktop')
+
+  await click(ui)
+  await click(ui)
+  await click(ui)
+
+  expect(world.opened).toEqual(['git-pane', 'git-pane'])
+  expect(world.closed).toEqual(['git-pane'])
   expect(world.store.get('isOpen')).toBe(true)
   await ui.unmount()
 })

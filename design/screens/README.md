@@ -29,7 +29,7 @@ Glance only, one line per repo (`git-pane  test-branch ↑2 ↓1 · 5 changes`),
 
 Probed on desktop on 2026-11-28.
 
-A dim "git" chip sits in the gutter beside the message box (GitChip). One click opens the pane. It draws at full strength under the pointer and takes the same 3 cells whether the pane is open or closed. Right-clicking the conversation shows an "Open git pane" row, with "Status, staging and commits" as its second line, only while the pane is closed.
+A dim "git" chip sits in the gutter beside the message box (GitChip). One click opens the pane, and another closes it. It draws at full strength under the pointer and takes the same 3 cells whether the pane is open or closed. Right-clicking the conversation shows an "Open git pane" row, with "Status, staging and commits" as its second line, only while the pane is closed.
 
 ## The side panel's tab
 
