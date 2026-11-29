@@ -56,6 +56,8 @@ export type Machine = {
   bash: string[]
   /** Every pane the mod opened, by id. */
   opened: string[]
+  /** Every pane the mod closed with `$.ui.close`, by id. */
+  closed: string[]
   /** The title of each pane the mod opened, in the same order as `opened`. */
   titles: (string | undefined)[]
   /** How many commands had run when each pane opened. */
@@ -196,6 +198,7 @@ export function machine(on: On, world: FakeWorld): Machine {
   const commands: string[][] = []
   const bash: string[] = []
   const opened: string[] = []
+  const closed: string[] = []
   const titles: (string | undefined)[] = []
   const toasts: { text: string; timeoutMs?: number }[] = []
   const commandsAtOpen: number[] = []
@@ -218,6 +221,11 @@ export function machine(on: On, world: FakeWorld): Machine {
     commandsAtOpen.push(commands.length)
 
     return { value: { isPlaced: true } }
+  })
+  on('ui.close', (_, e) => {
+    if (e.origin.kind === 'plugin') closed.push(e.id)
+
+    return { value: undefined }
   })
   on('ui.toast', (_, e) => {
     toasts.push({ text: e.text, ...(e.timeoutMs === undefined ? {} : { timeoutMs: e.timeoutMs }) })
@@ -262,7 +270,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
   })
 
-  return { commands, bash, opened, titles, commandsAtOpen, store, clock, toasts }
+  return { commands, bash, opened, closed, titles, commandsAtOpen, store, clock, toasts }
 }
 
 export const HASH = 'a'.repeat(40)

@@ -235,6 +235,15 @@ export async function openForPerson($: EngineInterface): Promise<void> {
   await refreshRemote($, { askRemote: true })
 }
 
+/**
+ * Closes the pane because the person asked (the chip), and remembers it as
+ * closed for the next session, as the pane's own close mark does.
+ */
+export async function closeForPerson($: EngineInterface): Promise<void> {
+  await $.ui.close({ id: PANE })
+  await $.store.set('isOpen', false)
+}
+
 async function checkPrereqsOnce($: EngineInterface): Promise<GitPanePrereqs> {
   checked ??= checkPrereqs($).then(async tools => {
     await setPrereqs($, tools)

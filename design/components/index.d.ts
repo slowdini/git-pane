@@ -170,6 +170,6 @@ export interface GlanceProps {
 export interface GitChipProps {
   /** The BesidePrompt cell's room. Under 3 columns the chip is left out. */
   maxColumns: number
-  /** A left press and release on the chip: opens the pane, as /git-pane does. */
-  onOpen(): void
+  /** A left press and release on the chip: opens the pane, as /git-pane does, or closes it while it's open. */
+  onToggle(): void
 }
