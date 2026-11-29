@@ -9,12 +9,13 @@ import type {
   GitPaneNotice,
   GitPanePrereqs,
   GitPanePrInfo,
+  GitPaneRemote,
   GitPaneRepo,
 } from '../types'
 
 // Change a shape tag when its value's fields change: a hot reload keeps what
 // the earlier code stored, and the tag makes new code read it as the default.
-const repos = atom({ plugin: 'git-pane', key: 'repos' } as const, [], { shape: 'repos-1' })
+const repos = atom({ plugin: 'git-pane', key: 'repos' } as const, [], { shape: 'repos-2' })
 const prereqs = atom(
   { plugin: 'git-pane', key: 'prereqs' } as const,
   { git: 'ok', gh: 'ok' },
@@ -24,6 +25,14 @@ const active = atom({ plugin: 'git-pane', key: 'active' } as const, '')
 const creating = atom({ plugin: 'git-pane', key: 'creating' } as const, [], {
   shape: 'creating-1',
 })
+const deleting = atom(
+  { plugin: 'git-pane', key: 'deleting' } as const,
+  {},
+  {
+    shape: 'deleting-1',
+  },
+)
+const remote = atom({ plugin: 'git-pane', key: 'remote' } as const, {}, { shape: 'remote-1' })
 const added = atom({ plugin: 'git-pane', key: 'added' } as const, [], { shape: 'added-1' })
 const isOpen = atom({ plugin: 'git-pane', key: 'isOpen' } as const, false)
 const loaded = atom({ plugin: 'git-pane', key: 'loaded' } as const, false)
@@ -32,7 +41,7 @@ const confirms = atom(
   { plugin: 'git-pane', key: 'confirms' } as const,
   {},
   {
-    shape: 'confirms-1',
+    shape: 'confirms-2',
   },
 )
 const drafts = atom({ plugin: 'git-pane', key: 'drafts' } as const, {}, { shape: 'drafts-1' })
@@ -81,6 +90,27 @@ export function setCreating($: EngineInterface, root: string, isOpen: boolean) {
 
     return isOpen ? [...rest, root] : rest
   })
+}
+
+export function getDeleting($: EngineInterface) {
+  return read($, deleting)
+}
+
+/** Opens `root`'s delete picker on `pick`, or closes it with null. */
+export function setDeleting($: EngineInterface, root: string, pick: string | null) {
+  return update($, deleting, all => {
+    const { [root]: _, ...rest } = all
+
+    return pick === null ? rest : { ...rest, [root]: pick }
+  })
+}
+
+export function getRemote($: EngineInterface) {
+  return read($, remote)
+}
+
+export function setRemote($: EngineInterface, all: Record<string, GitPaneRemote>) {
+  return update($, remote, () => all)
 }
 
 export function getAdded($: EngineInterface) {

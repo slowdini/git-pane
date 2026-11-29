@@ -15,28 +15,18 @@ import type {
   GitPaneRepo,
   GitPaneStatus,
 } from '../types'
+import { branchControls } from './branch-row'
 import { plural } from './git'
 import type { Tier } from './layout'
 import { BLANK, buttonCells, labelled, widthTier, wrapping } from './layout'
-import {
-  closeNewBranch,
-  commit,
-  commitDraft,
-  createBranch,
-  createPr,
-  fetch,
-  openNewBranch,
-  pickRepo,
-  pull,
-  push,
-  switchBranch,
-} from './ops'
+import { commit, commitDraft, createPr, fetch, pickRepo, pull, push } from './ops'
 import { drawnQuestion, sections } from './sections'
 import {
   getActive,
   getBusy,
   getConfirms,
   getCreating,
+  getDeleting,
   getDraft,
   getLoaded,
   getNotices,
@@ -67,6 +57,8 @@ export type Ctx = {
   pending: GitPaneConfirm | undefined
   /** Whether the new-branch field is open. */
   isCreating: boolean
+  /** What the delete picker holds while it is open. */
+  deletePick: string | undefined
 }
 
 export async function renderPane($: EngineInterface, e: PaneInput) {
@@ -100,7 +92,7 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
     return <Box flexDirection="column">{list.map(repo => glanceLine($, e, repo))}</Box>
   }
 
-  const [picked, busy, notices, resets, prs, confirms, creating] = await Promise.all([
+  const [picked, busy, notices, resets, prs, confirms, creating, deleting] = await Promise.all([
     getActive($),
     getBusy($),
     getNotices($),
@@ -108,6 +100,7 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
     getPrs($),
     getConfirms($),
     getCreating($),
+    getDeleting($),
   ])
   const repo = list.find(r => r.root === picked) ?? list.find(r => r.isSession) ?? first
   const ctx: Ctx = {
@@ -120,8 +113,9 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
     notice: notices[repo.root],
     resets,
     pr: prs[repo.root],
-    pending: drawnQuestion(confirms[repo.root], repo),
+    pending: drawnQuestion(confirms[repo.root], repo, deleting[repo.root]),
     isCreating: creating.includes(repo.root),
+    deletePick: deleting[repo.root],
   }
   const status = repo.status
   // The hint in two parts, for the PR slot's two lines below wide.
@@ -176,66 +170,6 @@ function header($: EngineInterface, ctx: Ctx, list: GitPaneRepo[], ghHint: GhHin
         </Box>
       )}
       {status && prSlot($, ctx, ghHint)}
-    </Box>
-  )
-}
-
-/** The branch picker and `+ New`, or in the same row the new-branch field while it is open. */
-function branchControls($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
-  const { e, repo, tier } = ctx
-  const { Box, Button, Input, Select } = $.ui.resolve(e)
-  const root = repo.root
-  const field = `new-branch:${root}`
-  const row = `branch-row:${root}`
-
-  if (ctx.isCreating) {
-    return (
-      <Box key={row} justifyContent="space-between" gap={1}>
-        <Input
-          key={field}
-          label="New branch"
-          placeholder="branch name"
-          submitLabel="Create"
-          value={getDraft(field)}
-          onInput={text => void setDraft($, field, text)}
-          onSubmit={name => void createBranch($, root, name)}
-        />
-        <Button
-          key={`cancel-branch:${root}`}
-          plain
-          dimColor
-          label="Cancel"
-          onPress={() => closeNewBranch($, root)}
-        />
-      </Box>
-    )
-  }
-
-  const head = branch.head
-  // Before its first commit a repository lists no branches, but HEAD names one.
-  const names = repo.branches.length > 0 ? repo.branches : head ? [head] : []
-
-  return (
-    <Box key={row} justifyContent="space-between" gap={1}>
-      {names.length > 0 && (
-        // Select refuses an empty list.
-        <Select
-          key={`branch:${root}`}
-          {...labelled(tier, 'Branch')}
-          options={names.map(name => ({ value: name }))}
-          {...(head ? { value: head } : {})}
-          onSelect={name => {
-            if (name !== head) void switchBranch($, root, name)
-          }}
-        />
-      )}
-      <Button
-        key={`create-branch:${root}`}
-        plain
-        dimColor
-        label="+ New"
-        onPress={() => openNewBranch($, root)}
-      />
     </Box>
   )
 }

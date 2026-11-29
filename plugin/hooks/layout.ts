@@ -58,3 +58,8 @@ export function fitParts(parts: readonly string[], width: number): string[] {
 export function buttonCells(label: string, isPlain: boolean): number {
   return [...label].length + (isPlain ? 0 : 4)
 }
+
+/** Cells a Select takes on the terminal: `Label: value ▾`, or `value ▾` with no label. */
+export function selectCells(label: string | undefined, value: string): number {
+  return (label ? [...label].length + 2 : 0) + [...value].length + 2
+}

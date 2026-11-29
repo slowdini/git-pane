@@ -129,6 +129,24 @@ test('a wide pane keeps the PR summary on the link row; a regular one puts it be
   await regular.unmount()
 })
 
+test("the remote's default branch offers no Create PR, though origin/HEAD names another", async ($, on) => {
+  const { ui } = await open($, on, {
+    ...WORLD,
+    defaultBranch: 'main',
+    remoteHead: 'dev',
+    repos: {
+      '/w/app': {
+        status: branchRecords('dev', { upstream: 'origin/dev', ahead: 0, behind: 0 }),
+        branches: ['dev', 'main'],
+      },
+    },
+  })
+
+  expect(await ui.find({ type: 'Text', text: 'No pull request' })).toBeDefined()
+  expect(await ui.find({ key: 'create-pr:/w/app' })).toBeUndefined()
+  await ui.unmount()
+})
+
 test('a published branch with no PR offers Create PR, which opens the browser', async ($, on) => {
   const { fake, ui } = await open($, on, WORLD)
 
