@@ -25,15 +25,18 @@ export function isOtherBusy(ctx: Ctx, control: string): boolean {
 }
 
 /**
- * The loader standing in for `control`, drawn by the spinner surface module.
- * A surface without `Client` (mobile, the editor) gets the same loader with a
- * still `⋯` in place of the frames.
+ * The loader standing in for `control`, drawn by the spinner surface module
+ * so its frames tick. Where that can't look right it is the pane's own, with
+ * a still `⋯` in place of the frames: on a surface without `Client` (mobile,
+ * the editor), and for a filled button on desktop, which draws a Client's
+ * Button without its fill.
  */
 export function loader($: EngineInterface, ctx: Ctx, control: string, props: SpinnerProps) {
   const elements = $.ui.resolve(ctx.e)
   const key = `${LOADER}${control}`
+  const isFilled = props.kind === 'button' && !props.plain
 
-  if ('Client' in elements) {
+  if ('Client' in elements && !(ctx.e.surface === 'desktop' && isFilled)) {
     const { Client } = elements
 
     return <Client key={key} module="./spinner.tsx" props={props} />

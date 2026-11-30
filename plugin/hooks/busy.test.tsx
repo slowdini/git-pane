@@ -81,13 +81,13 @@ for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await mount($, surface)
     const release = hold(world)
 
-    const pulling = ui.press({ key: 'pull:/w/app' })
+    const staging = ui.press({ key: 'stage-all:/w/app' })
     await fake.clock.advance(250)
-    await ui.post({ busy: true }, { in: 'busy:pull:/w/app' })
+    await ui.post({ busy: true }, { in: 'busy:stage-all:/w/app' })
 
-    expect(fake.toasts.map(toast => toast.text)).toEqual(['Still pulling'])
+    expect(fake.toasts.map(toast => toast.text)).toEqual(['Still staging'])
     release()
-    await pulling
+    await staging
     await ui.unmount()
   })
 
@@ -97,9 +97,9 @@ for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await mount($, surface)
     const release = hold(world)
     const label = async () =>
-      (await ui.find({ type: 'Button', in: 'busy:pull:/w/app' }))?.props.label as string
+      (await ui.find({ type: 'Button', in: 'busy:stage-all:/w/app' }))?.props.label as string
 
-    const pulling = ui.press({ key: 'pull:/w/app' })
+    const staging = ui.press({ key: 'stage-all:/w/app' })
     await fake.clock.advance(250)
     const first = await label()
     await ui.advance(80)
@@ -111,12 +111,39 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await ui.setMotionReduced(true)
     const still = await label()
     release()
-    await pulling
+    await staging
 
-    expect(first).toBe('⠋ Pulling')
-    expect(second).toBe('⠙ Pulling')
+    expect(first).toBe('⠋ Staging')
+    expect(second).toBe('⠙ Staging')
     expect(held).toBe(second)
-    expect(still).toBe('⋯ Pulling')
+    expect(still).toBe('⋯ Staging')
+    await ui.unmount()
+  })
+
+  test(`${surface}: a filled button's loader keeps the button's fill`, async ($, on) => {
+    const world = { ...WORLD }
+    const fake = await open($, on, world)
+    const ui = await mount($, surface)
+    const release = hold(world)
+
+    const pulling = ui.press({ key: 'pull:/w/app' })
+    await fake.clock.advance(250)
+    const loader = await ui.find({ key: 'busy:pull:/w/app' })
+
+    if (surface === 'desktop') {
+      // Desktop draws a Client's Button without its fill, so the loader is a
+      // Button of the pane's own, its frame still.
+      expect(loader?.type).toBe('Button')
+      expect(loader?.props.label).toBe('⋯ Pulling')
+      expect(loader?.props.plain).toBeUndefined()
+      await ui.press({ key: 'busy:pull:/w/app' })
+      expect(fake.toasts.map(toast => toast.text)).toEqual(['Still pulling'])
+    } else {
+      expect(loader?.type).toBe('Client')
+    }
+
+    release()
+    await pulling
     await ui.unmount()
   })
 
@@ -338,9 +365,75 @@ for (const row of LOADERS) {
       release()
       await running
 
-      expect(loader?.type).toBe('Client')
-      expect(loader?.props.props).toEqual(row.props)
+      if (surface === 'desktop' && row.props.kind === 'button' && !row.props.plain) {
+        // A filled button's loader on desktop: a still Button of the pane's own.
+        expect(loader?.type).toBe('Button')
+        expect(loader?.props.label).toBe(`⋯ ${row.props.label}`)
+        expect(loader?.props.variant).toBe(row.props.variant)
+      } else {
+        expect(loader?.type).toBe('Client')
+        expect(loader?.props.props).toEqual(row.props)
+      }
       expect(await ui.find({ key: row.loader })).toBeUndefined()
+      await ui.unmount()
+    })
+  }
+}
+
+/** A press that must do nothing but say what's running while another action runs. */
+type Refused = {
+  name: string
+  surfaces?: readonly ClientSurface[]
+  /** What comes first, before the other action starts. */
+  before?: (ui: Ui) => Promise<unknown>
+  press: (ui: Ui) => Promise<unknown>
+  /** What the press left as it was. */
+  check?: (ui: Ui) => Promise<void>
+}
+
+const REFUSED: Refused[] = [
+  {
+    name: "a question's verb keeps its question",
+    before: ui => ui.press({ key: 'discard:/w/app:src/edited.ts' }),
+    press: ui => ui.press({ key: 'confirm:/w/app' }),
+    check: async ui => expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined(),
+  },
+  {
+    name: 'Delete asks nothing',
+    before: async ui => {
+      await ui.press({ key: 'delete-branch-open:/w/app' })
+      await ui.select({ key: 'delete-pick:/w/app', value: 'spike' })
+    },
+    press: ui => ui.press({ key: 'delete-branch:/w/app' }),
+    check: async ui => expect(await ui.find({ key: 'confirm:/w/app' })).toBeUndefined(),
+  },
+  {
+    name: 'Commit with no message says nothing about the message',
+    surfaces: ['terminal'],
+    press: ui => ui.press({ key: 'commit:/w/app' }),
+  },
+]
+
+for (const row of REFUSED) {
+  for (const surface of row.surfaces ?? (['desktop', 'terminal'] as const)) {
+    test(`${surface}: while another action runs, ${row.name}`, async ($, on) => {
+      const world = { ...WORLD }
+      const fake = await open($, on, world)
+      const ui = await mount($, surface)
+      await row.before?.(ui)
+      const release = hold(world)
+      const pulling = ui.press({ key: 'pull:/w/app' })
+      await fake.clock.settle()
+      const ran = fake.commands.length
+
+      await row.press(ui)
+
+      expect(fake.toasts.map(toast => toast.text)).toEqual(['Still pulling'])
+      expect(fake.commands.length).toBe(ran)
+      await row.check?.(ui)
+      release()
+      await pulling
+      expect(await ui.find({ type: 'Text', text: /^✗/ })).toBeUndefined()
       await ui.unmount()
     })
   }

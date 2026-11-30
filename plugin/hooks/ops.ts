@@ -104,6 +104,18 @@ export function stillDoing(doing: string): string {
 }
 
 /**
+ * Whether `root` is running an action, so a press there must do nothing but
+ * say so. Every action asks first, before it reads, asks or clears anything.
+ */
+async function isTurnedAway($: EngineInterface, root: string): Promise<boolean> {
+  const running = (await getBusy($))[root]
+
+  if (running) $.ui.toast(stillDoing(running.doing))
+
+  return running !== undefined
+}
+
+/**
  * Runs one action on a repository: one at a time per repository, then a
  * refresh, then its status line: `done` (read once it succeeded) or the
  * failure. While it runs, the control that started it shows a loader, once
@@ -116,13 +128,7 @@ async function act(
   action: () => Promise<Outcome>,
   done?: string | (() => string),
 ): Promise<boolean> {
-  const running = (await getBusy($))[root]
-
-  if (running) {
-    $.ui.toast(stillDoing(running.doing))
-
-    return false
-  }
+  if (await isTurnedAway($, root)) return false
 
   await setBusy($, root, { control, doing, isShown: false })
   await setNotice($, root, null)
@@ -230,6 +236,7 @@ export async function unstageAll($: EngineInterface, repo: GitPaneRepo) {
 export async function commit($: EngineInterface, root: string, message: string) {
   const text = message.trim()
 
+  if (await isTurnedAway($, root)) return false
   if (!text) {
     await setNotice($, root, { kind: 'error', text: 'Write a commit message first.' })
 
@@ -335,7 +342,7 @@ function isDirty(status: GitPaneStatus): boolean {
 export async function deleteBranch($: EngineInterface, root: string) {
   const pick = (await getDeleting($))[root]
 
-  if (!pick) return false
+  if (!pick || (await isTurnedAway($, root))) return false
   if (pick === MERGED_OPTION) return deleteMerged($, root)
 
   await refresh($)
@@ -410,6 +417,8 @@ async function runDelete($: EngineInterface, repo: GitPaneRepo, branch: string) 
 
 /** Deletes every merged branch that's off the remote, in one go and without asking. */
 export async function deleteMerged($: EngineInterface, root: string) {
+  if (await isTurnedAway($, root)) return false
+
   await refresh($)
 
   const repo = await findRepo($, root)
@@ -466,6 +475,7 @@ export async function pull($: EngineInterface, root: string) {
 export async function push($: EngineInterface, repo: GitPaneRepo) {
   const branch = repo.status?.branch
 
+  if (await isTurnedAway($, repo.root)) return false
   if (!branch?.head) {
     await setNotice($, repo.root, { kind: 'error', text: 'Switch to a branch before pushing.' })
 
@@ -534,6 +544,9 @@ export async function cancel($: EngineInterface, root: string) {
 
 /** Runs the action the person just confirmed in `root`. */
 export async function confirm($: EngineInterface, root: string) {
+  // Turned away before the question goes, so it still waits once the other action ends.
+  if (await isTurnedAway($, root)) return false
+
   const pending = (await getConfirms($))[root]
   await setConfirm($, root, null)
 

@@ -286,7 +286,7 @@ test('Pull goes through the Bash tool and Fetch runs directly', async ($, on) =>
 test('while an action runs, its button shows the loader, never a Progress', async ($, on) => {
   let release = () => {}
   const world: FakeWorld = { ...WORLD, bashGate: new Promise(resolve => (release = resolve)) }
-  const { fake, ui } = await openPane($, on, world)
+  const { fake, ui } = await openPane($, on, world, 'terminal')
 
   const pulling = ui.press({ key: 'pull:/w/app' })
   await fake.clock.advance(250)
@@ -322,7 +322,7 @@ test('a done line stays through a quiet refresh and clears when the repo changes
     ...WORLD,
     repos: { ...WORLD.repos, '/w/app': { ...WORLD.repos['/w/app']! } },
   }
-  const { fake, ui } = await openPane($, on, world)
+  const { fake, ui } = await openPane($, on, world, 'terminal')
 
   await ui.press({ key: 'fetch:/w/app' })
   await fake.clock.advance(5_000)
