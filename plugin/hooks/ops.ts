@@ -449,6 +449,8 @@ async function fromRemote($: EngineInterface, root: string): Promise<string> {
 }
 
 export async function fetch($: EngineInterface, root: string) {
+  if (await isTurnedAway($, root)) return false
+
   const isDone = await act(
     $,
     root,

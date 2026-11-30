@@ -393,6 +393,10 @@ type Refused = {
 
 const REFUSED: Refused[] = [
   {
+    name: 'Fetch asks the remote nothing',
+    press: ui => ui.press({ key: 'fetch:/w/app' }),
+  },
+  {
     name: "a question's verb keeps its question",
     before: ui => ui.press({ key: 'discard:/w/app:src/edited.ts' }),
     press: ui => ui.press({ key: 'confirm:/w/app' }),
