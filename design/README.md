@@ -4,12 +4,12 @@ git-pane is a git panel that sits beside the chat in Claude Code. A mod draws it
 
 The other files in this folder are listed under [_Files_](#files) at the end.
 
-> **Checked on 2026-11-27** with a specimen pane on desktop (Code tab, default dark theme, docked) and in the terminal (fullscreen, Claude dark theme, docked). **2026-11-28**: a height probe on desktop (dock, 92 columns) measured which elements hold exactly one line. Not yet probed: the terminal's inline placement, narrow widths, the light themes, text truncation (nothing was long enough to cut), and the height probe on the terminal. A launcher probe the same day, on desktop, checked a click on a `Client` beside the message box, right-click menu rows, and the side panel's tab for a plugin pane. A close probe the same day checked the **Plugin** tab's X and the plugin-pane strip's X, and on 2026-11-29 a click on a `Client` that closes the pane, or opens one hidden behind another tab. See _Verification_ at the end.
+> **Checked on 2026-11-27** with a specimen pane on desktop (Code tab, default dark theme, docked) and in the terminal (fullscreen, Claude dark theme, docked). **2026-11-28**: a height probe on desktop (dock, 92 columns) measured which elements hold exactly one line. Not yet probed: the terminal's inline placement, narrow widths, the light themes, text truncation (nothing was long enough to cut), and the height probe on the terminal. A launcher probe the same day, on desktop, checked a click on a `Client` beside the message box, right-click menu rows, and the side panel's tab for a plugin pane. A close probe the same day checked the **Plugin** tab's X and the plugin-pane strip's X, and on 2026-11-29 a click on a `Client` that closes the pane, or opens one hidden behind another tab. A loader probe on 2026-11-29, on desktop (docked, 86 columns) and in the terminal (inline, 53 columns), checked a `Client` that draws Buttons with ticking frames, and dim filled Buttons. See _Verification_ at the end.
 
 ## Principles
 
 1. **Inherit, never paint.** Pass ThemeKey names (`success`, `warning`, …) to `color` and `borderColor`. Never pass a hex value, and never give the pane or a zone a `backgroundColor`. Each surface draws the keys from its own palette (the desktop's hues differ from the terminal's, as the color tokens' themes show), and the meaning holds on both.
-2. **One tree, two surfaces.** Write each component once. Branch on `e.surface` only where the surfaces differ in kind. There are two such places: the terminal needs a visible Commit button (see CommitComposer), and only the desktop draws GitChip and the menu row (see _Opening the pane_). Desktop-only props (`size`, `weight`) are polish on top.
+2. **One tree, two surfaces.** Write each component once. Branch on `e.surface` only where the surfaces differ in kind. There are three such places: the terminal needs a visible Commit button (see CommitComposer), only the desktop draws GitChip and the menu row (see _Opening the pane_), and a filled button's loader on desktop is a still Button of the pane's own (see BusyControl). Desktop-only props (`size`, `weight`) are polish on top.
 3. **Never color alone.** Every status also carries a letter (`M`, `A`, `D`) or a glyph (`✓` `✗` `⋯`).
 4. **Color outside Buttons.** Desktop ignores a colored Text inside a Button; it draws the Button's own label color. Put status letters and other colored marks beside the Button, never inside it.
 5. **One primary.** At most one `variant="primary"` Button shows at a time.
@@ -19,8 +19,8 @@ The other files in this folder are listed under [_Files_](#files) at the end.
    - Idle zones draw a placeholder: a blank line (a no-break space), a dim `Nothing staged`, `⋯ Checking for a pull request`.
    - Swap in place: a question takes the row or header that asked it, the new-branch field and delete mode take the branch row.
    - Rows that change state use one-line elements only. On desktop a filled Button, a Select and an Input stand about 1.4 lines tall, so a row that sometimes holds one and sometimes doesn't would change height. Use `plain` Buttons there.
-   - Horizontal space too: a control whose label grows (`Pull` → `Pull ↓1`) sits in a `minWidth` Box when something follows it in its row.
-   - No animation. Mods have no layout transitions (a Box has no transition props; motion only comes from a `Client`'s timer frames), so don't plan on easing a shift. Avoid the shift.
+   - Horizontal space too: a control whose label grows (`Pull` → `Pull ↓1`, `Stash` → `⠋ Stashing`) sits in a `minWidth` Box sized for its widest label when growing would move something else in its row.
+   - One animation: a loader's frames (BusyControl), which tick inside a `Client` and never change its size. Mods have no layout transitions (a Box has no transition props), so don't plan on easing a shift. Avoid the shift.
    - Exceptions, which are content or a change of mode rather than state: the file rows themselves (they sit last, with nothing below them), whole-pane states (reading, no git, no repos, a repo that can't be read on first look), the Conflicts section during a merge, the heading becoming the RepoPicker after `/add-dir`, and a change of width tier.
 
 ## Surfaces and placements
@@ -52,7 +52,7 @@ The pane body is one column `Box` with `gap={1}` (`space-row`) between zones and
 
 1. **Header**: RepoPicker (only with 2+ repos; one repo shows its name as `heading`), BranchControls, SyncLine, PrRow. PrRow also carries the GitHub CLI hint when `gh` is missing or signed out.
 2. **ActionBar**: Fetch, Pull, Push.
-3. **StatusLine**: one busy, error or done line, and a blank line when idle.
+3. **StatusLine**: what the last action came to, an error or done line, and a blank line when idle and while an action runs. A running action shows in the control that started it (BusyControl).
 4. **CommitComposer**: the message field, then one line: the hint, the staged count, or the terminal's Commit button.
 5. **Sections**: Conflicts (only during a merge), then Staged and Changes, always: each a SectionHeader over its FileRows, or over a dim placeholder row when it has none.
 
@@ -85,7 +85,8 @@ Leave `color` unset for ordinary text (`text`). Pass `dimColor` for `meta`: both
 | Status letter U                   | `git-conflicted`                                | `color="error"` + `bold`                    |
 | PR Open / Draft / Merged / Closed | `pr-open`, `pr-draft`, `pr-merged`, `pr-closed` | `success` / `dimColor` / `merged` / `error` |
 | Checks ✓ / ✗ / ⋯                  | `check-passed`, `check-failed`, `check-pending` | `success` / `error` / `warning`             |
-| Busy, done, error lines           | `status-busy`, `status-done`, `status-error`    | `suggestion` / `success` / `error`          |
+| Done, error lines                 | `status-done`, `status-error`                   | `success` / `error`                         |
+| A line loader (`⠋ Switching…`)    | `status-busy`                                   | `suggestion`                                |
 | A waiting question's words        | `confirm-question`                              | `color="warning"`                           |
 
 Don't use:
@@ -146,23 +147,25 @@ Read `e.props.bodyColumns` once per render and pick a tier (`widthTier` tokens).
   - Desktop shows a keycap badge on every Button with a `hotkey`. The terminal shows it only on a `plain` Button (`p: Pull`), though it still works on the others while the pane is focused.
   - The pane uses `f` Fetch, `p` Pull, `u` Push and `c` Commit.
 - **Link**: desktop draws it in its link color; the terminal draws plain text (still clickable where the terminal supports links).
-- **Progress**: without a `value` both surfaces draw only text ("… Running…"), so the busy line uses a Text instead.
+- **Progress**: without a `value` both surfaces draw only text ("… Running…"), so the pane never uses it. Git gives no fraction to show.
+- **Loading**: while an action runs, the control that started it shows a loader in its place (`⠋ Pulling`), and the other action controls draw dim and turn presses away with a `Still pulling` toast. Both wait 250 ms, so a quick action never flashes. Mods have no disabled prop: the refusal is what disables a control, and a dim Button still lights under the pointer on desktop. See BusyControl.
 
 ## Glyphs
 
 All of these are one cell on the terminal. Desktop's face is proportional, so nothing lines up there by design.
 
-| Glyph   | Means                                                 | Used in                                        | ASCII fallback  |
-| ------- | ----------------------------------------------------- | ---------------------------------------------- | --------------- |
-| `↑` `↓` | ahead / behind                                        | SyncLine, Push, Pull, Glance                   | `^` `v`         |
-| `✓`     | passed / up to date / done                            | PrRow, SyncLine, StatusLine                    | `ok`            |
-| `✗`     | failed                                                | PrRow, StatusLine                              | `x`             |
-| `⋯`     | pending / busy                                        | PrRow, StatusLine                              | `...`           |
-| `☐` `☑` | unstaged (press to stage) / staged (press to unstage) | FileRow                                        | `[ ]` `[x]`     |
-| `✕`     | discard                                               | FileRow                                        | `x`             |
-| `+`     | create                                                | New branch, Create PR                          | (ASCII already) |
-| `·`     | separator                                             | SyncLine, PrRow, SectionHeader, BranchControls | `-`             |
-| `←`     | renamed from                                          | FileRow                                        | `<-`            |
+| Glyph   | Means                                                 | Used in                                        | ASCII fallback   |
+| ------- | ----------------------------------------------------- | ---------------------------------------------- | ---------------- |
+| `↑` `↓` | ahead / behind                                        | SyncLine, Push, Pull, Glance                   | `^` `v`          |
+| `✓`     | passed / up to date / done                            | PrRow, SyncLine, StatusLine                    | `ok`             |
+| `✗`     | failed                                                | PrRow, StatusLine                              | `x`              |
+| `⋯`     | pending; a loader that can't tick                     | PrRow, BusyControl                             | `...`            |
+| `⠋`…`⠏` | busy: a loader's frames, `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`, ticking        | BusyControl                                    | `\|` `/` `-` `\` |
+| `☐` `☑` | unstaged (press to stage) / staged (press to unstage) | FileRow                                        | `[ ]` `[x]`      |
+| `✕`     | discard                                               | FileRow                                        | `x`              |
+| `+`     | create                                                | New branch, Create PR                          | (ASCII already)  |
+| `·`     | separator                                             | SyncLine, PrRow, SectionHeader, BranchControls | `-`              |
+| `←`     | renamed from                                          | FileRow                                        | `<-`             |
 
 Retired after the probe: the full-width `＋` (two cells on the terminal) and `⎇` (drawn as an unrelated symbol in common fonts on both surfaces).
 
@@ -219,6 +222,13 @@ Retired after the probe: the full-width `＋` (two cells on the terminal) and `�
 | `$.ui.close` from `ui.message` (a click on a `Client`) closes the pane and its tab                  | ✓ (2026-11-29 probe)                                              | —                                                                  |
 | `$.ui.open` on an open pane hidden behind another tab brings it forward                             | ✗ answers `isPlaced: true`, stays hidden (2026-11-29 probe)       | —                                                                  |
 | `$.ui.panes()` `isShown` while the pane is behind another tab                                       | ✓ false; also `isPlaced` false behind a non-plugin tab            | —                                                                  |
+| A `Client` drawing a filled or primary Button                                                       | ✗ no fill: drawn like a `plain` Button (2026-11-29 probe)         | ✓ `[ ⠙ Pulling ]`, one row (2026-11-29 probe)                      |
+| A `Client` beside filled Buttons in a row                                                           | ✗ its label sits a little above theirs                            | ✓ in line                                                          |
+| A `Client` drawing a `plain` Button, a Button with Text children, or a Text                         | ✓ one line; looks like the pane's own `plain` Button and Text     | ✓ one row each                                                     |
+| A `Client`'s frames on `surface.every(80)`                                                          | ✓ tick                                                            | ✓ tick; a braille frame is one cell, so the label holds its width  |
+| A press on a Button a `Client` draws                                                                | ✓ reaches its `onPress`, which posts to the hooks module          | not probed                                                         |
+| `dimColor` on a filled Button                                                                       | ✓ dims the label; the Button still lights under the pointer       | not probed (the terminal dims Text)                                |
+| `hover={{ dimColor: true }}` holding a dim Button dim under the pointer                             | ✗ it still lights                                                 | not probed                                                         |
 
 ## Files
 

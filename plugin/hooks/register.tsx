@@ -1,6 +1,7 @@
 import type { Register } from 'claude-code'
 
-import { restorePickedRepo } from './ops'
+import { LOADER } from './busy'
+import { restorePickedRepo, stillDoing } from './ops'
 import {
   autoFetchIfOpen,
   closeForPerson,
@@ -14,7 +15,7 @@ import {
   refreshRemoteIfOpen,
   refreshSoon,
 } from './refresh'
-import { addDirectory, getIsOpen, loadDrafts, setIsOpen } from './state'
+import { addDirectory, getBusy, getIsOpen, loadDrafts, setIsOpen } from './state'
 import { renderFailure, renderPane } from './view'
 
 /** Tools whose calls can change files, after which the pane re-reads git. */
@@ -87,6 +88,14 @@ export const register: Register = (on, options) => {
 
   on('ui.message', async ($, e, next) => {
     if (e.element === CHIP) await ((await getIsOpen($)) ? closeForPerson($) : openForPerson($))
+
+    // A press on a loader: its action is still running.
+    if (e.element?.startsWith(LOADER)) {
+      const control = e.element.slice(LOADER.length)
+      const running = Object.values(await getBusy($)).find(busy => busy.control === control)
+
+      if (running) $.ui.toast(stillDoing(running.doing))
+    }
 
     return next(e)
   }).catch((_, e, next) => next(e))

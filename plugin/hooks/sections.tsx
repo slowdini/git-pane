@@ -5,13 +5,18 @@
 import type { EngineInterface, ThemeKey } from 'claude-code'
 
 import type { GitPaneConfirm, GitPaneFile, GitPaneRepo, GitPaneStatus } from '../types'
+import { actionButton, busyFor, isOtherBusy, loader } from './busy'
 import { splitPath } from './git'
 import { BLANK, buttonCells, fitParts } from './layout'
 import { ask, cancel, confirm, stage, stageAll, unstage, unstageAll } from './ops'
 import type { Ctx } from './view'
 
-/** A whole-section action, drawn right-aligned in its header. */
-type SectionAction = { key: string; label: string; onPress: () => unknown }
+/**
+ * A whole-section action, drawn right-aligned in its header: `doing` is what
+ * its loader says once the action runs (`Stashing`), after its question if it
+ * asks one.
+ */
+type SectionAction = { key: string; label: string; doing: string; onPress: () => unknown }
 
 /** What pressing a row does: stage it, unstage it, or mark its conflict resolved. */
 type RowKind = 'stage' | 'unstage' | 'resolve'
@@ -74,23 +79,33 @@ export function sections($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
     repo.stashes > 0 && {
       key: `stash-pop:${root}`,
       label: `Pop (${repo.stashes})`,
+      doing: 'Applying',
       onPress: () => ask($, root, { action: 'pop' }),
     },
     isDirty && {
       key: `stash:${root}`,
       label: 'Stash',
+      doing: 'Stashing',
       onPress: () => ask($, root, { action: 'stash' }),
     },
     changes.length > 0 && {
       key: `stage-all:${root}`,
       label: 'Stage all',
+      doing: 'Staging',
       onPress: () => stageAll($, root),
     },
   ].filter(action => action !== false)
 
   const stagedActions: SectionAction[] =
     status.staged.length > 0
-      ? [{ key: `unstage-all:${root}`, label: 'Unstage all', onPress: () => unstageAll($, repo) }]
+      ? [
+          {
+            key: `unstage-all:${root}`,
+            label: 'Unstage all',
+            doing: 'Unstaging',
+            onPress: () => unstageAll($, repo),
+          },
+        ]
       : []
 
   return (
@@ -100,7 +115,9 @@ export function sections($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
           {
             key: `resolve-all:${root}`,
             label: 'Mark all resolved',
-            onPress: () => stageAll($, root),
+            doing: 'Resolving',
+            onPress: () =>
+              stageAll($, root, { control: `resolve-all:${root}`, doing: 'Resolving' }),
           },
         ])}
       {section(
@@ -157,7 +174,7 @@ function sectionHeader(
   actions: SectionAction[],
 ) {
   const { e, repo, tier, pending } = ctx
-  const { Box, Button, Text } = $.ui.resolve(e)
+  const { Box, Text } = $.ui.resolve(e)
   const key = `section:${repo.root}:${id}`
   const isNarrow = tier === 'narrow'
   const asked =
@@ -189,15 +206,16 @@ function sectionHeader(
       actions.length > 0 ? (
         <Box>
           {actions.flatMap((action, i) => {
-            const button = (
-              <Button
-                key={action.key}
-                plain
-                dimColor
-                label={action.label}
-                onPress={action.onPress}
-              />
-            )
+            // Each keeps room for its loader (`⠋ Stashing`), so the actions
+            // before it in the right-aligned group stay put while it runs.
+            const button = actionButton($, ctx, {
+              key: action.key,
+              plain: true,
+              dimColor: true,
+              label: action.label,
+              onPress: action.onPress,
+              reserve: { doing: action.doing, ...(isNarrow ? {} : { align: 'end' as const }) },
+            })
 
             return i === 0 ? [button] : [<Text dimColor> · </Text>, button]
           })}
@@ -250,17 +268,26 @@ function fileRow($: EngineInterface, ctx: Ctx, file: GitPaneFile, kind: RowKind)
     ctx.columns - STATUS_COLUMNS - 1,
   )
 
+  // While its own stage or unstage runs, the check's cell holds the loader's frame.
+  const control = `${press}:${root}:${file.path}`
+  const pressable = busyFor(ctx, control) ? (
+    loader($, ctx, control, { kind: 'row', label: nameText ?? '' })
+  ) : (
+    <Button
+      key={control}
+      plain
+      {...(isOtherBusy(ctx, control) ? { dimColor: true } : {})}
+      onPress={() => (press === 'stage' ? stage($, root, file.path) : unstage($, repo, file))}
+    >
+      <Text dimColor>{check}</Text>
+      {nameText ?? ''}
+    </Button>
+  )
+
   return (
     <Box key={key} justifyContent="space-between" gap={1}>
       <Box key={`file:${root}:${file.path}`} flexShrink={1}>
-        <Button
-          key={`${press}:${root}:${file.path}`}
-          plain
-          onPress={() => (press === 'stage' ? stage($, root, file.path) : unstage($, repo, file))}
-        >
-          <Text dimColor>{check}</Text>
-          {nameText ?? ''}
-        </Button>
+        {pressable}
         {dirText && (
           <Text dimColor wrap="truncate-end">
             {dirText}
@@ -276,17 +303,17 @@ function fileRow($: EngineInterface, ctx: Ctx, file: GitPaneFile, kind: RowKind)
         >
           {file.code}
         </Text>
-        {kind === 'stage' && (
-          <Button
-            key={`discard:${root}:${file.path}`}
-            plain
-            dimColor
-            label="✕"
-            onPress={() =>
-              ask($, root, { action: 'discard', path: file.path, isUntracked: file.code === '?' })
-            }
-          />
-        )}
+        {/* Once a discard is confirmed, ✕ gives its cell to the loader's frame. */}
+        {kind === 'stage' &&
+          actionButton($, ctx, {
+            key: `discard:${root}:${file.path}`,
+            plain: true,
+            dimColor: true,
+            label: '✕',
+            isMark: true,
+            onPress: () =>
+              ask($, root, { action: 'discard', path: file.path, isUntracked: file.code === '?' }),
+          })}
       </Box>
     </Box>
   )
@@ -337,7 +364,12 @@ export function confirmButtons($: EngineInterface, ctx: Ctx, verb: string) {
   const root = ctx.repo.root
 
   return [
-    <Button key={`confirm:${root}`} plain label={verb} onPress={() => confirm($, root)} />,
+    actionButton($, ctx, {
+      key: `confirm:${root}`,
+      plain: true,
+      label: verb,
+      onPress: () => confirm($, root),
+    }),
     <Button key={`cancel:${root}`} plain dimColor label="Cancel" onPress={() => cancel($, root)} />,
   ]
 }

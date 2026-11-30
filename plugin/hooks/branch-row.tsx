@@ -5,6 +5,7 @@ import type { EngineInterface, SelectOption } from 'claude-code'
 
 import type { GitPaneBranch } from '../types'
 import { deleteOptions } from './branches'
+import { actionButton } from './busy'
 import { buttonCells, fitParts, labelled, selectCells } from './layout'
 import {
   closeDeleteBranch,
@@ -153,12 +154,13 @@ function deleteControls($: EngineInterface, ctx: Ctx, options: SelectOption[], p
     <Box key={`branch-row:${root}`} justifyContent="space-between" gap={1}>
       {select}
       <Box gap={1} flexShrink={0}>
-        <Button
-          key={`delete-branch:${root}`}
-          plain
-          label="Delete"
-          onPress={() => deleteBranch($, root)}
-        />
+        {/* Its loader grows into the room between the picker and Cancel, so nothing moves. */}
+        {actionButton($, ctx, {
+          key: `delete-branch:${root}`,
+          plain: true,
+          label: 'Delete',
+          onPress: () => deleteBranch($, root),
+        })}
         <Button
           key={`cancel-delete:${root}`}
           plain

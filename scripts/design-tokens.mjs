@@ -20,6 +20,11 @@ for (const [name, family] of Object.entries(tokens.type.families)) {
 for (const { name, value } of tokens.spacing.tokens) {
   root.push(`--${name}: ${value};`)
 }
+// Motion's times, which the previews' loader animation reads. Its glyphs are
+// written into bundle.css, since a CSS animation can't step through a string.
+for (const { name, value } of tokens.motion.tokens) {
+  if (/^\d+ms$/.test(value)) root.push(`--${name}: ${value};`)
+}
 // A plain string is the first theme's value. A theme with no value of its own
 // keeps the first theme's, so only the first theme's block declares it.
 for (const { name, value } of tokens.color.tokens) {

@@ -22,6 +22,7 @@ import {
   setDeleting,
   setDraft,
   setNotice,
+  showBusy,
 } from './state'
 
 const ENV = { GIT_TERMINAL_PROMPT: '0' }
@@ -89,28 +90,50 @@ export function bashOutput(text: string): string {
 const STATUS_LINE_CHARS = 70
 
 /**
- * Runs one action on a repository: one at a time per repository, its label
- * shown while it runs, then a refresh, then its status line: `done` (read
- * once it succeeded) or the failure. The label stays until that line is set,
- * so the status line never blanks between them.
+ * How long an action runs before its control shows the loader and the other
+ * controls dim, so a quick one never flashes.
+ */
+export const BUSY_DELAY_MS = 250
+
+/** The control that started an action, and what its loader says. */
+export type Running = { control: string; doing: string }
+
+/** The toast for a press turned away while `doing` runs: `Still pulling`. */
+export function stillDoing(doing: string): string {
+  return `Still ${doing.charAt(0).toLowerCase()}${doing.slice(1)}`
+}
+
+/**
+ * Whether `root` is running an action, so a press there must do nothing but
+ * say so. Every action asks first, before it reads, asks or clears anything.
+ */
+async function isTurnedAway($: EngineInterface, root: string): Promise<boolean> {
+  const running = (await getBusy($))[root]
+
+  if (running) $.ui.toast(stillDoing(running.doing))
+
+  return running !== undefined
+}
+
+/**
+ * Runs one action on a repository: one at a time per repository, then a
+ * refresh, then its status line: `done` (read once it succeeded) or the
+ * failure. While it runs, the control that started it shows a loader, once
+ * the action has run for BUSY_DELAY_MS.
  */
 async function act(
   $: EngineInterface,
   root: string,
-  label: string,
+  { control, doing }: Running,
   action: () => Promise<Outcome>,
   done?: string | (() => string),
 ): Promise<boolean> {
-  const running = (await getBusy($))[root]
+  if (await isTurnedAway($, root)) return false
 
-  if (running) {
-    $.ui.toast(`Still ${running.toLowerCase()}`)
-
-    return false
-  }
-
-  await setBusy($, root, label)
+  await setBusy($, root, { control, doing, isShown: false })
   await setNotice($, root, null)
+
+  const reveal = $.clock.after(BUSY_DELAY_MS, () => void showBusy($, root, control))
 
   try {
     let outcome: Outcome
@@ -134,6 +157,7 @@ async function act(
 
     return outcome.ok
   } finally {
+    reveal.cancel()
     await setBusy($, root, null)
   }
 }
@@ -171,7 +195,9 @@ export async function closeNewBranch($: EngineInterface, root: string) {
 }
 
 export async function stage($: EngineInterface, root: string, path: string) {
-  return act($, root, 'Staging…', () => writeGit($, root, ['add', '-A', '--', path]))
+  return act($, root, { control: `stage:${root}:${path}`, doing: 'Staging' }, () =>
+    writeGit($, root, ['add', '-A', '--', path]),
+  )
 }
 
 export async function unstage($: EngineInterface, repo: GitPaneRepo, file: GitPaneFile) {
@@ -182,22 +208,35 @@ export async function unstage($: EngineInterface, repo: GitPaneRepo, file: GitPa
     ? ['restore', '--staged', '--', ...paths]
     : ['rm', '--cached', '-r', '-q', '--', ...paths]
 
-  return act($, repo.root, 'Unstaging…', () => writeGit($, repo.root, args))
+  return act(
+    $,
+    repo.root,
+    { control: `unstage:${repo.root}:${file.path}`, doing: 'Unstaging' },
+    () => writeGit($, repo.root, args),
+  )
 }
 
-export async function stageAll($: EngineInterface, root: string) {
-  return act($, root, 'Staging…', () => writeGit($, root, ['add', '-A']))
+/** Stages everything: from the Changes header's Stage all, or the Conflicts header's Mark all resolved. */
+export async function stageAll(
+  $: EngineInterface,
+  root: string,
+  running: Running = { control: `stage-all:${root}`, doing: 'Staging' },
+) {
+  return act($, root, running, () => writeGit($, root, ['add', '-A']))
 }
 
 export async function unstageAll($: EngineInterface, repo: GitPaneRepo) {
   const args = repo.status?.branch.oid ? ['reset', '-q'] : ['rm', '--cached', '-r', '-q', '--', '.']
 
-  return act($, repo.root, 'Unstaging…', () => writeGit($, repo.root, args))
+  return act($, repo.root, { control: `unstage-all:${repo.root}`, doing: 'Unstaging' }, () =>
+    writeGit($, repo.root, args),
+  )
 }
 
 export async function commit($: EngineInterface, root: string, message: string) {
   const text = message.trim()
 
+  if (await isTurnedAway($, root)) return false
   if (!text) {
     await setNotice($, root, { kind: 'error', text: 'Write a commit message first.' })
 
@@ -208,7 +247,7 @@ export async function commit($: EngineInterface, root: string, message: string) 
   const isDone = await act(
     $,
     root,
-    'Committing…',
+    { control: `commit:${root}`, doing: 'Committing' },
     () => hookedGit($, root, `commit -m ${shellQuote(text)}`),
     `Committed ${plural(staged, 'file')}`,
   )
@@ -227,7 +266,7 @@ export async function switchBranch($: EngineInterface, root: string, name: strin
   return act(
     $,
     root,
-    'Switching…',
+    { control: `branch:${root}`, doing: `Switching to ${name}` },
     () => hookedGit($, root, `switch ${shellQuote(name)}`),
     `Switched to ${name}`,
   )
@@ -242,7 +281,7 @@ export async function createBranch($: EngineInterface, root: string, name: strin
   const isDone = await act(
     $,
     root,
-    'Creating branch…',
+    { control: `new-branch:${root}`, doing: `Creating ${branch}` },
     async () => {
       const check = await writeGit($, root, ['check-ref-format', '--branch', branch])
 
@@ -303,7 +342,7 @@ function isDirty(status: GitPaneStatus): boolean {
 export async function deleteBranch($: EngineInterface, root: string) {
   const pick = (await getDeleting($))[root]
 
-  if (!pick) return false
+  if (!pick || (await isTurnedAway($, root))) return false
   if (pick === MERGED_OPTION) return deleteMerged($, root)
 
   await refresh($)
@@ -353,7 +392,7 @@ async function runDelete($: EngineInterface, repo: GitPaneRepo, branch: string) 
   const isDone = await act(
     $,
     root,
-    'Deleting branch…',
+    { control: `delete-branch:${root}`, doing: 'Deleting' },
     async () => {
       if (isCurrent) {
         if (!target) return { ok: false, message: 'There is no default branch to switch to.' }
@@ -378,6 +417,8 @@ async function runDelete($: EngineInterface, repo: GitPaneRepo, branch: string) 
 
 /** Deletes every merged branch that's off the remote, in one go and without asking. */
 export async function deleteMerged($: EngineInterface, root: string) {
+  if (await isTurnedAway($, root)) return false
+
   await refresh($)
 
   const repo = await findRepo($, root)
@@ -390,7 +431,7 @@ export async function deleteMerged($: EngineInterface, root: string) {
   const isDone = await act(
     $,
     root,
-    `Deleting ${count} ${branches}…`,
+    { control: `delete-branch:${root}`, doing: 'Deleting' },
     () => writeGit($, root, ['branch', '-D', ...names]),
     `Deleted ${count} merged ${branches}`,
   )
@@ -408,10 +449,12 @@ async function fromRemote($: EngineInterface, root: string): Promise<string> {
 }
 
 export async function fetch($: EngineInterface, root: string) {
+  if (await isTurnedAway($, root)) return false
+
   const isDone = await act(
     $,
     root,
-    'Fetching…',
+    { control: `fetch:${root}`, doing: 'Fetching' },
     () => writeGit($, root, ['fetch', '--prune'], 120_000),
     `Fetched${await fromRemote($, root)}`,
   )
@@ -424,7 +467,7 @@ export async function pull($: EngineInterface, root: string) {
   return act(
     $,
     root,
-    'Pulling…',
+    { control: `pull:${root}`, doing: 'Pulling' },
     () => hookedGit($, root, 'pull'),
     `Pulled${await fromRemote($, root)}`,
   )
@@ -434,6 +477,7 @@ export async function pull($: EngineInterface, root: string) {
 export async function push($: EngineInterface, repo: GitPaneRepo) {
   const branch = repo.status?.branch
 
+  if (await isTurnedAway($, repo.root)) return false
   if (!branch?.head) {
     await setNotice($, repo.root, { kind: 'error', text: 'Switch to a branch before pushing.' })
 
@@ -443,7 +487,7 @@ export async function push($: EngineInterface, repo: GitPaneRepo) {
     const isDone = await act(
       $,
       repo.root,
-      'Pushing…',
+      { control: `push:${repo.root}`, doing: 'Pushing' },
       () => hookedGit($, repo.root, 'push'),
       branch.ahead > 0
         ? `Pushed ${plural(branch.ahead, 'commit')}`
@@ -459,7 +503,7 @@ export async function push($: EngineInterface, repo: GitPaneRepo) {
   const isDone = await act(
     $,
     repo.root,
-    'Publishing…',
+    { control: `push:${repo.root}`, doing: 'Publishing' },
     async () => {
       const remotes = lines(
         (await $.process.run(['git', '-C', repo.root, 'remote'], { env: ENV })).stdout,
@@ -484,7 +528,7 @@ export async function push($: EngineInterface, repo: GitPaneRepo) {
 
 /** Opens GitHub's new-PR page for the branch in the browser. */
 export async function createPr($: EngineInterface, root: string) {
-  return act($, root, 'Opening GitHub…', async () => {
+  return act($, root, { control: `create-pr:${root}`, doing: 'Opening GitHub' }, async () => {
     const failure = await openNewPr($, root)
 
     return failure === null ? { ok: true } : { ok: false, message: failure }
@@ -502,6 +546,9 @@ export async function cancel($: EngineInterface, root: string) {
 
 /** Runs the action the person just confirmed in `root`. */
 export async function confirm($: EngineInterface, root: string) {
+  // Turned away before the question goes, so it still waits once the other action ends.
+  if (await isTurnedAway($, root)) return false
+
   const pending = (await getConfirms($))[root]
   await setConfirm($, root, null)
 
@@ -515,7 +562,7 @@ export async function confirm($: EngineInterface, root: string) {
     return act(
       $,
       root,
-      'Stashing…',
+      { control: `stash:${root}`, doing: 'Stashing' },
       () => writeGit($, root, ['stash', 'push', '-u']),
       'Stashed all changes',
     )
@@ -524,7 +571,7 @@ export async function confirm($: EngineInterface, root: string) {
     return act(
       $,
       root,
-      'Applying stash…',
+      { control: `stash-pop:${root}`, doing: 'Applying' },
       () => writeGit($, root, ['stash', 'pop']),
       'Applied the latest stash',
     )
@@ -539,7 +586,7 @@ export async function confirm($: EngineInterface, root: string) {
   return act(
     $,
     root,
-    'Discarding…',
+    { control: `discard:${root}:${pending.path}`, doing: 'Discarding' },
     () => writeGit($, root, args),
     pending.isUntracked ? `Deleted ${name}` : `Discarded changes to ${name}`,
   )

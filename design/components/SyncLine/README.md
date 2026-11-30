@@ -9,3 +9,4 @@ One dim line saying where the branch stands against its upstream, or where a det
 - Detached: `detached at 3e58ed2`, here rather than on a line of its own under BranchControls.
 - The whole line is `dimColor`, with `tabular` on the counts. Color stays off: the Push and Pull labels carry the same counts and are what you act on.
 - Truncate the upstream name at the end (`wrap="truncate-end"`); never wrap. Key it `sync:<root>`.
+- **Switching or creating a branch** (BusyControl): BranchControls' Select and Input can't show a loader, so this line does, in `suggestion`, until the switch is done: `⠋ Switching to dev`, `⠋ Creating topic`. It's one line either way.

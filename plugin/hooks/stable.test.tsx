@@ -120,7 +120,7 @@ async function rowSelects(ui: Ui): Promise<number> {
 
 test('every zone draws in every state, in one order, on both surfaces', async ($, on) => {
   const world: FakeWorld = { ...WORLD, bashFails: { 'git push': LONG_ERROR } }
-  machine(on, world)
+  const fake = machine(on, world)
   await $.session.start(START)
   await $.command.run(RUN)
 
@@ -132,9 +132,12 @@ test('every zone draws in every state, in one order, on both surfaces', async ($
 
     expect(await skeleton(ui)).toEqual(expected)
 
-    // Busy, then done.
+    // Busy, before and after its loader shows, then done.
     const pulling = ui.press({ key: 'pull:/w/app' })
-    expect(await ui.find({ type: 'Text', text: '⋯ Pulling…' })).toBeDefined()
+    await fake.clock.settle()
+    expect(await skeleton(ui)).toEqual(expected)
+    await fake.clock.advance(250)
+    expect(await ui.find({ key: 'busy:pull:/w/app' })).toBeDefined()
     expect(await skeleton(ui)).toEqual(expected)
     release()
     await pulling

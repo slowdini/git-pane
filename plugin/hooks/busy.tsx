@@ -1,0 +1,158 @@
+// Loaders: while an action runs, the control that started it shows a spinner
+// and what's happening in its place (`⠋ Pulling`), and the pane's other action
+// controls draw dim. Both wait until the action has run for a moment
+// (BUSY_DELAY_MS in ops.ts), so a quick one never flashes. An action started
+// from a Select or an Input shows its loader on a line nearby instead.
+import type { EngineInterface } from 'claude-code'
+
+import type { GitPaneBusy } from '../types'
+import { buttonCells } from './layout'
+import { stillDoing } from './ops'
+import type { SpinnerProps } from './spinner'
+import type { Ctx } from './view'
+
+/** The prefix of a loader's key: `busy:pull:<root>` stands in for `pull:<root>`. */
+export const LOADER = 'busy:'
+
+/** The running action, once its loader shows, if `control` started it. */
+export function busyFor(ctx: Ctx, control: string): GitPaneBusy | undefined {
+  return ctx.busy?.isShown && ctx.busy.control === control ? ctx.busy : undefined
+}
+
+/** Whether an action other than `control`'s shows as running, so `control` draws dim. */
+export function isOtherBusy(ctx: Ctx, control: string): boolean {
+  return ctx.busy?.isShown === true && ctx.busy.control !== control
+}
+
+/**
+ * The loader standing in for `control`, drawn by the spinner surface module
+ * so its frames tick. Where that can't look right it is the pane's own, with
+ * a still `⋯` in place of the frames: on a surface without `Client` (mobile,
+ * the editor), and for a filled button on desktop, which draws a Client's
+ * Button without its fill.
+ */
+export function loader($: EngineInterface, ctx: Ctx, control: string, props: SpinnerProps) {
+  const elements = $.ui.resolve(ctx.e)
+  const key = `${LOADER}${control}`
+  const isFilled = props.kind === 'button' && !props.plain
+
+  if ('Client' in elements && !(ctx.e.surface === 'desktop' && isFilled)) {
+    const { Client } = elements
+
+    return <Client key={key} module="./spinner.tsx" props={props} />
+  }
+
+  const { Button, Text } = elements
+  const onPress = () => $.ui.toast(stillDoing(ctx.busy?.doing ?? props.label))
+
+  if (props.kind === 'line') return <Text color="suggestion">{`${STILL} ${props.label}`}</Text>
+  if (props.kind === 'row') {
+    return (
+      <Button key={key} plain onPress={onPress}>
+        <Text dimColor>{STILL}</Text>
+        {props.label}
+      </Button>
+    )
+  }
+
+  return (
+    <Button
+      key={key}
+      label={props.label ? `${STILL} ${props.label}` : STILL}
+      {...(props.plain ? { plain: props.plain } : {})}
+      {...(props.dimColor ? { dimColor: true } : {})}
+      {...(props.variant ? { variant: props.variant } : {})}
+      onPress={onPress}
+    />
+  )
+}
+
+/** A loader's still frame, drawn where frames can't tick. */
+const STILL = '⋯'
+
+/** Cells a loader takes on the terminal: `⠋ Pulling`, plus brackets unless plain. */
+export function loaderCells(doing: string, isPlain: boolean): number {
+  return buttonCells(doing ? `⠋ ${doing}` : '⠋', isPlain)
+}
+
+export type ActionButtonProps = {
+  key: string
+  label: string
+  plain?: true
+  dimColor?: true
+  variant?: 'primary'
+  hotkey?: string
+  onPress: () => unknown
+  /** A one-glyph control (`✕`), whose loader is the frame alone in its cell. */
+  isMark?: true
+  /**
+   * Room kept for the widest the control draws, so nothing beside it moves:
+   * its loader saying `doing`, or its label at its widest (`widest`, else
+   * `label`). `end` aligns the control to the end of that room, in a
+   * right-aligned group.
+   */
+  reserve?: { doing: string; widest?: string; align?: 'end' }
+}
+
+/**
+ * A Button that starts an action: its loader while that action runs, dim
+ * while another action in the repository runs.
+ */
+export function actionButton($: EngineInterface, ctx: Ctx, props: ActionButtonProps) {
+  const { Box, Button } = $.ui.resolve(ctx.e)
+  const { key, label, plain, dimColor, variant, hotkey, onPress, isMark, reserve } = props
+  const running = busyFor(ctx, key)
+  const isDim = dimColor === true || isOtherBusy(ctx, key)
+  const control = running ? (
+    loader($, ctx, key, {
+      kind: 'button',
+      label: isMark ? '' : running.doing,
+      ...(plain ? { plain } : {}),
+      ...(dimColor ? { dimColor } : {}),
+      ...(variant ? { variant } : {}),
+    })
+  ) : (
+    <Button
+      key={key}
+      label={label}
+      {...(plain ? { plain } : {})}
+      {...(isDim ? { dimColor: true } : {})}
+      {...(variant ? { variant } : {})}
+      {...(hotkey ? { hotkey } : {})}
+      onPress={onPress}
+    />
+  )
+
+  if (!reserve) return control
+
+  // Desktop draws a hotkey's keycap badge beside the label: about two cells.
+  const rest = buttonCells(reserve.widest ?? label, plain === true) + (hotkey ? 2 : 0)
+  const cells = Math.max(rest, loaderCells(reserve.doing, plain === true))
+
+  return (
+    <Box
+      key={`room:${key}`}
+      minWidth={cells}
+      flexShrink={0}
+      {...(reserve.align === 'end' ? { justifyContent: 'flex-end' as const } : {})}
+    >
+      {control}
+    </Box>
+  )
+}
+
+/**
+ * A line that shows the loader of an action started from a Select or an
+ * Input, which can't show one: `⠋ Switching to dev`. Otherwise `idle`.
+ */
+export function busyLine(
+  $: EngineInterface,
+  ctx: Ctx,
+  controls: readonly string[],
+  idle: JSX.Element,
+  words: (running: GitPaneBusy) => string = running => running.doing,
+) {
+  const running = controls.map(control => busyFor(ctx, control)).find(Boolean)
+
+  return running ? loader($, ctx, running.control, { kind: 'line', label: words(running) }) : idle
+}

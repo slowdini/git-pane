@@ -5,6 +5,7 @@ import type { EngineInterface } from 'claude-code'
 import { atom, read, update } from 'claude-code'
 
 import type {
+  GitPaneBusy,
   GitPaneConfirm,
   GitPaneNotice,
   GitPanePrereqs,
@@ -46,7 +47,7 @@ const confirms = atom(
 )
 const drafts = atom({ plugin: 'git-pane', key: 'drafts' } as const, {}, { shape: 'drafts-1' })
 const resets = atom({ plugin: 'git-pane', key: 'resets' } as const, {}, { shape: 'resets-1' })
-const busy = atom({ plugin: 'git-pane', key: 'busy' } as const, {}, { shape: 'busy-1' })
+const busy = atom({ plugin: 'git-pane', key: 'busy' } as const, {}, { shape: 'busy-2' })
 const notices = atom(
   { plugin: 'git-pane', key: 'notices' } as const,
   {},
@@ -182,12 +183,23 @@ export function getBusy($: EngineInterface) {
   return read($, busy)
 }
 
-/** Marks `root` busy with `label`, or clears it with null. */
-export function setBusy($: EngineInterface, root: string, label: string | null) {
+/** Marks `root` busy, or clears it with null. */
+export function setBusy($: EngineInterface, root: string, running: GitPaneBusy | null) {
   return update($, busy, all => {
     const { [root]: _, ...rest } = all
 
-    return label === null ? rest : { ...rest, [root]: label }
+    return running === null ? rest : { ...rest, [root]: running }
+  })
+}
+
+/** Shows the loader of `root`'s running action, if `control` started the one still running. */
+export function showBusy($: EngineInterface, root: string, control: string) {
+  return update($, busy, all => {
+    const running = all[root]
+
+    return running?.control === control && !running.isShown
+      ? { ...all, [root]: { ...running, isShown: true } }
+      : all
   })
 }
 
