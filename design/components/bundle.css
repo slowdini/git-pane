@@ -228,3 +228,54 @@ body {
   height: 100%;
   background: var(--status-busy);
 }
+/* A filled Button drawn dim while another action runs. */
+.gp-btn.dim {
+  color: var(--inactive);
+}
+/* A loader's frame: spinner-frames, one per spinner-interval. */
+.gp-spin::before {
+  content: "⠋";
+  animation: gp-spin calc(var(--spinner-interval) * 10) step-end infinite;
+}
+/* A loader's still frame: desktop's filled buttons, and less motion. */
+.gp-still::before {
+  content: "⋯";
+}
+@media (prefers-reduced-motion: reduce) {
+  .gp-spin::before {
+    content: "⋯";
+    animation: none;
+  }
+}
+@keyframes gp-spin {
+  0% {
+    content: "⠋";
+  }
+  10% {
+    content: "⠙";
+  }
+  20% {
+    content: "⠹";
+  }
+  30% {
+    content: "⠸";
+  }
+  40% {
+    content: "⠼";
+  }
+  50% {
+    content: "⠴";
+  }
+  60% {
+    content: "⠦";
+  }
+  70% {
+    content: "⠧";
+  }
+  80% {
+    content: "⠇";
+  }
+  90% {
+    content: "⠏";
+  }
+}

@@ -13,6 +13,17 @@ The notes below cover what the boards don't draw.
 
 Every zone on these boards draws in every state, at one height per width tier. Idle zones draw a placeholder (a blank status line, "Nothing staged"), and a question takes the row that asked it. Nothing pops in, so nothing below moves. See principle 8 in the [design system](../README.md#principles).
 
+## Loading
+
+Probed on desktop and the terminal on 2026-11-29.
+
+The boards draw the pane at rest. While an action runs, the control that started it shows a loader in its place after 250 ms, and the other action controls draw dim. See [BusyControl](../components/BusyControl/README.md).
+
+- Terminal: every loader's frame ticks, `[ ⠋ Pulling ]`, `⠋ Stashing`, `⠋ view.tsx`.
+- Desktop: Fetch, Pull and Push keep their fill with a still frame, `⋯ Pulling`. Plain actions, file rows and line loaders tick.
+- Switching and creating a branch show on the SyncLine, and on desktop committing shows on the line under the commit field.
+- The StatusLine stays blank until the action ends, then shows what it came to.
+
 ## Terminal, inline placement
 
 Not probed yet.

@@ -2,7 +2,8 @@
  * git-pane components, as the mod's render helpers would take them.
  * Documentation only: each is a function in plugin/hooks/view.tsx,
  * plugin/hooks/sections.tsx or plugin/hooks/branch-row.tsx (GitChip: a hook in
- * plugin/hooks/register.tsx and its surface module plugin/hooks/chip.tsx) that
+ * plugin/hooks/register.tsx and its surface module plugin/hooks/chip.tsx;
+ * BusyControl: plugin/hooks/busy.tsx and its surface module spinner.tsx) that
  * returns mod elements from $.ui.resolve(e), not a web component. Every one
  * draws in every state at a fixed height for its tier (principle 8, Hold the
  * space).
@@ -10,6 +11,39 @@
 
 /** From e.props.bodyColumns: narrow < 36, regular 36–59, wide ≥ 60. */
 export type Tier = 'narrow' | 'regular' | 'wide'
+
+/**
+ * The repo's running action (`busy` in $.state), which every component with an
+ * action control reads: the control whose key matches shows its loader, and
+ * the others draw dim. Absent while nothing runs.
+ */
+export interface Busy {
+  /** The key of the control that started it: `pull:<root>`. */
+  control: string
+  /** What its loader says, sentence case, no ellipsis: `Pulling`, `Switching to dev`. */
+  doing: string
+  /** False for the action's first 250 ms (`busy-delay`): no loader, nothing dim. */
+  isShown: boolean
+}
+
+/**
+ * A loader in the place of the control that started an action, keyed
+ * `busy:<control key>`. Drawn by the surface module plugin/hooks/spinner.tsx
+ * as a `Client`, so its frames tick on the surface; drawn by the pane with a
+ * still `⋯` for a filled button on desktop and where there's no `Client`.
+ */
+export interface BusyControlProps {
+  /**
+   * `button`: `⠋ Pulling`, as filled or plain as the control it stands in for;
+   * an empty label draws the frame alone (`✕`). `row`: a FileRow's name after
+   * the frame, in the check glyph's cell. `line`: a line in `suggestion`.
+   */
+  kind: 'button' | 'row' | 'line'
+  label: string
+  plain?: true
+  dimColor?: true
+  variant?: 'primary'
+}
 
 export interface RepoPickerProps {
   /** Every repo in the session, in discovery order. Two or more; with one, draw a heading instead. */
@@ -41,6 +75,8 @@ export interface BranchControlsProps {
   deletePick: string | null
   /** A waiting question about an unmerged pick; the Select stays and the row's right end asks. */
   question?: InlineConfirmProps
+  /** A delete shows its loader in the mode's Delete; a switch or a new branch, on the SyncLine. */
+  busy?: Busy
   tier: Tier
   onSwitch(name: string): void
   onCreate(name: string): void
@@ -63,6 +99,8 @@ export interface SyncLineProps {
   upstream?: string
   ahead: number
   behind: number
+  /** While a switch (`branch:<root>`) or a new branch (`new-branch:<root>`) runs, the line is its loader. */
+  busy?: Busy
 }
 
 export interface PrRowProps {
@@ -83,6 +121,8 @@ export interface PrRowProps {
   gh: 'ok' | 'missing' | 'signed-out'
   /** One line at wide, two below it, in every state. */
   tier: Tier
+  /** While it opens GitHub, `+ Create PR` is its loader: `⠋ Opening GitHub`. */
+  busy?: Busy
   onCreate(): void
 }
 
@@ -90,6 +130,8 @@ export interface ActionBarProps {
   upstream?: string
   ahead: number
   behind: number
+  /** The pressed button is its loader; the other two draw dim. */
+  busy?: Busy
   tier: Tier
   onFetch(): void
   onPull(): void
@@ -97,12 +139,11 @@ export interface ActionBarProps {
 }
 
 export interface StatusLineProps {
-  /** An action in progress, e.g. "Pushing to origin". Wins over the rest. */
-  busy?: string
+  /** What the last action came to; cleared as the next one starts. */
   notice?: { kind: 'done' | 'error'; text: string }
   /** The repo's read error; shown like an error notice. */
   readError?: string
-  /** None of the above: the line draws blank, never absent. */
+  /** None of the above, including while an action runs: the line draws blank, never absent. */
 }
 
 export interface CommitComposerProps {
@@ -113,6 +154,8 @@ export interface CommitComposerProps {
   surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
   /** False while an InlineConfirm waits. */
   isPrimary: boolean
+  /** While committing: the terminal's Commit button, or desktop's line under the field, is the loader. */
+  busy?: Busy
   onInput(text: string): void
   onCommit(message: string): void
 }
@@ -120,8 +163,14 @@ export interface CommitComposerProps {
 export interface SectionHeaderProps {
   title: 'Conflicts' | 'Staged' | 'Changes'
   count: number
-  /** Right-aligned plain actions, in order, optional ones first. */
-  actions: { key: string; label: string; onPress(): void }[]
+  /**
+   * Right-aligned plain actions, in order, optional ones first. `doing` is what
+   * the action's loader says (`Stashing`); each keeps room for the wider of it
+   * and its label.
+   */
+  actions: { key: string; label: string; doing: string; onPress(): void }[]
+  /** The running action's loader takes its action's place. */
+  busy?: Busy
   /** The dim row drawn under the header when the section has no files. */
   empty?: 'Nothing staged' | 'No changes'
   /** A waiting Stash or Pop question takes the header's place. */
@@ -134,6 +183,8 @@ export interface FileRowProps {
   file: { code: string; path: string; origPath?: string }
   kind: 'stage' | 'unstage'
   canDiscard: boolean
+  /** Its own stage, unstage or discard shows the frame in the check's or `✕`'s cell; any other dims the row. */
+  busy?: Busy
   tier: Tier
   onPress(): void
   onDiscard?(): void
@@ -145,8 +196,9 @@ export interface InlineConfirmProps {
    * in the branch row `Not merged into <default>` (`Unmerged` at narrow; `Can't tell if merged` without a default branch).
    */
   words: string
-  /** Discard, Delete, Stash or Apply: a plain Button at full strength. */
+  /** Discard, Delete, Stash or Apply: a plain Button at full strength, dim while another action runs. */
   verb: string
+  busy?: Busy
   onConfirm(): void
   onCancel(): void
 }

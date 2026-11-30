@@ -9,4 +9,5 @@ A file section's title, its count, and the actions that apply to the whole secti
 - **Staged** and **Changes** draw whenever the repo is read, even when empty, over one dim placeholder row: `Nothing staged`, `No changes`. A clean tree is both placeholders; there is no separate clean-tree line. **Conflicts** draws only during a merge.
 - At **narrow**, a column: the title on the first line, the actions on the second, and a blank second line when there are none, so the header is two lines whatever it holds.
 - A Stash or Pop question takes the header's place (InlineConfirm).
+- **Busy** (BusyControl): the running action becomes its loader, `⠋ Staging`, `⠋ Unstaging`, `⠋ Resolving`, and once confirmed `⠋ Stashing` or `⠋ Applying`. Each action sits in a `minWidth` Box (`room:<key>`) sized for the wider of its label and its loader, aligned to the end of that room, so the actions before it in the right-aligned group stay put. At narrow, where the actions take a line of their own, it's aligned to the start.
 - No collapse toggle. Sections are short-lived and the pane already shows one repo.

@@ -11,3 +11,4 @@ A question before a destructive action, drawn in the place of what asked it: a f
 - The buttons never shrink (`flexShrink={0}`). The words are cut first, then the file name (`fitParts`), so both buttons always show.
 - At **narrow** the cost is left out of a file row; the verb carries it. The branch row's words shorten to `Unmerged`. The Stash and Pop question takes the header's first line and the buttons its second.
 - While it waits, the terminal's Commit button drops `variant="primary"`: answering comes first.
+- While another action runs (BusyControl), the verb draws dim, and pressing it is turned away with a toast: the question stays, to answer once that action is done. Once confirmed, the question gives way to what asked it, and that control shows the loader: the `✕`, Stash or Pop, or the delete mode's Delete.

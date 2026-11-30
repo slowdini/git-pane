@@ -7,6 +7,8 @@
   --space-0: 0;
   --space-col: 9px;
   --space-row: 12px;
+  --spinner-interval: 80ms;
+  --busy-delay: 250ms;
   --ref-surface: #181818;
   --ref-control: #3a3a3a;
   --ref-field: #242424;
