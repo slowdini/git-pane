@@ -46,6 +46,12 @@ export type FakeWorld = {
   bashGate?: Promise<void>
   /** When set, every `gh pr view` waits for it: a test looks at the pane before gh answers. */
   ghGate?: Promise<void>
+  /**
+   * When set, every write run on the host (`git add`, `fetch`, `stash push`,
+   * `branch -D` and the like, and `gh pr create`) waits for it, as `bashGate`
+   * holds the Bash tool's.
+   */
+  writeGate?: Promise<void>
   store?: Record<string, unknown>
 }
 
@@ -194,6 +200,18 @@ function answerGh(world: FakeWorld, argv: readonly string[], cwd: string | undef
   return fail(`unexpected gh command: ${argv.join(' ')}`)
 }
 
+/** Whether a command run on the host changes something: what `writeGate` holds. */
+function isWrite(argv: readonly string[]): boolean {
+  if (argv[0] === 'gh') return argv[1] === 'pr' && argv[2] === 'create'
+
+  const rest = argv.slice(argv.indexOf('-C') + 2)
+
+  return (
+    ['add', 'restore', 'reset', 'rm', 'fetch', 'clean', 'branch'].includes(rest[0] ?? '') ||
+    (rest[0] === 'stash' && rest[1] !== 'list')
+  )
+}
+
 export function machine(on: On, world: FakeWorld): Machine {
   const commands: string[][] = []
   const bash: string[] = []
@@ -249,6 +267,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     commands.push([...e.argv])
 
     if (e.argv[0] === 'gh' && e.argv[1] === 'pr' && e.argv[2] === 'view') await world.ghGate
+    if (isWrite(e.argv)) await world.writeGate
 
     if (world.hasGit === false && e.argv[0] === 'git') {
       throw new Error('spawn git ENOENT')
