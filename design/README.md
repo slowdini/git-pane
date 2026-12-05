@@ -192,6 +192,21 @@ Retired after the probe: the full-width `＋` (two cells on the terminal) and `�
 - Paths: the file name first, its directory after (`view.tsx  hooks/`). The part that matters stays visible when the end is cut.
 - Errors: git's own message, kept to three lines (`maxLines={3}`). Both surfaces end a cut line with `…`.
 
+## Icon
+
+The plugin's icon is the GitChip's branch mark on the chip's fill: `chip-mark` on `chip`, in the desktop's dark values. An image file can't take a ThemeKey, so this is the one place the design names hex values.
+
+- **Source**: [icon.svg](icon.svg), 1024px square. The mark is the five boxes in the GitChip guide's table, at 40px to the chip's pixel: lines 60px thick, nodes 160px square, centered in the square.
+- **Full bleed**: no round corners and no transparency. A listing that rounds its icons crops the corners itself.
+- **Shipped as** `plugin/.claude-plugin/icon.png`, where `claude plugin validate` looks for it. It asks for a square PNG, 512 to 2048px a side and under 2 MB. Render it again after changing the source. On macOS:
+
+  ```bash
+  sips -s format png design/icon.svg --out plugin/.claude-plugin/icon.png
+  ```
+
+- **Set once**: per `claude plugin validate`, a plugin directory listing takes the icon the first time the plugin is saved or submitted in the developer portal, and a later change to the file doesn't change the listing.
+- The icon doesn't reach the pane's tab, which has no icon API (see _Opening the pane_).
+
 ## Reserved for later
 
 - **Inline diffs** (issue 1): a FileRow will expand in place below itself. That pushes the rows below, so it must be something the person asks for and expects, and the design has to say how it meets principle 8. `diffAdded` / `diffRemoved` need probing first.
@@ -282,6 +297,7 @@ Everything here is plain text, so read it with ordinary file tools. To see the d
 | `README.md`                      | This guide: principles, layout, the color mapping, type, spacing, width tiers, controls, glyphs, content rules and the verification table.       |
 | `tokens.json`                    | The tokens, each with a usage note. Color tokens carry a value per theme; `{name}` refers to another token.                                      |
 | `tokens.css`                     | CSS variables for the previews, generated from `tokens.json`. Run `npm run design` after changing `tokens.json`; CI fails when it's out of date. |
+| `icon.svg`                       | The plugin icon's source. `plugin/.claude-plugin/icon.png` is rendered from it; see [_Icon_](#icon).                                             |
 | `components/<Name>/README.md`    | A component's guide. Its first sentence sums it up.                                                                                              |
 | `components/<Name>/preview.html` | A reference drawing of the component on desktop and in the terminal. It loads `tokens.css`, `components/bundle.css` and `preview.js`.            |
 | `components/index.d.ts`          | Each component's props, as documentation. The components are functions in `plugin/hooks/`, not web components.                                   |
