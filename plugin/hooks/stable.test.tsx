@@ -1,12 +1,15 @@
 // The pane holds its shape: every zone draws in every state, at a fixed height
 // for its width tier, so a change of state swaps what a zone shows and never
-// moves what is below it.
+// moves what is below it. That holds in both of the pane's forms: framed, in
+// a dock with room, and stacked, in a shorter dock and above the prompt.
 
 import type { On, RenderSurface } from 'claude-code'
 import type { FoundElement, TestBody } from 'claude-code/testing'
 import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
 import { branchRecords, changed, HASH, machine } from './fake-machine'
+import { ACTION_CELLS, fixedAt, heights } from './frame-kit'
+import { fixedRows } from './layout'
 
 const NBSP = ' '
 
@@ -46,25 +49,59 @@ const LONG_ERROR = [
 /** The Bash tool's `Exit code` line is dropped from what the pane shows. */
 const LONG_ERROR_SHOWN = LONG_ERROR.split('\n').slice(1).join('\n')
 
-/** The zones every state draws, in order. */
-const SKELETON = (root: string) => [
+/** Where the pane sits and how many rows it gets: what decides its form. */
+type Site = { placement: 'dock' | 'inline'; bodyRows: number }
+
+/** A dock with room on both surfaces: the pane is framed. */
+const FRAMED: Site = { placement: 'dock', bodyRows: 60 }
+
+/** The pane's forms: framed, and the two places it is stacked. */
+const FORMS: [string, Site][] = [
+  ['framed', FRAMED],
+  ['stacked in a short dock', { placement: 'dock', bodyRows: 18 }],
+  ['stacked above the prompt', { placement: 'inline', bodyRows: 18 }],
+]
+
+const isFramed = (site: Site) => site === FRAMED
+
+const BRANCH = (root: string) => [
+  `band:branch:${root}`,
   `branch-row:${root}`,
   `sync:${root}`,
   `pr:${root}`,
   `actions:${root}`,
-  `status:${root}`,
-  `composer:${root}`,
-  `composer-line:${root}`,
+]
+const FILES = (root: string) => [
+  `band:files:${root}`,
   `section:${root}:staged`,
   `section:${root}:changes`,
 ]
+const COMMIT = (root: string) => [
+  `band:commit:${root}`,
+  `composer:${root}`,
+  `composer-line:${root}`,
+  `status:${root}`,
+]
 
-const ZONE = /^(branch-row|sync|pr|actions|status|composer|composer-line|section):/
+/**
+ * The bands, Rules and zones every state draws, in order. Framed: Branch,
+ * Files, Commit. Stacked: Branch, Commit, Files.
+ */
+const SKELETON = (root: string, site: Site = FRAMED) => [
+  `frame:${root}`,
+  ...BRANCH(root),
+  `rule:${root}:0`,
+  ...(isFramed(site) ? FILES(root) : COMMIT(root)),
+  `rule:${root}:1`,
+  ...(isFramed(site) ? COMMIT(root) : FILES(root)),
+]
+
+const ZONE = /^(frame|band|rule|branch-row|sync|pr|actions|status|composer|composer-line|section):/
 
 type TestEngine = Parameters<TestBody>[0]
 type Ui = Awaited<ReturnType<typeof mount>>
 
-function mount($: TestEngine, surface: RenderSurface, bodyColumns = 60) {
+function mount($: TestEngine, surface: RenderSurface, bodyColumns = 60, site: Site = FRAMED) {
   return $.ui.mount({
     plugin: 'git-pane',
     component: 'Pane',
@@ -74,8 +111,8 @@ function mount($: TestEngine, surface: RenderSurface, bodyColumns = 60) {
       title: 'Git',
       isFocused: false,
       bodyColumns,
-      placement: 'dock',
-      scroll: { offset: 0, bodyRows: 60 },
+      placement: site.placement,
+      scroll: { offset: 0, bodyRows: site.bodyRows },
       view: {},
     },
   })
@@ -87,12 +124,13 @@ async function open(
   world: FakeWorld,
   surface: RenderSurface = 'desktop',
   bodyColumns = 60,
+  site: Site = FRAMED,
 ) {
   const fake = machine(on, world)
   await $.session.start({ ...START, cwd: world.root })
   await $.command.run(RUN)
 
-  return { fake, ui: await mount($, surface, bodyColumns) }
+  return { fake, ui: await mount($, surface, bodyColumns, site) }
 }
 
 /** The keys of the zones drawn, in document order. */
@@ -118,68 +156,150 @@ async function rowSelects(ui: Ui): Promise<number> {
   return all.slice(start, end).filter(el => el.type === 'Select').length
 }
 
-test('every zone draws in every state, in one order, on both surfaces', async ($, on) => {
-  const world: FakeWorld = { ...WORLD, bashFails: { 'git push': LONG_ERROR } }
-  const fake = machine(on, world)
+for (const [form, site] of FORMS) {
+  test(`every zone keeps its place and height in every state, ${form}, on both surfaces`, async ($, on) => {
+    const world: FakeWorld = {
+      ...WORLD,
+      repos: { '/w/app': { ...WORLD.repos['/w/app']! } },
+      bashFails: { 'git push': LONG_ERROR },
+    }
+    const fake = machine(on, world)
+    await $.session.start(START)
+    await $.command.run(RUN)
+
+    for (const surface of ['desktop', 'terminal'] as const) {
+      let release = () => {}
+      world.bashGate = new Promise(resolve => (release = resolve))
+      const ui = await mount($, surface, 60, site)
+      const expected = SKELETON('/w/app', site)
+      const atRest = await heights(ui, 60)
+      /** Every zone is where it was, and every band as tall as it was. */
+      const holds = async () => {
+        expect(await skeleton(ui)).toEqual(expected)
+        expect(await heights(ui, 60)).toEqual(atRest)
+      }
+
+      expect(await skeleton(ui)).toEqual(expected)
+      // The frame is as tall as the pane; stacked, it has no height of its own.
+      expect(atRest.frame).toBe(isFramed(site) ? site.bodyRows : undefined)
+      // The bands are as tall as the layout counts them, which is what leaves the files their rows.
+      expect(atRest.branch + atRest.rules + atRest.commit).toBe(fixedAt(60))
+
+      // Busy, before and after its loader shows, then done.
+      const pulling = ui.press({ key: 'pull:/w/app' })
+      await fake.clock.settle()
+      await holds()
+      await fake.clock.advance(250)
+      expect(await ui.find({ key: 'busy:pull:/w/app' })).toBeDefined()
+      await holds()
+      release()
+      await pulling
+      await holds()
+
+      // A long error.
+      world.bashGate = undefined
+      await ui.press({ key: 'push:/w/app' })
+      expect(await ui.find({ type: 'Text', text: /^✗ / })).toBeDefined()
+      await holds()
+
+      // Each question, then Cancel.
+      for (const key of ['discard:/w/app:src/edited.ts', 'stash:/w/app', 'stash-pop:/w/app']) {
+        const rows = await rowCount(ui)
+
+        await ui.press({ key })
+        expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined()
+        await holds()
+        expect(await rowCount(ui)).toBe(rows)
+        expect((await ui.findAll({})).some(isBordered)).toBe(false)
+        await ui.press({ key: 'cancel:/w/app' })
+      }
+
+      // The new-branch field takes the branch row's place.
+      await ui.press({ key: 'create-branch:/w/app' })
+      expect(await ui.find({ key: 'new-branch:/w/app' })).toBeDefined()
+      await holds()
+      await ui.press({ key: 'cancel-branch:/w/app' })
+
+      // Delete mode, then its question, take the branch row's place with its one Select.
+      expect(await rowSelects(ui)).toBe(1)
+      await ui.press({ key: 'delete-branch-open:/w/app' })
+      expect(await ui.find({ key: 'delete-pick:/w/app' })).toBeDefined()
+      await holds()
+      expect(await rowSelects(ui)).toBe(1)
+      await ui.select({ key: 'delete-pick:/w/app', value: 'spike' })
+      await ui.press({ key: 'delete-branch:/w/app' })
+      expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined()
+      await holds()
+      expect(await rowSelects(ui)).toBe(1)
+      await ui.press({ key: 'cancel:/w/app' })
+      await ui.press({ key: 'cancel-delete:/w/app' })
+
+      // A file staged elsewhere moves from one section to the other, and the
+      // last change leaves a placeholder: the list keeps its rows.
+      const repo = world.repos['/w/app']!
+      const atStart = repo.status
+
+      repo.status = atStart.map(record => record.replace('1 .M', '1 M.'))
+      await fake.clock.advance(5_000)
+      expect(await ui.find({ key: 'unstage:/w/app:src/edited.ts' })).toBeDefined()
+      await holds()
+      repo.status = repo.status.filter(record => !record.startsWith('? '))
+      await fake.clock.advance(5_000)
+      expect(await ui.find({ type: 'Text', text: 'No changes' })).toBeDefined()
+      await holds()
+      repo.status = atStart
+      await fake.clock.advance(5_000)
+      await ui.unmount()
+    }
+  })
+}
+
+for (const columns of [66, 45, 30]) {
+  test(`at ${columns} columns the fixed bands are as tall as the layout counts them, in both forms`, async ($, on) => {
+    machine(on, WORLD)
+    await $.session.start(START)
+    await $.command.run(RUN)
+
+    for (const [, site] of FORMS) {
+      for (const surface of ['desktop', 'terminal'] as const) {
+        const ui = await mount($, surface, columns, site)
+        const drawn = await heights(ui, columns)
+
+        expect(drawn.rules).toBe(2)
+        expect(drawn.commit).toBe(5)
+        expect(drawn.branch + drawn.rules + drawn.commit).toBe(fixedAt(columns))
+        await ui.unmount()
+      }
+    }
+  })
+}
+
+test('the framed Files band never draws more rows than the pane leaves it', async ($, on) => {
+  const files = Array.from({ length: 70 }, (_, i) => `? notes/file${i}.md`)
+  const world: FakeWorld = {
+    ...WORLD,
+    repos: {
+      '/w/app': { ...WORLD.repos['/w/app']!, status: [...WORLD.repos['/w/app']!.status, ...files] },
+    },
+  }
+  machine(on, world)
   await $.session.start(START)
   await $.command.run(RUN)
 
-  for (const surface of ['desktop', 'terminal'] as const) {
-    let release = () => {}
-    world.bashGate = new Promise(resolve => (release = resolve))
+  for (const [surface, fixed] of [
+    ['terminal', fixedAt(60)],
+    [
+      'desktop',
+      fixedRows({ surface: 'desktop', columns: 60, hasPicker: false, actionCells: ACTION_CELLS }),
+    ],
+  ] as const) {
     const ui = await mount($, surface)
-    const expected = SKELETON('/w/app')
+    const drawn = await heights(ui, 60)
 
-    expect(await skeleton(ui)).toEqual(expected)
-
-    // Busy, before and after its loader shows, then done.
-    const pulling = ui.press({ key: 'pull:/w/app' })
-    await fake.clock.settle()
-    expect(await skeleton(ui)).toEqual(expected)
-    await fake.clock.advance(250)
-    expect(await ui.find({ key: 'busy:pull:/w/app' })).toBeDefined()
-    expect(await skeleton(ui)).toEqual(expected)
-    release()
-    await pulling
-    expect(await skeleton(ui)).toEqual(expected)
-
-    // A long error.
-    world.bashGate = undefined
-    await ui.press({ key: 'push:/w/app' })
-    expect(await ui.find({ type: 'Text', text: /^✗ / })).toBeDefined()
-    expect(await skeleton(ui)).toEqual(expected)
-
-    // Each question, then Cancel.
-    for (const key of ['discard:/w/app:src/edited.ts', 'stash:/w/app', 'stash-pop:/w/app']) {
-      const rows = await rowCount(ui)
-
-      await ui.press({ key })
-      expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined()
-      expect(await skeleton(ui)).toEqual(expected)
-      expect(await rowCount(ui)).toBe(rows)
-      expect((await ui.findAll({})).some(isBordered)).toBe(false)
-      await ui.press({ key: 'cancel:/w/app' })
-    }
-
-    // The new-branch field takes the branch row's place.
-    await ui.press({ key: 'create-branch:/w/app' })
-    expect(await ui.find({ key: 'new-branch:/w/app' })).toBeDefined()
-    expect(await skeleton(ui)).toEqual(expected)
-    await ui.press({ key: 'cancel-branch:/w/app' })
-
-    // Delete mode, then its question, take the branch row's place with its one Select.
-    expect(await rowSelects(ui)).toBe(1)
-    await ui.press({ key: 'delete-branch-open:/w/app' })
-    expect(await ui.find({ key: 'delete-pick:/w/app' })).toBeDefined()
-    expect(await skeleton(ui)).toEqual(expected)
-    expect(await rowSelects(ui)).toBe(1)
-    await ui.select({ key: 'delete-pick:/w/app', value: 'spike' })
-    await ui.press({ key: 'delete-branch:/w/app' })
-    expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined()
-    expect(await skeleton(ui)).toEqual(expected)
-    expect(await rowSelects(ui)).toBe(1)
-    await ui.press({ key: 'cancel:/w/app' })
-    await ui.press({ key: 'cancel-delete:/w/app' })
+    // A list longer than the band fills it exactly: the bands add up to the pane.
+    expect(drawn.files).toBe(FRAMED.bodyRows - fixed)
+    // On the terminal that is every row; desktop's higher count leaves the slack blank.
+    expect(drawn.branch + drawn.rules + drawn.files + drawn.commit <= FRAMED.bodyRows).toBe(true)
     await ui.unmount()
   }
 })
@@ -239,11 +359,19 @@ const HOLDING: [string, FakeWorld][] = [
 ]
 
 for (const [name, world] of HOLDING) {
-  test(`every zone draws for ${name}`, async ($, on) => {
-    const { ui } = await open($, on, world)
+  test(`every zone draws for ${name}, at its height, in both forms`, async ($, on) => {
+    machine(on, world)
+    await $.session.start({ ...START, cwd: world.root })
+    await $.command.run(RUN)
 
-    expect(await skeleton(ui)).toEqual(SKELETON('/w/app'))
-    await ui.unmount()
+    for (const [, site] of FORMS) {
+      const ui = await mount($, 'desktop', 60, site)
+      const drawn = await heights(ui, 60)
+
+      expect(await skeleton(ui)).toEqual(SKELETON('/w/app', site))
+      expect(drawn.branch + drawn.rules + drawn.commit).toBe(fixedAt(60))
+      await ui.unmount()
+    }
   })
 }
 
@@ -470,14 +598,26 @@ test('a clean tree keeps both section headers, each over a placeholder row', asy
   await ui.unmount()
 })
 
-test('at narrow widths a section header keeps a line for its actions, even with none', async ($, on) => {
-  const { ui } = await open($, on, WORLD, 'terminal', 30)
+test('at narrow widths a section header keeps a row for its actions, even with none', async ($, on) => {
+  const { ui } = await open(
+    $,
+    on,
+    {
+      root: '/w/app',
+      repos: { '/w/app': { status: branchRecords('main'), branches: ['main'] } },
+    },
+    'terminal',
+    30,
+  )
+  const keys = (await ui.findAll({})).map(el => el.key)
 
   for (const id of ['staged', 'changes']) {
-    const header = await ui.find({ key: `section:/w/app:${id}` })
+    const title = keys.indexOf(`section:/w/app:${id}`)
 
-    expect(header?.props.flexDirection).toBe('column')
-    expect(header?.children).toHaveLength(2)
+    // The title's row, then the actions' row, here with nothing to hold.
+    expect(title).toBeGreaterThan(-1)
+    expect(keys.indexOf(`section-actions:/w/app:${id}`)).toBeGreaterThan(title)
+    expect((await ui.find({ key: `section-actions:/w/app:${id}` }))?.text).toBe(NBSP)
   }
   await ui.unmount()
 })

@@ -55,6 +55,7 @@ const notices = atom(
     shape: 'notices-2',
   },
 )
+const scroll = atom({ plugin: 'git-pane', key: 'scroll' } as const, {}, { shape: 'scroll-1' })
 
 export function getRepos($: EngineInterface) {
   return read($, repos)
@@ -212,6 +213,21 @@ export function setNotice($: EngineInterface, root: string, notice: GitPaneNotic
     const { [root]: _, ...rest } = all
 
     return notice === null ? rest : { ...rest, [root]: notice }
+  })
+}
+
+/** The first row of each repository's file list the framed pane shows, by root. */
+export function getScroll($: EngineInterface) {
+  return read($, scroll)
+}
+
+/** Moves `root`'s list to where `to` puts it; a move that goes nowhere redraws nothing. */
+export function setScroll($: EngineInterface, root: string, to: (offset: number) => number) {
+  return update($, scroll, all => {
+    const now = all[root] ?? 0
+    const then = to(now)
+
+    return then === now ? all : { ...all, [root]: then }
   })
 }
 

@@ -25,7 +25,7 @@ Every zone on these boards draws in every state, at one height per width tier. I
 
 ## A long list
 
-Probed under the wheel, on the terminal on 2026-11-30 and on desktop on 2026-12-04. Not probed: the scroll keys, and the "more" rows.
+Probed under the wheel, on the terminal on 2026-11-30 and on desktop on 2026-12-04. The scroll keys and a press on a "more" row were probed on the terminal on 2026-12-04, and not yet on desktop.
 
 When the sections hold more rows than the Files band has, the list scrolls inside the band. The Branch and Commit bands don't move. See [FileList](../components/FileList/README.md).
 
@@ -34,9 +34,9 @@ When the sections hold more rows than the Files band has, the list scrolls insid
 
 ## A short dock
 
-Not probed yet.
+Probed on the terminal on 2026-12-04: stacked at 20 rows, framed at 21. Not probed on desktop.
 
-A dock without room for 8 rows of files under the two fixed bands draws the stacked form: Branch, Commit, Files, in that order, with the same Rules. Nothing is pinned, and the surface's own window scrolls the whole body. The commit field sits above the files there, so a long list never pushes it out of reach. At wide on the terminal that's a dock under 21 rows.
+A dock without room for 8 rows of files under the two fixed bands draws the stacked form: Branch, Commit, Files, in that order, with the same Rules. Nothing is pinned, and the surface's own window scrolls the whole body. The commit field sits above the files there, so a long list never pushes it out of reach. At wide on the terminal that's a dock under 21 rows, and on desktop one under 24.
 
 ## Loading
 
@@ -51,9 +51,9 @@ The boards draw the pane at rest. While an action runs, the control that started
 
 ## Terminal, inline placement
 
-Not probed yet.
+Probed on 2026-12-04, at 96, 32 and 26 columns.
 
-When the terminal isn't fullscreen, the same tree draws above the prompt, in the stacked form: Branch, Commit, Files. Each section shows at most 5 file rows, then a dim "+n more" row. Width usually drops to regular or narrow: Select labels go at narrow, the ActionBar wraps, and directories drop.
+When the terminal isn't fullscreen, or is under 110 columns wide, the same tree draws above the prompt, in the stacked form: Branch, Commit, Files. Each section shows at most 5 file rows, then a dim "+n more" row. At narrow, Select labels go, the ActionBar wraps onto two or three lines with a blank row between them, each SectionHeader takes two rows, and directories drop.
 
 ## Desktop, minimized widget
 

@@ -125,20 +125,29 @@ export function actionButton($: EngineInterface, ctx: Ctx, props: ActionButtonPr
 
   if (!reserve) return control
 
-  // Desktop draws a hotkey's keycap badge beside the label: about two cells.
-  const rest = buttonCells(reserve.widest ?? label, plain === true) + (hotkey ? 2 : 0)
-  const cells = Math.max(rest, loaderCells(reserve.doing, plain === true))
-
   return (
     <Box
       key={`room:${key}`}
-      minWidth={cells}
+      minWidth={reservedCells(props)}
       flexShrink={0}
       {...(reserve.align === 'end' ? { justifyContent: 'flex-end' as const } : {})}
     >
       {control}
     </Box>
   )
+}
+
+/**
+ * Cells of room a control with a `reserve` keeps: its widest label, or its
+ * loader if that is wider. 0 for a control that keeps none.
+ */
+export function reservedCells({ label, plain, hotkey, reserve }: ActionButtonProps): number {
+  if (!reserve) return 0
+
+  // Desktop draws a hotkey's keycap badge beside the label: about two cells.
+  const rest = buttonCells(reserve.widest ?? label, plain === true) + (hotkey ? 2 : 0)
+
+  return Math.max(rest, loaderCells(reserve.doing, plain === true))
 }
 
 /**

@@ -1,6 +1,8 @@
-// How the pane fits the width it is given: narrow drops Select labels, wraps
-// rows of controls and hides file directories; wide keeps the PR summary on
-// the link's row.
+// How the pane fits the room it is given. Across: narrow drops Select labels,
+// wraps rows of controls and hides file directories; wide keeps the PR summary
+// on the link's row. Down: a dock with room pins the Branch band to its top
+// and the Commit band to its bottom edge, and cuts the file list to the rows
+// between them.
 
 /**
  * What a line holds when its zone has nothing to say, so the line keeps its
@@ -62,4 +64,125 @@ export function buttonCells(label: string, isPlain: boolean): number {
 /** Cells a Select takes on the terminal: `Label: value ▾`, or `value ▾` with no label. */
 export function selectCells(label: string | undefined, value: string): number {
   return (label ? [...label].length + 2 : 0) + [...value].length + 2
+}
+
+/** The fewest rows the Files band may get in the framed form (`frame-min-file-rows`). */
+const FRAME_MIN_FILE_ROWS = 8
+
+/**
+ * Lines a wrapping row of controls takes: each control `cells` wide, `gap`
+ * cells between two on a line, in a row `columns` wide.
+ */
+export function wrappedLines(cells: readonly number[], columns: number, gap = 1): number {
+  let lines = 1
+  let used = 0
+
+  for (const width of cells) {
+    if (used > 0 && used + gap + width > columns) {
+      lines += 1
+      used = width
+    } else {
+      used += (used > 0 ? gap : 0) + width
+    }
+  }
+
+  return lines
+}
+
+/** What the fixed bands' height depends on. */
+export type FixedInput = {
+  /** `e.surface`. */
+  surface: string
+  /** `e.props.bodyColumns`. */
+  columns: number
+  /** Whether the repo picker stands where one repository's name does: a control row for a line. */
+  hasPicker: boolean
+  /** The room each ActionBar button keeps, in cells, in order. */
+  actionCells: readonly number[]
+}
+
+/**
+ * Rows the Branch band, the Commit band and the two Rules take, of the rows
+ * `e.props.scroll.bodyRows` counts. The Files band gets the rest.
+ *
+ * The terminal's are exact. Every other surface draws a control row about 1.4
+ * lines tall and the commit field about 2.8, so a control row counts 2 and
+ * the field 3: the count must never fall short, or the Commit band would be
+ * pushed past the pane's bottom edge, where a count too high only leaves
+ * blank rows under the file list.
+ */
+export function fixedRows({ surface, columns, hasPicker, actionCells }: FixedInput): number {
+  const tier = widthTier(columns)
+  const isExact = surface === 'terminal'
+  const control = isExact ? 1 : 2
+  // The ActionBar wraps at narrow, its gap a blank row between two lines.
+  // Where widths aren't cells, every button may take a line of its own.
+  const lines =
+    tier !== 'narrow' ? 1 : isExact ? wrappedLines(actionCells, columns) : actionCells.length
+  const actions = lines * control + (lines - 1)
+  const pr = tier === 'wide' ? 1 : 2
+  // The picker or heading, the branch row, the sync line, the PR slot, a gap, the ActionBar.
+  const branch = (hasPicker ? control : 1) + control + 1 + pr + 1 + actions
+  // The field, the line under it, a gap, the StatusLine.
+  const commit = (isExact ? 2 : 3) + 1 + 1 + 1
+
+  return branch + 2 + commit
+}
+
+/**
+ * Rows the Files band has in the framed form: what `fixed` leaves of the
+ * pane's `bodyRows`. Null when the pane is stacked: above the prompt, and in
+ * a dock too short to leave the band its fewest rows.
+ */
+export function fileBandRows(placement: string, bodyRows: number, fixed: number): number | null {
+  const rows = bodyRows - fixed
+
+  return placement !== 'inline' && rows >= FRAME_MIN_FILE_ROWS ? rows : null
+}
+
+/** The part of the file list a band shows. */
+export type ListWindow = {
+  /** The list's first row in the band, pulled back into the list. */
+  offset: number
+  /** The largest offset: the list's rows less the band's, and 0 when the list fits. */
+  last: number
+  /** The rows drawn as themselves: from `from` up to, not including, `to`. */
+  from: number
+  to: number
+  /** Files out of view above, for the band's first row; null when the list starts in view. */
+  above: number | null
+  /** Files out of view below, for the band's last row; null when the list ends in view. */
+  below: number | null
+  /** Rows a press on a more row moves the list: the rows between the two more rows. */
+  page: number
+}
+
+/**
+ * Cuts a list to a band `bandRows` tall, starting `offset` rows in. `isFile`
+ * says, row by row, which rows are files. A list longer than the band gives
+ * the band's first row to a count of the files above once it has moved, and
+ * its last row to a count of the files below until it reaches its end, so the
+ * band is full whichever rows it shows.
+ */
+export function listWindow(
+  isFile: readonly boolean[],
+  bandRows: number,
+  offset: number,
+): ListWindow {
+  const rows = isFile.length
+  const last = Math.max(rows - bandRows, 0)
+  const start = Math.min(Math.max(offset, 0), last)
+  const from = start > 0 ? start + 1 : 0
+  const to = start < last ? start + bandRows - 1 : rows
+  const files = (begin: number, end: number) => isFile.slice(begin, end).filter(Boolean).length
+
+  return {
+    offset: start,
+    last,
+    from,
+    to,
+    above: start > 0 ? files(0, from) : null,
+    below: start < last ? files(to, rows) : null,
+    page: Math.max(bandRows - 2, 1),
+  }
 }

@@ -15,6 +15,7 @@ import {
   refreshRemoteIfOpen,
   refreshSoon,
 } from './refresh'
+import { scrollList } from './scroll'
 import { addDirectory, getBusy, getIsOpen, loadDrafts, setIsOpen } from './state'
 import { renderFailure, renderPane } from './view'
 
@@ -113,6 +114,17 @@ export const register: Register = (on, options) => {
     }
 
     return next(e)
+  }).catch((_, e, next) => next(e))
+
+  // The wheel and the scroll keys over the pane. Framed, the pane moves its
+  // own file list and the surface's window stays still, so the bands around
+  // the list never move. Stacked, the surface scrolls the whole body.
+  on('ui.scroll', { requestId: PANE }, async ($, e, next) => {
+    if (!(await scrollList($, e.by))) return next(e)
+
+    $.ui.invalidate('ui.render')
+
+    return {}
   }).catch((_, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {

@@ -8,13 +8,13 @@ It works in the Claude desktop app's Code tab and in the terminal (docked beside
 
 The pane shows one repository at a time. When the session has more than one, a **Repo** picker at the top chooses which, and the pane remembers your choice for the next session in the same folder.
 
-From top to bottom:
+It has three parts, with a line between each two:
 
-1. The repository, its branch, how far it is ahead of or behind its upstream, and the branch's pull request with its state, CI checks and review, or a **+ Create PR** button.
-2. **Fetch**, **Pull** and **Push** (or **Publish** for a branch with no upstream yet).
-3. One status line: what's running, what just worked, or what failed.
-4. The commit message field.
-5. Conflicts, staged files and changed files, each file with its status letter.
+1. **The branch.** The repository, its branch, how far it is ahead of or behind its upstream, and the branch's pull request with its state, CI checks and review, or a **+ Create PR** button. Under those, **Fetch**, **Pull** and **Push** (or **Publish** for a branch with no upstream yet).
+2. **The files.** Conflicts, staged files and changed files, each file with its status letter.
+3. **The commit.** The commit message field, then one status line: what just worked, or what failed.
+
+In a docked pane with enough height, the branch stays at the top and the commit at the bottom edge, and the file list scrolls between them. When the list is longer than its space, **+n more below** and **+n more above** rows say how many files are out of view; press one to move a page, or use the wheel. Above the terminal's prompt, and in a dock too short for that, the commit comes before the files and the whole pane scrolls.
 
 And from the pane you can:
 

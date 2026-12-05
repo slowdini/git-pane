@@ -1,9 +1,11 @@
-// The pane: one repository at a time, its zones always in one order (header,
-// sync buttons, status line, commit field, file sections), fitted to the
-// width it is given. Every zone draws in every state, at a fixed height for
-// its width tier: a change of state swaps what a zone shows, never adds or
-// drops a line, so nothing below it moves. Every color is a theme key, so the
-// pane follows the person's Claude theme on each surface.
+// The pane: one repository at a time, in three bands (frame.tsx). Branch is
+// the header and the sync buttons, Files the file sections (sections.tsx),
+// Commit the commit field and the status line.
+//
+// Every zone draws in every state, at a fixed height for its width tier: a
+// change of state swaps what a zone shows, never adds or drops a line, so
+// nothing below it moves. Every color is a theme key, so the pane follows the
+// person's Claude theme on each surface.
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import type {
@@ -17,12 +19,16 @@ import type {
   GitPaneStatus,
 } from '../types'
 import { branchControls } from './branch-row'
+import type { ActionButtonProps } from './busy'
 import { actionButton, busyLine } from './busy'
+import { paneFrame } from './frame'
 import { plural } from './git'
 import type { Tier } from './layout'
 import { BLANK, labelled, widthTier, wrapping } from './layout'
 import { commit, commitDraft, createPr, fetch, pickRepo, pull, push } from './ops'
-import { drawnQuestion, sections } from './sections'
+import type { DrawnList } from './scroll'
+import { noteList } from './scroll'
+import { drawnQuestion, listRows } from './sections'
 import {
   getActive,
   getBusy,
@@ -36,6 +42,7 @@ import {
   getPrs,
   getRepos,
   getResets,
+  getScroll,
   setDraft,
 } from './state'
 
@@ -65,6 +72,18 @@ export type Ctx = {
 }
 
 export async function renderPane($: EngineInterface, e: PaneInput) {
+  const framed: { list: DrawnList | null } = { list: null }
+  const tree = await drawPane($, e, framed)
+
+  // Noted only once the draw is whole: a wheel tick that lands while the pane
+  // is drawing still moves the list last drawn.
+  noteList(framed.list)
+
+  return tree
+}
+
+/** Draws the pane, and sets `framed.list` when it drew a frame that scrolls its own list. */
+async function drawPane($: EngineInterface, e: PaneInput, framed: { list: DrawnList | null }) {
   const { Box, Text } = $.ui.resolve(e)
   const tools = await getPrereqs($)
 
@@ -95,16 +114,18 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
     return <Box flexDirection="column">{list.map(repo => glanceLine($, e, repo))}</Box>
   }
 
-  const [picked, busy, notices, resets, prs, confirms, creating, deleting] = await Promise.all([
-    getActive($),
-    getBusy($),
-    getNotices($),
-    getResets($),
-    getPrs($),
-    getConfirms($),
-    getCreating($),
-    getDeleting($),
-  ])
+  const [picked, busy, notices, resets, prs, confirms, creating, deleting, offsets] =
+    await Promise.all([
+      getActive($),
+      getBusy($),
+      getNotices($),
+      getResets($),
+      getPrs($),
+      getConfirms($),
+      getCreating($),
+      getDeleting($),
+      getScroll($),
+    ])
   const repo = list.find(r => r.root === picked) ?? list.find(r => r.isSession) ?? first
   const ctx: Ctx = {
     e,
@@ -129,15 +150,29 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
         ? ['Run gh auth login', 'to see pull requests here.']
         : null
 
-  return (
-    <Box flexDirection="column" gap={1}>
-      {header($, ctx, list, ghHint)}
-      {status && actionBar($, ctx, status.branch)}
-      {statusLine($, ctx)}
-      {status && commitComposer($, ctx, status)}
-      {status && sections($, ctx, status)}
-    </Box>
-  )
+  // A repository that can't be read on first look: its name and the error, no bands.
+  if (!status) {
+    return (
+      <Box flexDirection="column" gap={1}>
+        {header($, ctx, list, ghHint)}
+        {statusLine($, ctx)}
+      </Box>
+    )
+  }
+
+  const actions = syncActions($, ctx, status.branch)
+  const { tree, list: drawn } = paneFrame($, ctx, {
+    branch: [header($, ctx, list, ghHint), actionBar($, ctx, actions)],
+    commit: [commitComposer($, ctx, status), statusLine($, ctx)],
+    rows: listRows($, ctx, status),
+    offset: offsets[repo.root] ?? 0,
+    hasPicker: list.length > 1,
+    actions,
+  })
+
+  framed.list = drawn
+
+  return tree
 }
 
 /** Why the pane can't show pull requests, as the PR slot's two lines. */
@@ -317,9 +352,8 @@ function prSummary($: EngineInterface, ctx: Ctx, pr: GitPanePr, isAfterLink: boo
  * slides when a count or a loader comes, and at narrow the row wraps the same
  * way in every state.
  */
-function actionBar($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
-  const { e, repo, tier } = ctx
-  const { Box } = $.ui.resolve(e)
+function syncActions($: EngineInterface, ctx: Ctx, branch: GitPaneBranch): ActionButtonProps[] {
+  const { repo } = ctx
   const root = repo.root
   const pushLabel = !branch.upstream
     ? 'Publish'
@@ -328,29 +362,38 @@ function actionBar($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
       : 'Push'
   const pullLabel = branch.behind > 0 ? `Pull ↓${branch.behind}` : 'Pull'
 
+  return [
+    {
+      key: `fetch:${root}`,
+      hotkey: 'f',
+      label: 'Fetch',
+      onPress: () => fetch($, root),
+      reserve: { doing: 'Fetching' },
+    },
+    {
+      key: `pull:${root}`,
+      hotkey: 'p',
+      label: pullLabel,
+      onPress: () => pull($, root),
+      reserve: { doing: 'Pulling', widest: 'Pull ↓9' },
+    },
+    {
+      key: `push:${root}`,
+      hotkey: 'u',
+      label: pushLabel,
+      onPress: () => push($, repo),
+      reserve: { doing: 'Publishing', widest: 'Push ↑9' },
+    },
+  ]
+}
+
+/** The sync buttons in a row, which wraps at narrow. */
+function actionBar($: EngineInterface, ctx: Ctx, actions: ActionButtonProps[]) {
+  const { Box } = $.ui.resolve(ctx.e)
+
   return (
-    <Box key={`actions:${root}`} gap={1} {...wrapping(tier)}>
-      {actionButton($, ctx, {
-        key: `fetch:${root}`,
-        hotkey: 'f',
-        label: 'Fetch',
-        onPress: () => fetch($, root),
-        reserve: { doing: 'Fetching' },
-      })}
-      {actionButton($, ctx, {
-        key: `pull:${root}`,
-        hotkey: 'p',
-        label: pullLabel,
-        onPress: () => pull($, root),
-        reserve: { doing: 'Pulling', widest: 'Pull ↓9' },
-      })}
-      {actionButton($, ctx, {
-        key: `push:${root}`,
-        hotkey: 'u',
-        label: pushLabel,
-        onPress: () => push($, repo),
-        reserve: { doing: 'Publishing', widest: 'Push ↑9' },
-      })}
+    <Box key={`actions:${ctx.repo.root}`} gap={1} {...wrapping(ctx.tier)}>
+      {actions.map(action => actionButton($, ctx, action))}
     </Box>
   )
 }
@@ -359,7 +402,8 @@ function actionBar($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
  * The one line saying what the last action came to: what failed, or what
  * just worked. A blank line when there's nothing to say, including while an
  * action runs (its control shows that), so it never comes and goes. An error
- * is cut to this line: a long one is also shown whole in a toast.
+ * is cut to this line: a long one is also shown whole in a toast. It closes
+ * the Commit band, so framed it is the pane's last line.
  */
 function statusLine($: EngineInterface, ctx: Ctx) {
   const { Box, Text } = $.ui.resolve(ctx.e)
