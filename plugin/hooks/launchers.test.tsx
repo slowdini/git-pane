@@ -1,5 +1,5 @@
 // The ways a person opens the pane besides /git-pane: a row in the desktop
-// app's right-click menu, and the `git` chip beside its message box.
+// app's right-click menu, and the branch chip beside its message box.
 
 import type { RenderSurface } from 'claude-code'
 import type { TestBody } from 'claude-code/testing'
@@ -29,6 +29,19 @@ const BESIDE = {
   view: {},
 } as const
 
+/**
+ * The branch mark's five boxes as they sit in the chip: `left`, `top`, `width`
+ * and `height`, in cells and rows. The GitChip guide's table, seated half a
+ * cell in and an eighth of a row down.
+ */
+const MARK = [
+  [0.92, 0.235, 0.19, 0.53],
+  [0.76, 0.755, 0.51, 0.22],
+  [1.78, 0.255, 0.51, 0.22],
+  [1.94, 0.475, 0.19, 0.2],
+  [1.11, 0.595, 1.02, 0.083],
+]
+
 type TestEngine = Parameters<TestBody>[0]
 
 function menu($: TestEngine) {
@@ -42,6 +55,11 @@ function beside<S extends RenderSurface>($: TestEngine, surface: S, props: objec
     component: 'BesidePrompt',
     props: { ...BESIDE, ...props },
   })
+}
+
+/** A size as the guide writes it, without the float dust that adding the seat leaves. */
+function thousandths(size: unknown) {
+  return Math.round(Number(size) * 1000) / 1000
 }
 
 /** A left click on the chip: pressed and let go on it. */
@@ -86,20 +104,43 @@ test('the menu row is left out while the pane is open', async ($, on) => {
   await ui.unmount()
 })
 
-test('the desktop draws the git chip beside the message box, open or closed', async ($, on) => {
+test('the desktop draws the chip beside the message box, open or closed', async ($, on) => {
   machine(on, WORLD)
   await $.session.start(START)
   const closed = await beside($, 'desktop')
 
   const chip = await closed.find({ key: 'git-chip' })
   expect(chip?.type).toBe('Client')
-  expect(chip?.props.width).toBe(3)
+  expect(chip?.props).toMatchObject({ width: 3, height: 1.25 })
   await closed.unmount()
 
   await $.command.run(RUN)
   const open = await beside($, 'desktop')
-  expect((await open.find({ key: 'git-chip' }))?.props.width).toBe(3)
+  expect((await open.find({ key: 'git-chip' }))?.props).toMatchObject({ width: 3, height: 1.25 })
   await open.unmount()
+})
+
+test('the chip floats an eighth of a row above the foot of a cell 3 cells by 1 row', async ($, on) => {
+  machine(on, WORLD)
+  await $.session.start(START)
+  const ui = await beside($, 'desktop')
+
+  // The app wraps what the hook returns in Boxes of its own; the hook's two come last.
+  const [cell, seat] = (await ui.findAll({ type: 'Box' })).slice(-2)
+
+  expect(cell?.props).toMatchObject({ width: 3, height: 1 })
+  expect(seat?.props).toMatchObject({
+    position: 'absolute',
+    left: 0,
+    bottom: 0.125,
+    width: 3,
+    height: 1.25,
+  })
+  expect(cell?.children).toHaveLength(1)
+  expect(cell?.children[0]).toMatchObject({ type: 'Box', props: { position: 'absolute' } })
+  expect(seat?.children).toHaveLength(1)
+  expect(seat?.children[0]).toMatchObject({ type: 'Client', props: { key: 'git-chip' } })
+  await ui.unmount()
 })
 
 test('a click on the chip opens the pane', async ($, on) => {
@@ -144,16 +185,43 @@ test('the chip opens the pane again after closing it', async ($, on) => {
   await ui.unmount()
 })
 
-test('the chip is dim at rest and full strength under the pointer', async ($, on) => {
+test('the chip is a rounded box filled with inactive at rest and text under the pointer', async ($, on) => {
+  machine(on, WORLD)
+  await $.session.start(START)
+  const ui = await beside($, 'desktop')
+  const chip = async () => (await ui.find({ type: 'Box', in: 'git-chip' }))?.props
+
+  expect(await chip()).toMatchObject({
+    width: 3,
+    height: 1.25,
+    position: 'relative',
+    borderStyle: 'round',
+    borderColor: 'inactive',
+    backgroundColor: 'inactive',
+  })
+  await ui.pointer({ type: 'enter', x: 0, y: 0, in: 'git-chip' })
+  expect(await chip()).toMatchObject({ borderColor: 'text', backgroundColor: 'text' })
+  await ui.pointer({ type: 'leave', x: 0, y: 0, in: 'git-chip' })
+  expect(await chip()).toMatchObject({ borderColor: 'inactive', backgroundColor: 'inactive' })
+  await ui.unmount()
+})
+
+test('the chip draws the branch mark as five filled boxes, and no text', async ($, on) => {
   machine(on, WORLD)
   await $.session.start(START)
   const ui = await beside($, 'desktop')
 
-  expect((await ui.find({ type: 'Text', in: 'git-chip' }))?.props.dimColor).toBe(true)
-  await ui.pointer({ type: 'enter', x: 0, y: 0, in: 'git-chip' })
-  expect((await ui.find({ type: 'Text', in: 'git-chip' }))?.props.dimColor).toBe(false)
-  await ui.pointer({ type: 'leave', x: 0, y: 0, in: 'git-chip' })
-  expect((await ui.find({ type: 'Text', in: 'git-chip' }))?.props.dimColor).toBe(true)
+  const [chip, ...mark] = await ui.findAll({ type: 'Box', in: 'git-chip' })
+
+  expect(chip?.children).toHaveLength(MARK.length)
+  expect(
+    mark.map(({ props }) => [props.left, props.top, props.width, props.height].map(thousandths)),
+  ).toEqual(MARK)
+
+  for (const part of mark) {
+    expect(part.props).toMatchObject({ position: 'absolute', backgroundColor: 'inverseText' })
+  }
+  expect(await ui.find({ type: 'Text', in: 'git-chip' })).toBeUndefined()
   await ui.unmount()
 })
 
