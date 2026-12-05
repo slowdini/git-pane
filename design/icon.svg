@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>git-pane</title>
+  <!--
+    The plugin's icon: the GitChip's branch mark on the chip's fill, in the
+    desktop's dark values (`chip` #9b9b9b, `chip-mark` #181818). The five
+    boxes are the guide's table (design/components/GitChip/README.md) at 40px
+    to the chip's pixel, so lines are 60 and nodes 160 square, centered in the
+    square. Full bleed, no round corners or transparency: a listing that
+    rounds its icons crops the corners itself.
+  -->
+  <rect width="1024" height="1024" fill="#9b9b9b"/>
+  <g fill="#181818" transform="translate(272 242)">
+    <rect x="50" y="0" width="60" height="380"/>     <!-- the stem -->
+    <rect x="0" y="380" width="160" height="160"/>   <!-- the node at its foot -->
+    <rect x="320" y="15" width="160" height="160"/>  <!-- the branch's node -->
+    <rect x="370" y="175" width="60" height="147"/>  <!-- the elbow, down -->
+    <rect x="110" y="262" width="320" height="60"/>  <!-- the elbow, across -->
+  </g>
+</svg>
