@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<script src="../../preview.js"></script><title>PaneFrame preview</title>
+<style>
+.pf-frame { height: 380px; }
+.pf-band { display: flex; flex-direction: column; flex-shrink: 0; }
+</style>
+</head>
+<body>
+<div class="gp-pair">
+<section class="gp-panel"><p class="gp-tag">Desktop, framed</p><div class="gp-d pf-frame">
+<div class="pf-band">
+<span class="gp-heading">git-pane</span>
+<div class="gp-row gp-between"><span class="gp-field"><span class="gp-label">Branch</span><span class="gp-box">test-branch <span class="gp-meta">⌄</span></span></span><span class="gp-plain">+ New</span></div>
+<span class="gp-meta">↑2 ↓1 · origin/test-branch</span>
+<span class="gp-meta">No pull request</span>
+<div class="gp-row gp-zone"><span class="gp-btn">Fetch <span class="gp-key">F</span></span><span class="gp-btn">Pull ↓1 <span class="gp-key">P</span></span><span class="gp-btn">Push ↑2 <span class="gp-key">U</span></span></div>
+</div>
+<div class="gp-rule"></div>
+<div class="gp-fill">
+<div class="gp-row gp-between"><span><span class="gp-b">Staged</span> <span class="gp-meta">1</span></span><span class="gp-plain">Unstage all</span></div>
+<div class="gp-row gp-between"><span class="gp-grow"><span class="gp-meta">☑</span> view.tsx <span class="gp-meta">hooks/</span></span><span class="gp-modified">M</span></div>
+<div class="gp-row gp-between gp-zone"><span><span class="gp-b">Changes</span> <span class="gp-meta">0</span></span></div>
+<span class="gp-meta">No changes</span>
+</div>
+<div class="gp-rule"></div>
+<div class="pf-band">
+<div class="gp-row" style="align-items:flex-start"><span class="gp-input tall">Commit message</span><span class="gp-btn">Commit</span></div>
+<span class="gp-meta" style="margin-top:6px">1 file staged</span>
+<span class="gp-zone gp-done">✓ Fetched from origin</span>
+</div>
+</div><p class="gp-note">Branch on top, Commit on the bottom edge, Files between them with the room that's left.</p></section>
+<section class="gp-panel"><p class="gp-tag">Terminal, framed</p><div class="gp-t pf-frame">
+<div class="pf-band">
+<span class="gp-b">git-pane</span>
+<div class="gp-row gp-between"><span>Branch: test-branch ▾</span><span class="gp-meta">+ New</span></div>
+<span class="gp-meta">↑2 ↓1 · origin/test-branch</span>
+<span class="gp-meta">No pull request</span>
+<span> </span>
+<span class="gp-b">[ Fetch ] [ Pull ↓1 ] [ Push ↑2 ]</span>
+</div>
+<span class="gp-rule"></span>
+<div class="gp-fill">
+<div class="gp-row gp-between"><span><span class="gp-b">Staged</span> <span class="gp-meta">1</span></span><span class="gp-meta">Unstage all</span></div>
+<div class="gp-row gp-between"><span><span class="gp-meta">☑</span> view.tsx  <span class="gp-meta">hooks/</span></span><span class="gp-modified">M  </span></div>
+<span> </span>
+<span><span class="gp-b">Changes</span> <span class="gp-meta">0</span></span>
+<span class="gp-meta">No changes</span>
+</div>
+<span class="gp-rule"></span>
+<div class="pf-band">
+<span class="gp-meta">Commit message</span>
+<span> </span>
+<span><span class="gp-acc">[ Commit 1 file ]</span></span>
+<span> </span>
+<span class="gp-done">✓ Fetched from origin</span>
+</div>
+</div><p class="gp-note">A Rule is one row of ─ in subtle, with no blank row beside it.</p></section>
+</div>
+<div class="gp-pair">
+<section class="gp-panel"><p class="gp-tag">Terminal, stacked</p><div class="gp-t">
+<span class="gp-b">git-pane</span>
+<div class="gp-row gp-between"><span>Branch: test-branch ▾</span><span class="gp-meta">+ New</span></div>
+<span class="gp-meta">↑2 ↓1 · origin/test-branch</span>
+<span class="gp-meta">No pull request</span>
+<span> </span>
+<span class="gp-b">[ Fetch ] [ Pull ↓1 ] [ Push ↑2 ]</span>
+<span class="gp-rule"></span>
+<span class="gp-meta">Commit message</span>
+<span> </span>
+<span><span class="gp-acc">[ Commit 1 file ]</span></span>
+<span> </span>
+<span class="gp-done">✓ Fetched from origin</span>
+<span class="gp-rule"></span>
+<div class="gp-row gp-between"><span><span class="gp-b">Staged</span> <span class="gp-meta">1</span></span><span class="gp-meta">Unstage all</span></div>
+<div class="gp-row gp-between"><span><span class="gp-meta">☑</span> view.tsx  <span class="gp-meta">hooks/</span></span><span class="gp-modified">M  </span></div>
+<span> </span>
+<span><span class="gp-b">Changes</span> <span class="gp-meta">0</span></span>
+<span class="gp-meta">No changes</span>
+</div><p class="gp-note">Inline, or a dock too short for 8 rows of files: Branch, Commit, Files. Nothing is pinned, and the surface scrolls the body.</p></section>
+<section class="gp-panel"></section>
+</div>
+</body>
+</html>

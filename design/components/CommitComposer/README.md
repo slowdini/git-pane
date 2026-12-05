@@ -13,4 +13,4 @@ The commit message field and the one line under it. The commit is the pane's mai
 - **Committing** (BusyControl): on the terminal the Commit button becomes its loader, still primary: `[ ⠋ Committing ]`. On desktop the Input's own Commit button can't show one, so the line under the field does, in `suggestion`: `⠋ Committing 3 files`. While another action runs, the terminal's Commit button draws dim, and a commit from either surface is turned away with a toast, the message kept.
 - The draft clears only after a successful commit.
 - Reserved: the generate-message action (issue 2) goes to the right of the commit control.
-- It sits above the file sections, so a long change list never pushes it out of reach.
+- It opens the Commit band (PaneFrame). Framed, that band holds the pane's bottom edge; stacked, it sits above the Files band. Either way a long change list never pushes it out of reach.

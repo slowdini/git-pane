@@ -216,6 +216,27 @@ body {
 .gp-warn {
   color: var(--confirm-question);
 }
+/* A Rule between two bands. Desktop: a hairline 0.1 rows tall in the middle of
+   one row. Terminal: rule-glyph across the row, cut at the panel's edge. */
+.gp-d .gp-rule {
+  height: 2px;
+  margin: 9px 0;
+  background: var(--rule);
+}
+.gp-t .gp-rule {
+  overflow: hidden;
+  color: var(--rule);
+}
+.gp-t .gp-rule::before {
+  content: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────";
+}
+/* A band that takes the height its frame has left. */
+.gp-fill {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .gp-bar {
   height: 4px;
   border-radius: 2px;

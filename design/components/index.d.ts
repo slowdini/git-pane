@@ -1,7 +1,8 @@
 /**
  * git-pane components, as the mod's render helpers would take them.
  * Documentation only: each is a function in plugin/hooks/view.tsx,
- * plugin/hooks/sections.tsx or plugin/hooks/branch-row.tsx (GitChip: a hook in
+ * plugin/hooks/sections.tsx or plugin/hooks/branch-row.tsx (PaneFrame and
+ * FileList: the pane's own render and its `ui.scroll` hook; GitChip: a hook in
  * plugin/hooks/register.tsx and its surface module plugin/hooks/chip.tsx;
  * BusyControl: plugin/hooks/busy.tsx and its surface module spinner.tsx) that
  * returns mod elements from $.ui.resolve(e), not a web component. Every one
@@ -11,6 +12,41 @@
 
 /** From e.props.bodyColumns: narrow < 36, regular 36–59, wide ≥ 60. */
 export type Tier = 'narrow' | 'regular' | 'wide'
+
+/**
+ * How the bands fill the pane's height. Framed: a dock with room for the fixed
+ * bands and `frame-min-file-rows` of files. Stacked: every other dock, and inline.
+ */
+export type Form = 'framed' | 'stacked'
+
+/** The three bands (Branch, Files, Commit) and the Rules between them. */
+export interface PaneFrameProps {
+  /** e.props.placement. `widget` draws Glance instead, with no frame. */
+  placement: 'dock' | 'inline'
+  /** e.props.scroll.bodyRows: the framed body's `height`, in rows. */
+  bodyRows: number
+  /** e.props.bodyColumns: how many `rule-glyph`s the terminal's Rule holds. */
+  bodyColumns: number
+  tier: Tier
+  /** e.surface. The Rule's drawing differs by surface. */
+  surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
+  /** Rows the Branch and Commit bands and the two Rules take, from the tier's fixed heights. */
+  fixedRows: number
+}
+
+/** The Files band: the sections as one list of rows, cut to the band and scrolled by the pane. */
+export interface FileListProps {
+  form: Form
+  /** Framed: `bodyRows` less `fixedRows`, the rows the band draws. Absent when stacked: every row draws. */
+  rows?: number
+  /** The first row drawn, per repo in $.state (`scroll`), clamped to the list on every draw. */
+  offset: number
+  /** Above the prompt each section shows `inline-section-rows` FileRows, then `+n more`. */
+  isInline: boolean
+  tier: Tier
+  /** From the pane's `ui.scroll` hook (`e.by`) and from a press on a more row (a page). */
+  onScroll(by: number): void
+}
 
 /**
  * The repo's running action (`busy` in $.state), which every component with an
@@ -218,7 +254,7 @@ export interface GlanceProps {
   }[]
 }
 
-/** The `git` chip beside the desktop's message box: a BesidePrompt cell holding one Client. Desktop only. */
+/** The branch mark on its chip beside the desktop's message box: a BesidePrompt cell holding one Client, 3 cells wide. Desktop only. */
 export interface GitChipProps {
   /** The BesidePrompt cell's room. Under 3 columns the chip is left out. */
   maxColumns: number

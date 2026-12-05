@@ -43,6 +43,10 @@
   --status-done: var(--success);
   --status-error: var(--error);
   --confirm-question: var(--warning);
+  --rule: var(--subtle);
+  --chip: var(--inactive);
+  --chip-hover: var(--text);
+  --chip-mark: var(--inverseText);
 }
 
 /* Terminal, Claude dark */

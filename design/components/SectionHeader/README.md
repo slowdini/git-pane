@@ -1,6 +1,6 @@
 # SectionHeader
 
-A file section's title, its count, and the actions that apply to the whole section, right-aligned. Staged and Changes always draw, so the list's top edge never moves.
+A file section's title, its count, and the actions that apply to the whole section, right-aligned. Staged and Changes always draw, so the list always starts the same way.
 
 **Provide**: the title (Conflicts, Staged or Changes), the file count, the section's actions, any waiting Stash or Pop question, and the width tier.
 
