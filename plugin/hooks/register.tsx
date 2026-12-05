@@ -22,9 +22,10 @@ import { renderFailure, renderPane } from './view'
 const WRITERS = new Set(['Bash', 'Edit', 'Write', 'NotebookEdit'])
 /** gh asks GitHub over the network, so it runs far less often than git. */
 const PR_POLL_MS = 60_000
-/** The chip beside the desktop's message box: its Client's key, and its width in cells. */
+/** The chip beside the desktop's message box: its Client's key, and its size in cells and rows. */
 const CHIP = 'git-chip'
 const CHIP_COLUMNS = 3
+const CHIP_ROWS = 1.25
 
 export const register: Register = (on, options) => {
   const pollMs = Math.max(2, Number(options.pollSeconds ?? 5)) * 1000
@@ -72,16 +73,20 @@ export const register: Register = (on, options) => {
     )
   }).catch((_, e, next) => next(e))
 
-  // The `git` chip beside the desktop's message box; a click on it opens the
-  // pane, or closes it while it's open.
+  // The branch chip beside the desktop's message box; a click on it opens the
+  // pane, or closes it while it's open. A one-row cell's middle is a quarter of
+  // a row below the middle of the controls under the box, so the chip floats
+  // above the cell's foot, its own middle level with theirs.
   on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
     if (e.surface !== 'desktop' || e.props.maxColumns < CHIP_COLUMNS) return next(e)
 
     const { Box, Client } = $.ui.resolve(e)
 
     return (
-      <Box>
-        <Client key={CHIP} module="./chip.tsx" width={CHIP_COLUMNS} />
+      <Box width={CHIP_COLUMNS} height={1}>
+        <Box position="absolute" left={0} bottom={0.125} width={CHIP_COLUMNS} height={CHIP_ROWS}>
+          <Client key={CHIP} module="./chip.tsx" width={CHIP_COLUMNS} height={CHIP_ROWS} />
+        </Box>
       </Box>
     )
   }).catch((_, e, next) => next(e))
