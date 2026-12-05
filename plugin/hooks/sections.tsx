@@ -1,14 +1,18 @@
 // The pane's file sections: Conflicts, Staged and Changes, each a header with
 // its whole-section actions over one row per file. Staged and Changes always
 // draw, over a placeholder row when empty, and a confirm question takes the
-// place of whatever asked it, so asking moves nothing.
+// place of whatever asked it, so asking moves nothing. Together they are one
+// list of rows, which the Files band draws whole or, framed, cut to the rows
+// it has.
 import type { EngineInterface, ThemeKey } from 'claude-code'
 
 import type { GitPaneConfirm, GitPaneFile, GitPaneRepo, GitPaneStatus } from '../types'
 import { actionButton, busyFor, isOtherBusy, loader } from './busy'
 import { splitPath } from './git'
+import type { ListWindow } from './layout'
 import { BLANK, buttonCells, fitParts } from './layout'
 import { ask, cancel, confirm, stage, stageAll, unstage, unstageAll } from './ops'
+import { moveList } from './scroll'
 import type { Ctx } from './view'
 
 /**
@@ -20,6 +24,19 @@ type SectionAction = { key: string; label: string; doing: string; onPress: () =>
 
 /** What pressing a row does: stage it, unstage it, or mark its conflict resolved. */
 type RowKind = 'stage' | 'unstage' | 'resolve'
+
+/**
+ * One row of the file list: a line of a section's header, a file, a
+ * placeholder, or the gap between two sections. Each is one row tall.
+ */
+export type ListRow = {
+  /** Whether the row is a file: what the more rows count. */
+  isFile: boolean
+  /** What the row draws. Null for the gap between two sections, which the band's own gap draws. */
+  element: JSX.Element | null
+}
+
+const GAP: ListRow = { isFile: false, element: null }
 
 /** Rows each section shows when the pane sits inline above the prompt. */
 const INLINE_ROWS = 5
@@ -67,10 +84,12 @@ export function drawnQuestion(
   return isDrawn ? pending : undefined
 }
 
-/** Conflicts during a merge, then Staged and Changes, which always draw. */
-export function sections($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
-  const { e, repo } = ctx
-  const { Box } = $.ui.resolve(e)
+/**
+ * The file list, row by row: Conflicts during a merge, then Staged and
+ * Changes, which always draw, with a gap between two sections.
+ */
+export function listRows($: EngineInterface, ctx: Ctx, status: GitPaneStatus): ListRow[] {
+  const { repo } = ctx
   const root = repo.root
   const changes = [...status.unstaged, ...status.untracked]
   const isDirty = status.staged.length + changes.length > 0
@@ -108,10 +127,9 @@ export function sections($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
         ]
       : []
 
-  return (
-    <Box flexDirection="column" gap={1}>
-      {status.conflicted.length > 0 &&
-        section($, ctx, 'conflicts', 'Conflicts', status.conflicted, 'resolve', [
+  const conflicts =
+    status.conflicted.length > 0
+      ? section($, ctx, 'conflicts', 'Conflicts', status.conflicted, 'resolve', [
           {
             key: `resolve-all:${root}`,
             label: 'Mark all resolved',
@@ -119,23 +137,103 @@ export function sections($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
             onPress: () =>
               stageAll($, root, { control: `resolve-all:${root}`, doing: 'Resolving' }),
           },
-        ])}
-      {section(
-        $,
-        ctx,
-        'staged',
-        'Staged',
-        status.staged,
-        'unstage',
-        stagedActions,
-        'Nothing staged',
-      )}
-      {section($, ctx, 'changes', 'Changes', changes, 'stage', changeActions, 'No changes')}
+        ])
+      : null
+
+  return [
+    ...(conflicts ? [...conflicts, GAP] : []),
+    ...section(
+      $,
+      ctx,
+      'staged',
+      'Staged',
+      status.staged,
+      'unstage',
+      stagedActions,
+      'Nothing staged',
+    ),
+    GAP,
+    ...section($, ctx, 'changes', 'Changes', changes, 'stage', changeActions, 'No changes'),
+  ]
+}
+
+/**
+ * The Files band: the list's rows, each in a Box that can't be squeezed, the
+ * sections a gap apart.
+ *
+ * `view` is the part of the list a framed band shows: those rows only, under
+ * a count of the files above once the list has moved and over a count of the
+ * files below until it ends, each a Button that moves the list a page. The
+ * band takes the height the other bands leave and cuts what would spill.
+ * With no `view` the pane is stacked, and every row draws.
+ */
+export function filesBand(
+  $: EngineInterface,
+  ctx: Ctx,
+  rows: readonly ListRow[],
+  view: ListWindow | null,
+) {
+  const { Box, Button } = $.ui.resolve(ctx.e)
+  const root = ctx.repo.root
+  const more = (way: 'above' | 'below', files: number, by: number, last: number): ListRow => ({
+    isFile: false,
+    element: (
+      <Button
+        key={`more-${way}:${root}`}
+        plain
+        dimColor
+        // Only a header or a placeholder is out of view that way: nothing to count.
+        label={files > 0 ? `+${files} more ${way}` : `More ${way}`}
+        onPress={() => moveList($, root, by, last)}
+      />
+    ),
+  })
+  const shown = view
+    ? [
+        ...(view.above === null ? [] : [more('above', view.above, -view.page, view.last)]),
+        ...rows.slice(view.from, view.to),
+        ...(view.below === null ? [] : [more('below', view.below, view.page, view.last)]),
+      ]
+    : rows
+  // The rows between two gaps, which the band's own gap draws.
+  const groups: JSX.Element[][] = [[]]
+
+  for (const row of shown) {
+    if (row.element === null) groups.push([])
+    else {
+      groups.at(-1)?.push(
+        // A row that doesn't fit is cut at the band's edge. Without this the
+        // terminal squeezes rows to nothing instead, every other one.
+        <Box flexDirection="column" flexShrink={0}>
+          {row.element}
+        </Box>,
+      )
+    }
+  }
+
+  return (
+    <Box
+      key={`band:files:${root}`}
+      flexDirection="column"
+      gap={1}
+      {...(view ? { flexGrow: 1, overflow: 'hidden' as const } : {})}
+    >
+      {groups
+        .filter(group => group.length > 0)
+        .map(group => (
+          <Box flexDirection="column" flexShrink={0}>
+            {group}
+          </Box>
+        ))}
     </Box>
   )
 }
 
-/** A titled list of files, its header over one row per file, or over `empty` when it has none. */
+/**
+ * A titled list of files as rows: its header, then one row per file, or
+ * `empty` when it has none. Above the prompt it shows its first files and how
+ * many more there are.
+ */
 function section(
   $: EngineInterface,
   ctx: Ctx,
@@ -145,25 +243,25 @@ function section(
   kind: RowKind,
   actions: SectionAction[],
   empty?: string,
-) {
-  const { Box, Text } = $.ui.resolve(ctx.e)
+): ListRow[] {
+  const { Text } = $.ui.resolve(ctx.e)
   const shown = ctx.isInline ? files.slice(0, INLINE_ROWS) : files
   const hidden = files.length - shown.length
+  const other = (element: JSX.Element): ListRow => ({ isFile: false, element })
 
-  return (
-    <Box flexDirection="column">
-      {sectionHeader($, ctx, id, title, files.length, actions)}
-      {files.length === 0 && empty && <Text dimColor>{empty}</Text>}
-      {shown.map(file => fileRow($, ctx, file, kind))}
-      {hidden > 0 && <Text dimColor>{`+${hidden} more`}</Text>}
-    </Box>
-  )
+  return [
+    ...sectionHeader($, ctx, id, title, files.length, actions).map(other),
+    ...(files.length === 0 && empty ? [other(<Text dimColor>{empty}</Text>)] : []),
+    ...shown.map(file => ({ isFile: true, element: fileRow($, ctx, file, kind) })),
+    ...(hidden > 0 ? [other(<Text dimColor>{`+${hidden} more`}</Text>)] : []),
+  ]
 }
 
 /**
  * The title and count, with the section's actions right-aligned; a Stash or
- * Pop question takes its place. At narrow the actions take a line of their
- * own, drawn blank when there are none, so the header's height never changes.
+ * Pop question takes its place. One row of the list, and two at narrow, where
+ * the actions take a row of their own, drawn blank when there are none, so
+ * the header's height never changes.
  */
 function sectionHeader(
   $: EngineInterface,
@@ -172,7 +270,7 @@ function sectionHeader(
   title: string,
   count: number,
   actions: SectionAction[],
-) {
+): JSX.Element[] {
   const { e, repo, tier, pending } = ctx
   const { Box, Text } = $.ui.resolve(e)
   const key = `section:${repo.root}:${id}`
@@ -225,17 +323,14 @@ function sectionHeader(
       ) : null
   }
 
-  return isNarrow ? (
-    <Box key={key} flexDirection="column">
-      {left}
-      {right}
-    </Box>
-  ) : (
-    <Box key={key} justifyContent="space-between" gap={1}>
-      {left}
-      {right}
-    </Box>
-  )
+  return isNarrow
+    ? [<Box key={key}>{left}</Box>, <Box key={`section-actions:${repo.root}:${id}`}>{right}</Box>]
+    : [
+        <Box key={key} justifyContent="space-between" gap={1}>
+          {left}
+          {right}
+        </Box>,
+      ]
 }
 
 /**

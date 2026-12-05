@@ -138,6 +138,8 @@ declare module 'claude-code' {
       busy: Shaped<Record<string, GitPaneBusy>>
       /** The last action's status line for each repository, by root. */
       notices: Shaped<Record<string, GitPaneNotice>>
+      /** The first row of each repository's file list the framed pane shows, by root. */
+      scroll: Shaped<Record<string, number>>
       /** Whether the pane is open now, so timers only work while it shows. */
       isOpen: boolean
       /** Whether the repositories have been read once, so the pane says it is reading until then. */

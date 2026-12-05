@@ -74,6 +74,8 @@ export type Machine = {
   clock: MockClock
   /** Every toast the mod raised, in order. */
   toasts: { text: string; timeoutMs?: number }[]
+  /** Every move the mod left to the surface's own window, in rows, in order. */
+  scrolls: number[]
 }
 
 const ok = (stdout: string) => ({
@@ -220,6 +222,7 @@ export function machine(on: On, world: FakeWorld): Machine {
   const titles: (string | undefined)[] = []
   const toasts: { text: string; timeoutMs?: number }[] = []
   const commandsAtOpen: number[] = []
+  const scrolls: number[] = []
 
   const clock = mock.clock(on)
   const store = new Map(Object.entries(world.store ?? {}))
@@ -249,6 +252,11 @@ export function machine(on: On, world: FakeWorld): Machine {
     toasts.push({ text: e.text, ...(e.timeoutMs === undefined ? {} : { timeoutMs: e.timeoutMs }) })
 
     return { value: undefined }
+  })
+  on('ui.scroll', (_, e) => {
+    scrolls.push(e.by)
+
+    return {}
   })
   on('settings.read', () => ({ value: {} }))
   on('fs.list', (_, e) => ({
@@ -289,7 +297,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
   })
 
-  return { commands, bash, opened, closed, titles, commandsAtOpen, store, clock, toasts }
+  return { commands, bash, opened, closed, titles, commandsAtOpen, store, clock, toasts, scrolls }
 }
 
 export const HASH = 'a'.repeat(40)

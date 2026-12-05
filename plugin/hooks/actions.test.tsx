@@ -303,17 +303,18 @@ test('while an action runs, its button shows the loader, never a Progress', asyn
   await ui.unmount()
 })
 
-test('the status line sits between the sync buttons and the commit field', async ($, on) => {
+test('the status line sits under the commit field, last in the Commit band', async ($, on) => {
   const { ui } = await openPane($, on, WORLD)
 
   await ui.press({ key: 'fetch:/w/app' })
 
   const all = await ui.findAll({})
   const line = all.findIndex(el => el.type === 'Text' && el.text === '✓ Fetched from origin')
+  const band = await ui.find({ key: 'band:commit:/w/app' })
 
   expect(all[line]?.props.color).toBe('success')
-  expect(line > all.findIndex(el => el.key === 'push:/w/app')).toBe(true)
-  expect(line < all.findIndex(el => el.key === 'message:/w/app')).toBe(true)
+  expect(line > all.findIndex(el => el.key === 'composer-line:/w/app')).toBe(true)
+  expect(band?.text.endsWith('✓ Fetched from origin')).toBe(true)
   await ui.unmount()
 })
 
