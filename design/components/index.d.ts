@@ -1,8 +1,9 @@
 /**
  * git-pane components, as the mod's render helpers would take them.
  * Documentation only: each is a function in plugin/hooks/view.tsx,
- * plugin/hooks/sections.tsx or plugin/hooks/branch-row.tsx (PaneFrame and
- * FileList: the pane's own render and its `ui.scroll` hook; GitChip: a hook in
+ * plugin/hooks/sections.tsx or plugin/hooks/branch-row.tsx (PaneFrame:
+ * plugin/hooks/frame.tsx; FileList: sections.tsx, and plugin/hooks/scroll.ts
+ * for its `ui.scroll` hook; GitChip: a hook in
  * plugin/hooks/register.tsx and its surface module plugin/hooks/chip.tsx;
  * BusyControl: plugin/hooks/busy.tsx and its surface module spinner.tsx) that
  * returns mod elements from $.ui.resolve(e), not a web component. Every one
@@ -28,9 +29,9 @@ export interface PaneFrameProps {
   /** e.props.bodyColumns: how many `rule-glyph`s the terminal's Rule holds. */
   bodyColumns: number
   tier: Tier
-  /** e.surface. The Rule's drawing differs by surface. */
+  /** e.surface. The Rule's drawing and the count of fixed rows differ by surface. */
   surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
-  /** Rows the Branch and Commit bands and the two Rules take, from the tier's fixed heights. */
+  /** Rows the Branch and Commit bands and the two Rules take: exact on the terminal, counted high elsewhere. */
   fixedRows: number
 }
 
@@ -44,7 +45,7 @@ export interface FileListProps {
   /** Above the prompt each section shows `inline-section-rows` FileRows, then `+n more`. */
   isInline: boolean
   tier: Tier
-  /** From the pane's `ui.scroll` hook (`e.by`) and from a press on a more row (a page). */
+  /** From the pane's `ui.scroll` hook (`e.by`, a page at most) and from a press on a more row (a page). */
   onScroll(by: number): void
 }
 
