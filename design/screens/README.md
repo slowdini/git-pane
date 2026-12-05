@@ -2,16 +2,41 @@
 
 One screen, two surfaces: the docked pane on desktop and in the terminal, annotated zone by zone. Open the boards in a browser:
 
-- [desktop.html](desktop.html): the desktop app's Code tab, docked. 74 bodyColumns, wide tier, the sampled default dark theme.
-- [terminal.html](terminal.html): the terminal, fullscreen and docked. 89 bodyColumns in a 112-column terminal, wide tier, Claude's dark theme.
+- [desktop.html](desktop.html): the desktop app's Code tab, docked. 74 bodyColumns, wide tier, framed, the sampled default dark theme.
+- [terminal.html](terminal.html): the terminal, fullscreen and docked. 89 bodyColumns in a 112-column terminal, wide tier, framed, Claude's dark theme.
 
 The boards write their colors in rather than reading [tokens.json](../tokens.json): the sampled desktop dark theme and Claude's terminal dark theme. The real pane passes ThemeKey names only, so it follows whatever theme the person runs.
 
 The notes below cover what the boards don't draw.
 
+## The frame
+
+Probed on the terminal on 2026-11-30 and on desktop on 2026-12-04.
+
+Both boards draw the framed form: the body is exactly as tall as the pane. Three bands fill it, with a Rule between each two. See [PaneFrame](../components/PaneFrame/README.md).
+
+- **Branch**, on top: the header zones, then the ActionBar.
+- **Files**, in the middle: Staged and Changes. It takes the height the other two leave, and is blank under its last row.
+- **Commit**, on the bottom edge: the CommitComposer, then the StatusLine as the pane's last line.
+
 ## Hold the space
 
-Every zone on these boards draws in every state, at one height per width tier. Idle zones draw a placeholder (a blank status line, "Nothing staged"), and a question takes the row that asked it. Nothing pops in, so nothing below moves. See principle 8 in the [design system](../README.md#principles).
+Every zone on these boards draws in every state, at one height per width tier. Idle zones draw a placeholder (a blank status line, "Nothing staged"), and a question takes the row that asked it. Nothing pops in, so nothing moves. The Files band is itself a fixed space: files come and go inside it, and the Commit band under it stays on the bottom edge. See principle 8 in the [design system](../README.md#principles).
+
+## A long list
+
+Probed under the wheel, on the terminal on 2026-11-30 and on desktop on 2026-12-04. Not probed: the scroll keys, and the "more" rows.
+
+When the sections hold more rows than the Files band has, the list scrolls inside the band. The Branch and Commit bands don't move. See [FileList](../components/FileList/README.md).
+
+- The band's last row reads "+12 more below", and once the list has moved, its first row reads "+3 more above". Both are plain dim Buttons that move the list a page, and they count files.
+- Section headers scroll with their rows.
+
+## A short dock
+
+Not probed yet.
+
+A dock without room for 8 rows of files under the two fixed bands draws the stacked form: Branch, Commit, Files, in that order, with the same Rules. Nothing is pinned, and the surface's own window scrolls the whole body. The commit field sits above the files there, so a long list never pushes it out of reach. At wide on the terminal that's a dock under 21 rows.
 
 ## Loading
 
@@ -28,7 +53,7 @@ The boards draw the pane at rest. While an action runs, the control that started
 
 Not probed yet.
 
-When the terminal isn't fullscreen, the same tree draws above the prompt. Each section shows at most 5 file rows, then a dim "+n more" row. Width usually drops to regular or narrow: Select labels go at narrow, the ActionBar wraps, and directories drop.
+When the terminal isn't fullscreen, the same tree draws above the prompt, in the stacked form: Branch, Commit, Files. Each section shows at most 5 file rows, then a dim "+n more" row. Width usually drops to regular or narrow: Select labels go at narrow, the ActionBar wraps, and directories drop.
 
 ## Desktop, minimized widget
 
@@ -38,9 +63,9 @@ Glance only, one line per repo (`git-pane  test-branch ↑2 ↓1 · 5 changes`),
 
 ## Opening the pane on desktop
 
-Probed on desktop on 2026-11-28.
+Probed on desktop on 2026-11-28, with the chip as the word "git", and on 2026-12-04 with the mark on its chip.
 
-A dim "git" chip sits in the gutter beside the message box (GitChip). One click opens the pane, and another closes it. It draws at full strength under the pointer and takes the same 3 cells whether the pane is open or closed. Right-clicking the conversation shows an "Open git pane" row, with "Status, staging and commits" as its second line, only while the pane is closed.
+A branch mark on a dim solid chip sits in the gutter beside the message box (GitChip), level with the controls under the box. One click anywhere on the chip opens the pane, and another closes it. The chip lightens under the pointer and takes the same 3 cells whether the pane is open or closed. Right-clicking the conversation shows an "Open git pane" row, with "Status, staging and commits" as its second line, only while the pane is closed.
 
 ## The side panel's tab
 

@@ -1,6 +1,6 @@
 # StatusLine
 
-The one line that reports what the repo's last action came to: failed, or done. It always draws, so the commit field under it never moves.
+The one line that reports what the repo's last action came to: failed, or done. It always draws, as the Commit band's last line: framed, the pane's last line.
 
 **Provide**: the repo's latest notice (`kind: "done" | "error"`, text), and its read error, if any.
 

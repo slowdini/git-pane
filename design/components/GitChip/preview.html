@@ -6,19 +6,35 @@
 <script src="../../preview.js"></script><title>GitChip preview</title>
 <style>
 .gc-composer { display: flex; align-items: flex-end; gap: 10px; }
-.gc-box { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--ref-line); border-radius: 10px; background: var(--ref-field); color: var(--inactive); }
-.gc-chip { font: 13px/18px var(--font-mono); padding-bottom: 2px; }
-.gc-chip.hover { color: var(--text); }
+.gc-stack { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.gc-box { padding: 10px 12px; border: 1px solid var(--ref-line); border-radius: 10px; background: var(--ref-field); color: var(--inactive); }
+.gc-foot { display: flex; justify-content: flex-end; gap: 12px; height: 18px; font-size: 12px; line-height: 18px; color: var(--inactive); }
+/* The chip: 3 cells of the mono face by 1.25 rows, its middle on the middle of
+   the row under the message box. Round on the left; its region cuts the right
+   side and the foot flat. */
+.gc-chip { width: 3ch; height: 22px; margin-bottom: -2px; display: flex; align-items: center; justify-content: center; border-radius: 10px 0 0 7px; background: var(--chip); color: var(--chip-mark); font: 13px/18px var(--font-mono); }
+.gc-chip.hover { background: var(--chip-hover); }
+.gc-chip svg { display: block; fill: currentColor; }
+/* A Text in the chip's seat, when the Boxes can't be drawn. */
+.gc-word { width: 3ch; height: 18px; display: flex; align-items: center; justify-content: center; font: 13px/18px var(--font-mono); color: var(--inactive); }
 </style>
 </head>
 <body>
 <div class="gp-pair">
 <section class="gp-panel"><p class="gp-tag">Desktop, at rest</p><div class="gp-d">
-<div class="gc-composer"><div class="gc-box">Reply to Claude…</div><span class="gc-chip gp-meta">git</span></div>
-</div></section>
+<div class="gc-composer"><div class="gc-stack"><div class="gc-box">Reply to Claude…</div><div class="gc-foot"><span>Opus 5.5</span><span>Plan</span></div></div><span class="gc-chip"><svg viewBox="0 0 16 18" width="16" height="18" aria-label="git branch"><rect x="3.3" y="2" width="1.5" height="9.5"/><rect x="2" y="11.3" width="4" height="4"/><rect x="10" y="2.3" width="4" height="4"/><rect x="11.2" y="6.3" width="1.5" height="3.6"/><rect x="4.8" y="8.5" width="8" height="1.5"/></svg></span></div>
+</div><p class="gp-note">A solid chip filled with inactive, the branch mark on it in inverseText: a stem, a square node at its foot, and a square node up and to the right on an elbow. Its middle is level with the controls under the message box.</p></section>
 <section class="gp-panel"><p class="gp-tag">Desktop, under the pointer</p><div class="gp-d">
-<div class="gc-composer"><div class="gc-box">Reply to Claude…</div><span class="gc-chip hover">git</span></div>
-</div><p class="gp-note">A click opens the pane, and closes it while it's open. The terminal draws no chip; it has /git-pane.</p></section>
+<div class="gc-composer"><div class="gc-stack"><div class="gc-box">Reply to Claude…</div><div class="gc-foot"><span>Opus 5.5</span><span>Plan</span></div></div><span class="gc-chip hover"><svg viewBox="0 0 16 18" width="16" height="18" aria-label="git branch"><rect x="3.3" y="2" width="1.5" height="9.5"/><rect x="2" y="11.3" width="4" height="4"/><rect x="10" y="2.3" width="4" height="4"/><rect x="11.2" y="6.3" width="1.5" height="3.6"/><rect x="4.8" y="8.5" width="8" height="1.5"/></svg></span></div>
+</div><p class="gp-note">The fill goes to text. A click anywhere on the chip opens the pane, and closes it while it's open. The terminal draws no chip; it has /git-pane.</p></section>
+</div>
+<div class="gp-pair">
+<section class="gp-panel"><p class="gp-tag">If the Boxes can't be drawn</p><div class="gp-d">
+<div class="gc-composer"><div class="gc-stack"><div class="gc-box">Reply to Claude…</div><div class="gc-foot"><span>Opus 5.5</span><span>Plan</span></div></div><span class="gc-word">ᚠ</span></div>
+</div><p class="gp-note">One dim glyph, in the same seat.</p></section>
+<section class="gp-panel"><p class="gp-tag">If no glyph draws as a branch</p><div class="gp-d">
+<div class="gc-composer"><div class="gc-stack"><div class="gc-box">Reply to Claude…</div><div class="gc-foot"><span>Opus 5.5</span><span>Plan</span></div></div><span class="gc-word">git</span></div>
+</div><p class="gp-note">The word, in the same seat.</p></section>
 </div>
 </body>
 </html>
