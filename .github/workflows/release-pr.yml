@@ -46,4 +46,5 @@ jobs:
             jq --arg version "$VERSION" '.version = $version' plugin/.claude-plugin/plugin.json > "$RUNNER_TEMP/plugin.json"
             mv "$RUNNER_TEMP/plugin.json" plugin/.claude-plugin/plugin.json
             npx biome format --write plugin/.claude-plugin/plugin.json
+          commit-message: "chore: bump the version to {version}"
           token: ${{ secrets.RELEASE_PR_TOKEN }}
