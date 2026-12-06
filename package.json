@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit -p plugin",
     "test": "claude plugin test plugin",
     "validate": "claude plugin validate . && claude plugin validate plugin",
+    "design": "node scripts/design-tokens.mjs",
     "prepare": "git config core.hooksPath .githooks && git config blame.ignoreRevsFile .git-blame-ignore-revs"
   },
   "devDependencies": {

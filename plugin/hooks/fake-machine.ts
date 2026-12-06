@@ -8,6 +8,14 @@ export type FakeRepo = {
   /** `git status --porcelain=v2 --branch -z` records, joined with NUL here. */
   status: string[]
   branches?: string[]
+  /** Each branch's commit; `HASH` when not given. */
+  oids?: Record<string, string>
+  /** Each branch's upstream: `live` while its remote branch is there, `gone` once deleted; none when not given. */
+  upstreams?: Record<string, 'live' | 'gone'>
+  /** The branches the default branch reaches (`for-each-ref --merged`). */
+  merged?: string[]
+  /** Branches checked out in other worktrees. */
+  worktrees?: string[]
   stashes?: number
   /** When set, `git status` fails with this on stderr. */
   statusFails?: string
@@ -26,14 +34,24 @@ export type FakeWorld = {
   gh?: 'ok' | 'missing' | 'signed-out'
   /** `gh pr view --json ...` output per repo root; none means no PR. */
   prs?: Record<string, unknown>
-  /** The remote's default branch (`origin/HEAD`); `main` when not given. */
-  defaultBranch?: string
+  /** What `origin/HEAD` names: `main` when not given, and no such ref when null. */
+  defaultBranch?: string | null
+  /** The remote's HEAD as `git ls-remote --symref` reports it: `defaultBranch` when not given, a failure when null. */
+  remoteHead?: string | null
+  /** Head commits of the PRs merged into the default branch, as `gh pr list --state merged` lists them. */
+  mergedPrHeads?: string[]
   /** Bash commands that fail: a fragment of the command, and what it prints. */
   bashFails?: Record<string, string>
   /** When set, every Bash call waits for it: a test looks at the pane mid-action. */
   bashGate?: Promise<void>
   /** When set, every `gh pr view` waits for it: a test looks at the pane before gh answers. */
   ghGate?: Promise<void>
+  /**
+   * When set, every write run on the host (`git add`, `fetch`, `stash push`,
+   * `branch -D` and the like, and `gh pr create`) waits for it, as `bashGate`
+   * holds the Bash tool's.
+   */
+  writeGate?: Promise<void>
   store?: Record<string, unknown>
 }
 
@@ -44,6 +62,8 @@ export type Machine = {
   bash: string[]
   /** Every pane the mod opened, by id. */
   opened: string[]
+  /** Every pane the mod closed with `$.ui.close`, by id. */
+  closed: string[]
   /** The title of each pane the mod opened, in the same order as `opened`. */
   titles: (string | undefined)[]
   /** How many commands had run when each pane opened. */
@@ -54,6 +74,8 @@ export type Machine = {
   clock: MockClock
   /** Every toast the mod raised, in order. */
   toasts: { text: string; timeoutMs?: number }[]
+  /** Every move the mod left to the surface's own window, in rows, in order. */
+  scrolls: number[]
 }
 
 const ok = (stdout: string) => ({
@@ -82,22 +104,81 @@ function answer(world: FakeWorld, argv: readonly string[], cwd: string | undefin
   if (!repo) return fail('fatal: not a git repository')
   if (rest[0] === 'status' && repo.statusFails) return fail(repo.statusFails)
   if (rest[0] === 'status') return ok(repo.status.map(r => `${r}\0`).join(''))
-  if (rest[0] === 'for-each-ref') return ok((repo.branches ?? []).map(b => `${b}\n`).join(''))
+  if (rest[0] === 'for-each-ref') return answerRefs(world, repo, rest)
+  if (rest[0] === 'worktree' && rest[1] === 'list') return answerWorktrees(repo, path)
+  if (rest[0] === 'ls-remote') {
+    const head = world.remoteHead === undefined ? (world.defaultBranch ?? 'main') : world.remoteHead
+
+    return head === null
+      ? fail('fatal: unable to access remote')
+      : ok(`ref: refs/heads/${head}\tHEAD\n${HASH}\tHEAD\n`)
+  }
   if (rest[0] === 'stash' && rest[1] === 'list') {
     return ok('stash@{0}\n'.repeat(repo.stashes ?? 0))
   }
-  if (rest[0] === 'symbolic-ref') return ok(`origin/${world.defaultBranch ?? 'main'}\n`)
+  if (rest[0] === 'symbolic-ref') {
+    return world.defaultBranch === null
+      ? fail('fatal: ref refs/remotes/origin/HEAD is not a symbolic ref')
+      : ok(`origin/${world.defaultBranch ?? 'main'}\n`)
+  }
   if (rest[0] === 'remote') return ok((world.remotes ?? ['origin']).map(r => `${r}\n`).join(''))
   if (rest[0] === 'check-ref-format') {
     return /\s|\.\.|^-/.test(rest[2] ?? '')
       ? fail('fatal: not a valid branch name')
       : ok(`${rest[2]}\n`)
   }
-  if (['add', 'restore', 'reset', 'rm', 'fetch', 'stash', 'clean'].includes(rest[0] ?? '')) {
+  if (
+    ['add', 'restore', 'reset', 'rm', 'fetch', 'stash', 'clean', 'branch'].includes(rest[0] ?? '')
+  ) {
     return ok('')
   }
 
   return fail(`unexpected git command: ${rest.join(' ')}`)
+}
+
+/** `for-each-ref` over the branches: their names, their facts in the NUL format, or the merged ones. */
+function answerRefs(world: FakeWorld, repo: FakeRepo, args: readonly string[]) {
+  const names = repo.branches ?? []
+  const merged = args.find(arg => arg.startsWith('--merged='))
+
+  if (merged) {
+    const ref = merged.slice('--merged='.length)
+    const exists = ref.startsWith('refs/heads/')
+      ? names.includes(ref.slice('refs/heads/'.length))
+      : (world.remotes ?? ['origin']).includes(ref.split('/')[2] ?? '')
+
+    return exists
+      ? ok((repo.merged ?? []).map(b => `${b}\n`).join(''))
+      : fail(`fatal: malformed object name ${ref}`)
+  }
+  if (args.some(arg => arg.includes('%00'))) {
+    const record = (b: string) => {
+      const upstream = repo.upstreams?.[b]
+
+      return [
+        b,
+        repo.oids?.[b] ?? HASH,
+        upstream ? `refs/remotes/origin/${b}` : '',
+        upstream === 'gone' ? '[gone]' : '',
+      ].join('\0')
+    }
+
+    return ok(names.map(b => `${record(b)}\n`).join(''))
+  }
+
+  return ok(names.map(b => `${b}\n`).join(''))
+}
+
+/** `worktree list --porcelain`: this one on its branch, then one per branch checked out elsewhere. */
+function answerWorktrees(repo: FakeRepo, root: string) {
+  const head = repo.status.find(r => r.startsWith('# branch.head '))?.slice('# branch.head '.length)
+  const entry = (path: string, branch: string | undefined) =>
+    `worktree ${path}\nHEAD ${HASH}\n${branch ? `branch refs/heads/${branch}` : 'detached'}\n\n`
+
+  return ok(
+    entry(root, head === '(detached)' ? undefined : head) +
+      (repo.worktrees ?? []).map(b => entry(`${root}-${b}`, b)).join(''),
+  )
 }
 
 function answerGh(world: FakeWorld, argv: readonly string[], cwd: string | undefined) {
@@ -114,17 +195,34 @@ function answerGh(world: FakeWorld, argv: readonly string[], cwd: string | undef
       : { ...fail('no pull requests found for branch'), exitCode: 1 }
   }
   if (argv[1] === 'pr' && argv[2] === 'create') return ok('')
+  if (argv[1] === 'pr' && argv[2] === 'list') {
+    return ok(JSON.stringify((world.mergedPrHeads ?? []).map(oid => ({ headRefOid: oid }))))
+  }
 
   return fail(`unexpected gh command: ${argv.join(' ')}`)
+}
+
+/** Whether a command run on the host changes something: what `writeGate` holds. */
+function isWrite(argv: readonly string[]): boolean {
+  if (argv[0] === 'gh') return argv[1] === 'pr' && argv[2] === 'create'
+
+  const rest = argv.slice(argv.indexOf('-C') + 2)
+
+  return (
+    ['add', 'restore', 'reset', 'rm', 'fetch', 'clean', 'branch'].includes(rest[0] ?? '') ||
+    (rest[0] === 'stash' && rest[1] !== 'list')
+  )
 }
 
 export function machine(on: On, world: FakeWorld): Machine {
   const commands: string[][] = []
   const bash: string[] = []
   const opened: string[] = []
+  const closed: string[] = []
   const titles: (string | undefined)[] = []
   const toasts: { text: string; timeoutMs?: number }[] = []
   const commandsAtOpen: number[] = []
+  const scrolls: number[] = []
 
   const clock = mock.clock(on)
   const store = new Map(Object.entries(world.store ?? {}))
@@ -145,10 +243,20 @@ export function machine(on: On, world: FakeWorld): Machine {
 
     return { value: { isPlaced: true } }
   })
+  on('ui.close', (_, e) => {
+    if (e.origin.kind === 'plugin') closed.push(e.id)
+
+    return { value: undefined }
+  })
   on('ui.toast', (_, e) => {
     toasts.push({ text: e.text, ...(e.timeoutMs === undefined ? {} : { timeoutMs: e.timeoutMs }) })
 
     return { value: undefined }
+  })
+  on('ui.scroll', (_, e) => {
+    scrolls.push(e.by)
+
+    return {}
   })
   on('settings.read', () => ({ value: {} }))
   on('fs.list', (_, e) => ({
@@ -167,6 +275,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     commands.push([...e.argv])
 
     if (e.argv[0] === 'gh' && e.argv[1] === 'pr' && e.argv[2] === 'view') await world.ghGate
+    if (isWrite(e.argv)) await world.writeGate
 
     if (world.hasGit === false && e.argv[0] === 'git') {
       throw new Error('spawn git ENOENT')
@@ -188,7 +297,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
   })
 
-  return { commands, bash, opened, titles, commandsAtOpen, store, clock, toasts }
+  return { commands, bash, opened, closed, titles, commandsAtOpen, store, clock, toasts, scrolls }
 }
 
 export const HASH = 'a'.repeat(40)

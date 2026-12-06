@@ -88,7 +88,7 @@ test('the pane stays closed at session start otherwise', async ($, on) => {
   expect(world.opened).toEqual([])
 })
 
-test('the pane draws its zones in a fixed order, for the active repo only', async ($, on) => {
+test('the framed pane draws its zones in a fixed order, for the active repo only', async ($, on) => {
   machine(on, TWO_REPOS)
   await $.session.start(START)
   await $.command.run(RUN)
@@ -101,12 +101,13 @@ test('the pane draws its zones in a fixed order, for the active repo only', asyn
       at(all, el => el.key === 'branch:/w/app'),
       at(all, text('↑2 ↓1 · origin/main')),
       at(all, el => el.key === 'fetch:/w/app'),
-      at(all, el => el.key === 'message:/w/app'),
       at(all, text('Staged')),
       at(all, el => el.key === 'unstage:/w/app:src/staged.ts'),
       at(all, text('Changes')),
       at(all, el => el.key === 'stage:/w/app:src/edited.ts'),
       at(all, el => el.key === 'stage:/w/app:notes/todo.md'),
+      at(all, el => el.key === 'message:/w/app'),
+      at(all, el => el.key === 'status:/w/app'),
     ]
 
     expect(order.every(i => i >= 0)).toBe(true)
@@ -303,7 +304,7 @@ test('a narrow pane drops Select labels, wraps its button rows and hides directo
   expect((await narrow.find({ key: 'repo' }))?.props.label).toBeUndefined()
   expect((await narrow.find({ key: 'branch:/w/app' }))?.props.label).toBeUndefined()
   expect((await narrow.find({ key: 'actions:/w/app' }))?.props.flexWrap).toBe('wrap')
-  expect((await narrow.find({ key: 'section:/w/app:changes' }))?.props.flexDirection).toBe('column')
+  expect(await narrow.find({ key: 'section-actions:/w/app:changes' })).toBeDefined()
   expect((await narrow.find({ key: 'file:/w/app:src/edited.ts' }))?.text).toBe('☐ edited.ts')
   await narrow.unmount()
 

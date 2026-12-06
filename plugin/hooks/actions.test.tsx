@@ -283,33 +283,38 @@ test('Pull goes through the Bash tool and Fetch runs directly', async ($, on) =>
   await ui.unmount()
 })
 
-test('while an action runs, the status line says so as text', async ($, on) => {
+test('while an action runs, its button shows the loader, never a Progress', async ($, on) => {
   let release = () => {}
   const world: FakeWorld = { ...WORLD, bashGate: new Promise(resolve => (release = resolve)) }
-  const { ui } = await openPane($, on, world)
+  const { fake, ui } = await openPane($, on, world, 'terminal')
 
   const pulling = ui.press({ key: 'pull:/w/app' })
-  const line = await ui.find({ type: 'Text', text: '⋯ Pulling…' })
+  await fake.clock.advance(250)
+  const loader = await ui.find({ key: 'busy:pull:/w/app' })
+  const progress = await ui.find({ type: 'Progress' })
   release()
   await pulling
 
-  expect(line?.props.color).toBe('suggestion')
-  expect(await ui.find({ type: 'Progress' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: '⋯ Pulling…' })).toBeUndefined()
+  expect(loader?.type).toBe('Client')
+  expect(loader?.props.props).toEqual({ kind: 'button', label: 'Pulling' })
+  expect(progress).toBeUndefined()
+  expect(await ui.find({ key: 'busy:pull:/w/app' })).toBeUndefined()
+  expect(await ui.find({ key: 'pull:/w/app' })).toBeDefined()
   await ui.unmount()
 })
 
-test('the status line sits between the sync buttons and the commit field', async ($, on) => {
+test('the status line sits under the commit field, last in the Commit band', async ($, on) => {
   const { ui } = await openPane($, on, WORLD)
 
   await ui.press({ key: 'fetch:/w/app' })
 
   const all = await ui.findAll({})
   const line = all.findIndex(el => el.type === 'Text' && el.text === '✓ Fetched from origin')
+  const band = await ui.find({ key: 'band:commit:/w/app' })
 
   expect(all[line]?.props.color).toBe('success')
-  expect(line > all.findIndex(el => el.key === 'push:/w/app')).toBe(true)
-  expect(line < all.findIndex(el => el.key === 'message:/w/app')).toBe(true)
+  expect(line > all.findIndex(el => el.key === 'composer-line:/w/app')).toBe(true)
+  expect(band?.text.endsWith('✓ Fetched from origin')).toBe(true)
   await ui.unmount()
 })
 
@@ -318,7 +323,7 @@ test('a done line stays through a quiet refresh and clears when the repo changes
     ...WORLD,
     repos: { ...WORLD.repos, '/w/app': { ...WORLD.repos['/w/app']! } },
   }
-  const { fake, ui } = await openPane($, on, world)
+  const { fake, ui } = await openPane($, on, world, 'terminal')
 
   await ui.press({ key: 'fetch:/w/app' })
   await fake.clock.advance(5_000)

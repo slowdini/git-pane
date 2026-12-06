@@ -1,8 +1,9 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { GitPanePrereqs, GitPaneRepo } from '../types'
-import { readPr } from './gh'
-import { checkPrereqs, readGit, readRepo, toplevel } from './git'
+import type { GitPanePrereqs, GitPaneRemote, GitPaneRepo } from '../types'
+import { parseRemoteHead } from './branches'
+import { readMergedTips, readPr } from './gh'
+import { checkPrereqs, lines, readGit, readRepo, toplevel } from './git'
 import type { RepoIO } from './repos'
 import { discoverRepos } from './repos'
 import {
@@ -11,12 +12,14 @@ import {
   getNotices,
   getPrereqs,
   getPrs,
+  getRemote,
   getRepos,
   setIsOpen,
   setLoaded,
   setNotice,
   setPrereqs,
   setPrs,
+  setRemote,
   setRepos,
 } from './state'
 
@@ -117,8 +120,80 @@ export async function autoFetchIfOpen($: EngineInterface): Promise<void> {
   await refresh($)
 }
 
+/**
+ * Re-reads what each repository's remote says: its default branch (git),
+ * then, when gh is there to ask, its merged PRs and the current branch's PR.
+ * A change to the first two re-reads the repositories, whose merged branches
+ * depend on them.
+ *
+ * git asks the remote itself once per repository a session, and again only
+ * with `askRemote`, after the person reached for the network (Fetch, opening
+ * the pane): a timer that reaches a remote could prompt for an SSH key.
+ */
+export async function refreshRemote(
+  $: EngineInterface,
+  { askRemote = false }: { askRemote?: boolean } = {},
+): Promise<void> {
+  const isGh = (await getPrereqs($)).gh === 'ok'
+  const before = await getRemote($)
+  const entries = await Promise.all(
+    (await getRepos($)).map(async repo => {
+      const last = before[repo.root]
+
+      return [repo.root, await readRemote($, repo, last, isGh, askRemote || !last)] as const
+    }),
+  )
+  const next = Object.fromEntries(entries)
+
+  if (JSON.stringify(next) !== JSON.stringify(before)) {
+    await setRemote($, next)
+    await refresh($)
+  }
+  if (isGh) await refreshPrs($)
+}
+
+export async function refreshRemoteIfOpen($: EngineInterface): Promise<void> {
+  if (await getIsOpen($)) await refreshRemote($)
+}
+
+/**
+ * What one repository's remote says, asking git's remote only with `isAsking`.
+ * The remote is origin, else the first one; a remote that can't be reached
+ * keeps what it said last.
+ */
+async function readRemote(
+  $: EngineInterface,
+  repo: GitPaneRepo,
+  last: GitPaneRemote | undefined,
+  isGh: boolean,
+  isAsking: boolean,
+): Promise<GitPaneRemote> {
+  let defaultBranch = last?.defaultBranch ?? null
+
+  if (isAsking) {
+    const remotes = lines((await readGit($, repo.root, ['remote']).catch(() => null))?.stdout ?? '')
+    const name = remotes.includes('origin') ? 'origin' : remotes[0]
+
+    if (name) defaultBranch = (await askRemoteHead($, repo.root, name)) ?? defaultBranch
+  }
+
+  const base = defaultBranch ?? repo.defaultBranch
+  const mergedTips = isGh && base ? await readMergedTips($, repo.root, base) : []
+
+  return { defaultBranch, mergedTips }
+}
+
+/** The branch the remote `name` says its HEAD is; null when it couldn't be asked. */
+async function askRemoteHead($: EngineInterface, root: string, name: string) {
+  const head = await readGit($, root, ['ls-remote', '--symref', name, 'HEAD'], 20_000).catch(
+    () => null,
+  )
+
+  return head?.exitCode === 0 ? parseRemoteHead(head.stdout) : null
+}
+
 /** Re-reads every repository's pull request, when gh is there to ask. */
-export async function refreshPrs($: EngineInterface): Promise<void> {
+async function refreshPrs($: EngineInterface): Promise<void> {
   if ((await getPrereqs($)).gh !== 'ok') return
 
   const list = await getRepos($)
@@ -128,10 +203,6 @@ export async function refreshPrs($: EngineInterface): Promise<void> {
   const next = Object.fromEntries(entries)
 
   if (JSON.stringify(next) !== JSON.stringify(await getPrs($))) await setPrs($, next)
-}
-
-export async function refreshPrsIfOpen($: EngineInterface): Promise<void> {
-  if (await getIsOpen($)) await refreshPrs($)
 }
 
 /** Refreshes soon, folding a burst of triggers into one read. */
@@ -161,7 +232,16 @@ export async function openForPerson($: EngineInterface): Promise<void> {
   await refresh($)
   await openPane($)
   await $.store.set('isOpen', true)
-  await refreshPrs($)
+  await refreshRemote($, { askRemote: true })
+}
+
+/**
+ * Closes the pane because the person asked (the chip), and remembers it as
+ * closed for the next session, as the pane's own close mark does.
+ */
+export async function closeForPerson($: EngineInterface): Promise<void> {
+  await $.ui.close({ id: PANE })
+  await $.store.set('isOpen', false)
 }
 
 async function checkPrereqsOnce($: EngineInterface): Promise<GitPanePrereqs> {

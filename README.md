@@ -8,19 +8,21 @@ It works in the Claude desktop app's Code tab and in the terminal (docked beside
 
 The pane shows one repository at a time. When the session has more than one, a **Repo** picker at the top chooses which, and the pane remembers your choice for the next session in the same folder.
 
-From top to bottom:
+It has three parts, with a line between each two:
 
-1. The repository, its branch, how far it is ahead of or behind its upstream, and the branch's pull request with its state, CI checks and review, or a **+ Create PR** button.
-2. **Fetch**, **Pull** and **Push** (or **Publish** for a branch with no upstream yet).
-3. One status line: what's running, what just worked, or what failed.
-4. The commit message field.
-5. Conflicts, staged files and changed files, each file with its status letter.
+1. **The branch.** The repository, its branch, how far it is ahead of or behind its upstream, and the branch's pull request with its state, CI checks and review, or a **+ Create PR** button. Under those, **Fetch**, **Pull** and **Push** (or **Publish** for a branch with no upstream yet).
+2. **The files.** Conflicts, staged files and changed files, each file with its status letter.
+3. **The commit.** The commit message field, then one status line: what just worked, or what failed.
+
+In a docked pane with enough height, the branch stays at the top and the commit at the bottom edge, and the file list scrolls between them. When the list is longer than its space, **+n more below** and **+n more above** rows say how many files are out of view; press one to move a page, or use the wheel. Above the terminal's prompt, and in a dock too short for that, the commit comes before the files and the whole pane scrolls.
 
 And from the pane you can:
 
 - Stage or unstage a file by pressing its row, or use **Stage all** / **Unstage all**
 - Write a message and commit
 - Switch to another branch, or create one with **+ New**
+- Delete a branch with **Delete** beside **+ New**: pick the branch, then press **Delete**. A branch merged into the default branch goes at once; any other asks first. Deleting the branch you're on switches to the default branch first, and isn't allowed while you have uncommitted changes. **Merged, not on remote** deletes every merged branch whose remote branch is gone or that was never pushed.
+  - A branch counts as merged when the remote's default branch reaches it, or, with `gh` signed in, when it still points at the last commit of a merged pull request (which covers squash and rebase merges).
 - Discard a file's changes with its **✕**, and **Stash** or **Pop** from the Changes header. Each of these asks for confirmation right under the control you pressed.
 
 While the pane has the keyboard, **f**, **p** and **u** fetch, pull and push. In the terminal, **c** commits; in the desktop app, use the message field's own Commit button or press Enter.
@@ -32,7 +34,7 @@ When the desktop app minimizes the pane to a widget, it shows one line per repos
 ## Requirements
 
 - **git 2.11 or later**, required.
-- **GitHub CLI (`gh`)**, optional, signed in with `gh auth login`. It's only used for the pull request row. Without it the pane says so and everything else works.
+- **GitHub CLI (`gh`)**, optional, signed in with `gh auth login`. It's used for the pull request row and to recognize squash-merged branches. Without it the pane says so and everything else works.
 
 ## Install
 
@@ -62,7 +64,9 @@ claude plugin update git-pane@git-pane
 
 ## Use
 
-Run `/git-pane` to open the pane. In the desktop app you can also click **git** beside the message box, or right-click the conversation and choose **Open git pane**. If you leave the pane open, it opens again in your next session. Close it with its close button to stop that.
+Run `/git-pane` to open the pane. In the desktop app you can also click **git** beside the message box, or right-click the conversation and choose **Open git pane**. Click **git** again to close the pane. That closes it even while it's hidden behind another tab, so if the pane is open but out of sight, the first click closes it and the second opens it again.
+
+If you leave the pane open, it opens again in your next session. Close it to stop that. In the desktop app, close it with **git**: the X on the side panel's **Plugin** tab doesn't close plugin panes, and the pane comes back at the end of the tabs.
 
 The desktop app labels the pane's tab **Plugin**, with its generic plugin icon, as it does for every plugin pane.
 
@@ -92,7 +96,7 @@ Set these in the plugin's settings (the config menu in a terminal session).
 ## How actions run
 
 - Commit, push, pull and switching branches run through Claude Code's Bash tool, so your repository's git hooks (pre-commit, commit-msg, pre-push, post-checkout) run as they do in a terminal.
-- Reading status, staging, fetch, discard and stash run git directly.
+- Reading status, staging, fetch, discard, stash and deleting a branch run git directly. The remote's default branch comes from `git ls-remote`, asked when the pane opens and after **Fetch**, since the local `origin/HEAD` keeps whatever it was at clone time.
 - Push never forces. Network commands run with `GIT_TERMINAL_PROMPT=0`, so a missing credential fails with an error instead of waiting for input.
 - Colors come from your Claude Code theme, so the pane follows light mode, dark mode and custom themes.
 
@@ -115,16 +119,19 @@ That installs biome and TypeScript, the only dev dependencies, and turns on the 
 | `npm run typecheck` | Typechecks with `tsc`.                     |
 | `npm test`          | Runs the tests with `claude plugin test`.  |
 | `npm run validate`  | Validates the marketplace and the plugin.  |
+| `npm run design`    | Regenerates `design/tokens.css`.           |
 
 The checks also run on their own:
 
 - **On commit:** the pre-commit hook in `.githooks/` checks the staged files with biome, and typechecks when TypeScript is staged.
 - **In Claude Code:** the project's hooks in `.claude/settings.json` format each file Claude edits, and typecheck before Claude finishes a turn that changed TypeScript.
-- **On pull requests:** CI runs biome, `claude plugin validate --strict` and the tests.
+- **On pull requests:** CI runs biome, `claude plugin validate --strict` and the tests, and checks that `design/tokens.css` matches `design/tokens.json`.
 
 Typechecking needs the type declarations Claude Code writes to `plugin/.claude-plugin/types/` when it loads the mod, for example from `claude --plugin-dir`. Until then, the hooks skip the typecheck. CI can't load the mod, so it doesn't typecheck.
 
 To run it from a checkout, start Claude Code with `claude --plugin-dir /path/to/git-pane/plugin`. Adding the repository as a local marketplace doesn't run your checkout: the marketplace entry always installs the plugin from `plugin/` on the `main` branch on GitHub.
+
+The pane's design lives in `design/`: the design system, a guide and a preview for each component, and the screen specs. Start with [design/README.md](design/README.md), and open `design/index.html` in a browser to see the drawings. A change to how the pane looks updates the design in the same pull request.
 
 Open pull requests against `dev`, the default branch. A release merges `dev` into `main`, which is what installers get. [RELEASE.md](RELEASE.md) covers how to cut one.
 

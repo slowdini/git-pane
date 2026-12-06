@@ -1,13 +1,16 @@
-// The pane: one repository at a time, its zones always in one order (header,
-// sync buttons, status line, commit field, file sections), fitted to the
-// width it is given. Every zone draws in every state, at a fixed height for
-// its width tier: a change of state swaps what a zone shows, never adds or
-// drops a line, so nothing below it moves. Every color is a theme key, so the
-// pane follows the person's Claude theme on each surface.
+// The pane: one repository at a time, in three bands (frame.tsx). Branch is
+// the header and the sync buttons, Files the file sections (sections.tsx),
+// Commit the commit field and the status line.
+//
+// Every zone draws in every state, at a fixed height for its width tier: a
+// change of state swaps what a zone shows, never adds or drops a line, so
+// nothing below it moves. Every color is a theme key, so the pane follows the
+// person's Claude theme on each surface.
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import type {
   GitPaneBranch,
+  GitPaneBusy,
   GitPaneConfirm,
   GitPaneNotice,
   GitPanePr,
@@ -15,28 +18,23 @@ import type {
   GitPaneRepo,
   GitPaneStatus,
 } from '../types'
+import { branchControls } from './branch-row'
+import type { ActionButtonProps } from './busy'
+import { actionButton, busyLine } from './busy'
+import { paneFrame } from './frame'
 import { plural } from './git'
 import type { Tier } from './layout'
-import { BLANK, buttonCells, labelled, widthTier, wrapping } from './layout'
-import {
-  closeNewBranch,
-  commit,
-  commitDraft,
-  createBranch,
-  createPr,
-  fetch,
-  openNewBranch,
-  pickRepo,
-  pull,
-  push,
-  switchBranch,
-} from './ops'
-import { drawnQuestion, sections } from './sections'
+import { BLANK, labelled, widthTier, wrapping } from './layout'
+import { commit, commitDraft, createPr, fetch, pickRepo, pull, push } from './ops'
+import type { DrawnList } from './scroll'
+import { noteList } from './scroll'
+import { drawnQuestion, listRows } from './sections'
 import {
   getActive,
   getBusy,
   getConfirms,
   getCreating,
+  getDeleting,
   getDraft,
   getLoaded,
   getNotices,
@@ -44,6 +42,7 @@ import {
   getPrs,
   getRepos,
   getResets,
+  getScroll,
   setDraft,
 } from './state'
 
@@ -58,7 +57,8 @@ export type Ctx = {
   tier: Tier
   /** Above the prompt, where each section shows only its first rows. */
   isInline: boolean
-  busy: string | undefined
+  /** The action running in the repository, and the control that started it. */
+  busy: GitPaneBusy | undefined
   notice: GitPaneNotice | undefined
   /** How many times each field was cleared, by field key. */
   resets: Record<string, number>
@@ -67,9 +67,23 @@ export type Ctx = {
   pending: GitPaneConfirm | undefined
   /** Whether the new-branch field is open. */
   isCreating: boolean
+  /** What the delete picker holds while it is open. */
+  deletePick: string | undefined
 }
 
 export async function renderPane($: EngineInterface, e: PaneInput) {
+  const framed: { list: DrawnList | null } = { list: null }
+  const tree = await drawPane($, e, framed)
+
+  // Noted only once the draw is whole: a wheel tick that lands while the pane
+  // is drawing still moves the list last drawn.
+  noteList(framed.list)
+
+  return tree
+}
+
+/** Draws the pane, and sets `framed.list` when it drew a frame that scrolls its own list. */
+async function drawPane($: EngineInterface, e: PaneInput, framed: { list: DrawnList | null }) {
   const { Box, Text } = $.ui.resolve(e)
   const tools = await getPrereqs($)
 
@@ -100,15 +114,18 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
     return <Box flexDirection="column">{list.map(repo => glanceLine($, e, repo))}</Box>
   }
 
-  const [picked, busy, notices, resets, prs, confirms, creating] = await Promise.all([
-    getActive($),
-    getBusy($),
-    getNotices($),
-    getResets($),
-    getPrs($),
-    getConfirms($),
-    getCreating($),
-  ])
+  const [picked, busy, notices, resets, prs, confirms, creating, deleting, offsets] =
+    await Promise.all([
+      getActive($),
+      getBusy($),
+      getNotices($),
+      getResets($),
+      getPrs($),
+      getConfirms($),
+      getCreating($),
+      getDeleting($),
+      getScroll($),
+    ])
   const repo = list.find(r => r.root === picked) ?? list.find(r => r.isSession) ?? first
   const ctx: Ctx = {
     e,
@@ -120,8 +137,9 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
     notice: notices[repo.root],
     resets,
     pr: prs[repo.root],
-    pending: drawnQuestion(confirms[repo.root], repo),
+    pending: drawnQuestion(confirms[repo.root], repo, deleting[repo.root]),
     isCreating: creating.includes(repo.root),
+    deletePick: deleting[repo.root],
   }
   const status = repo.status
   // The hint in two parts, for the PR slot's two lines below wide.
@@ -132,15 +150,29 @@ export async function renderPane($: EngineInterface, e: PaneInput) {
         ? ['Run gh auth login', 'to see pull requests here.']
         : null
 
-  return (
-    <Box flexDirection="column" gap={1}>
-      {header($, ctx, list, ghHint)}
-      {status && actionBar($, ctx, status.branch)}
-      {statusLine($, ctx)}
-      {status && commitComposer($, ctx, status)}
-      {status && sections($, ctx, status)}
-    </Box>
-  )
+  // A repository that can't be read on first look: its name and the error, no bands.
+  if (!status) {
+    return (
+      <Box flexDirection="column" gap={1}>
+        {header($, ctx, list, ghHint)}
+        {statusLine($, ctx)}
+      </Box>
+    )
+  }
+
+  const actions = syncActions($, ctx, status.branch)
+  const { tree, list: drawn } = paneFrame($, ctx, {
+    branch: [header($, ctx, list, ghHint), actionBar($, ctx, actions)],
+    commit: [commitComposer($, ctx, status), statusLine($, ctx)],
+    rows: listRows($, ctx, status),
+    offset: offsets[repo.root] ?? 0,
+    hasPicker: list.length > 1,
+    actions,
+  })
+
+  framed.list = drawn
+
+  return tree
 }
 
 /** Why the pane can't show pull requests, as the PR slot's two lines. */
@@ -169,73 +201,20 @@ function header($: EngineInterface, ctx: Ctx, list: GitPaneRepo[], ghHint: GhHin
       )}
       {status && branchControls($, ctx, status.branch)}
       {status && (
+        // A switch or a new branch starts from the row above, whose Select and
+        // Input can't show a loader, so it shows here.
         <Box key={`sync:${repo.root}`}>
-          <Text dimColor size="footnote" tabular wrap="truncate-end">
-            {syncText(status.branch)}
-          </Text>
+          {busyLine(
+            $,
+            ctx,
+            [`branch:${repo.root}`, `new-branch:${repo.root}`],
+            <Text dimColor size="footnote" tabular wrap="truncate-end">
+              {syncText(status.branch)}
+            </Text>,
+          )}
         </Box>
       )}
       {status && prSlot($, ctx, ghHint)}
-    </Box>
-  )
-}
-
-/** The branch picker and `+ New`, or in the same row the new-branch field while it is open. */
-function branchControls($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
-  const { e, repo, tier } = ctx
-  const { Box, Button, Input, Select } = $.ui.resolve(e)
-  const root = repo.root
-  const field = `new-branch:${root}`
-  const row = `branch-row:${root}`
-
-  if (ctx.isCreating) {
-    return (
-      <Box key={row} justifyContent="space-between" gap={1}>
-        <Input
-          key={field}
-          label="New branch"
-          placeholder="branch name"
-          submitLabel="Create"
-          value={getDraft(field)}
-          onInput={text => void setDraft($, field, text)}
-          onSubmit={name => void createBranch($, root, name)}
-        />
-        <Button
-          key={`cancel-branch:${root}`}
-          plain
-          dimColor
-          label="Cancel"
-          onPress={() => closeNewBranch($, root)}
-        />
-      </Box>
-    )
-  }
-
-  const head = branch.head
-  // Before its first commit a repository lists no branches, but HEAD names one.
-  const names = repo.branches.length > 0 ? repo.branches : head ? [head] : []
-
-  return (
-    <Box key={row} justifyContent="space-between" gap={1}>
-      {names.length > 0 && (
-        // Select refuses an empty list.
-        <Select
-          key={`branch:${root}`}
-          {...labelled(tier, 'Branch')}
-          options={names.map(name => ({ value: name }))}
-          {...(head ? { value: head } : {})}
-          onSelect={name => {
-            if (name !== head) void switchBranch($, root, name)
-          }}
-        />
-      )}
-      <Button
-        key={`create-branch:${root}`}
-        plain
-        dimColor
-        label="+ New"
-        onPress={() => openNewBranch($, root)}
-      />
     </Box>
   )
 }
@@ -262,7 +241,7 @@ function syncText(branch: GitPaneBranch): string {
  */
 function prSlot($: EngineInterface, ctx: Ctx, ghHint: GhHint | null) {
   const { e, repo, tier } = ctx
-  const { Box, Button, Text } = $.ui.resolve(e)
+  const { Box, Text } = $.ui.resolve(e)
   const key = `pr:${repo.root}`
   const info = ctx.pr
   const isWide = tier === 'wide'
@@ -279,15 +258,16 @@ function prSlot($: EngineInterface, ctx: Ctx, ghHint: GhHint | null) {
       <Text dimColor wrap="truncate-end">
         {first}
       </Text>
-      {!ghHint && info?.kind === 'none' && info.canCreate && (
-        <Button
-          key={`create-pr:${repo.root}`}
-          plain
-          dimColor
-          label="+ Create PR"
-          onPress={() => createPr($, repo.root)}
-        />
-      )}
+      {!ghHint &&
+        info?.kind === 'none' &&
+        info.canCreate &&
+        actionButton($, ctx, {
+          key: `create-pr:${repo.root}`,
+          plain: true,
+          dimColor: true,
+          label: '+ Create PR',
+          onPress: () => createPr($, repo.root),
+        })}
     </Box>
   )
 
@@ -367,16 +347,13 @@ function prSummary($: EngineInterface, ctx: Ctx, pr: GitPanePr, isAfterLink: boo
 }
 
 /**
- * Room Pull keeps for its label with a count (`Pull ↓9`): the terminal's
- * brackets, and desktop's hotkey badge besides. Push is last in its row, so
- * its label can grow without moving anything.
+ * Fetch, Pull and Push, with the counts in the labels. None is primary. Each
+ * keeps room for its widest label (`Pull ↓9`, `⠋ Publishing`), so nothing
+ * slides when a count or a loader comes, and at narrow the row wraps the same
+ * way in every state.
  */
-const PULL_CELLS = buttonCells('Pull ↓9', false) + 2
-
-/** Fetch, Pull and Push, with the counts in the labels. None is primary. */
-function actionBar($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
-  const { e, repo, tier } = ctx
-  const { Box, Button } = $.ui.resolve(e)
+function syncActions($: EngineInterface, ctx: Ctx, branch: GitPaneBranch): ActionButtonProps[] {
+  const { repo } = ctx
   const root = repo.root
   const pushLabel = !branch.upstream
     ? 'Publish'
@@ -385,31 +362,54 @@ function actionBar($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
       : 'Push'
   const pullLabel = branch.behind > 0 ? `Pull ↓${branch.behind}` : 'Pull'
 
+  return [
+    {
+      key: `fetch:${root}`,
+      hotkey: 'f',
+      label: 'Fetch',
+      onPress: () => fetch($, root),
+      reserve: { doing: 'Fetching' },
+    },
+    {
+      key: `pull:${root}`,
+      hotkey: 'p',
+      label: pullLabel,
+      onPress: () => pull($, root),
+      reserve: { doing: 'Pulling', widest: 'Pull ↓9' },
+    },
+    {
+      key: `push:${root}`,
+      hotkey: 'u',
+      label: pushLabel,
+      onPress: () => push($, repo),
+      reserve: { doing: 'Publishing', widest: 'Push ↑9' },
+    },
+  ]
+}
+
+/** The sync buttons in a row, which wraps at narrow. */
+function actionBar($: EngineInterface, ctx: Ctx, actions: ActionButtonProps[]) {
+  const { Box } = $.ui.resolve(ctx.e)
+
   return (
-    <Box key={`actions:${root}`} gap={1} {...wrapping(tier)}>
-      <Button key={`fetch:${root}`} hotkey="f" label="Fetch" onPress={() => fetch($, root)} />
-      <Box minWidth={PULL_CELLS}>
-        <Button key={`pull:${root}`} hotkey="p" label={pullLabel} onPress={() => pull($, root)} />
-      </Box>
-      <Button key={`push:${root}`} hotkey="u" label={pushLabel} onPress={() => push($, repo)} />
+    <Box key={`actions:${ctx.repo.root}`} gap={1} {...wrapping(ctx.tier)}>
+      {actions.map(action => actionButton($, ctx, action))}
     </Box>
   )
 }
 
 /**
- * The one line saying what is running, what failed, or what just worked; a
- * blank line when there's nothing to say, so it never comes and goes. An error
- * is cut to this line: a long one is also shown whole in a toast.
+ * The one line saying what the last action came to: what failed, or what
+ * just worked. A blank line when there's nothing to say, including while an
+ * action runs (its control shows that), so it never comes and goes. An error
+ * is cut to this line: a long one is also shown whole in a toast. It closes
+ * the Commit band, so framed it is the pane's last line.
  */
 function statusLine($: EngineInterface, ctx: Ctx) {
   const { Box, Text } = $.ui.resolve(ctx.e)
   const notice = ctx.notice
   const error = notice?.kind === 'error' ? notice.text : ctx.repo.error
-  const line = ctx.busy ? (
-    <Text color="suggestion" wrap="truncate-end">
-      {`⋯ ${ctx.busy}`}
-    </Text>
-  ) : error ? (
+  const line = error ? (
     <Text color="error" wrap="truncate-end">
       {`✗ ${oneLine(error)}`}
     </Text>
@@ -442,7 +442,7 @@ function oneLine(text: string): string {
  */
 function commitComposer($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
   const { e, repo } = ctx
-  const { Box, Button, Input, Text } = $.ui.resolve(e)
+  const { Box, Input, Text } = $.ui.resolve(e)
   const root = repo.root
   const field = `message:${root}`
   const cleared = ctx.resets[field] ?? 0
@@ -463,19 +463,29 @@ function commitComposer($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
         }}
       />
       <Box key={`composer-line:${root}`}>
-        {staged === 0 ? (
+        {e.surface === 'desktop' ? (
+          // Desktop's Commit is the field's own button, which can't show a
+          // loader, so the line under it does.
+          busyLine(
+            $,
+            ctx,
+            [`commit:${root}`],
+            <Text dimColor>
+              {staged === 0 ? 'Stage files to commit' : `${plural(staged, 'file')} staged`}
+            </Text>,
+            running => `${running.doing} ${plural(staged, 'file')}`,
+          )
+        ) : staged === 0 ? (
           <Text dimColor>Stage files to commit</Text>
-        ) : e.surface === 'desktop' ? (
-          <Text dimColor>{`${plural(staged, 'file')} staged`}</Text>
         ) : (
-          <Button
-            key={`commit:${root}`}
-            hotkey="c"
+          actionButton($, ctx, {
+            key: `commit:${root}`,
+            hotkey: 'c',
             // While a question waits, nothing else is primary: answering it comes first.
-            {...(ctx.pending ? {} : { variant: 'primary' as const })}
-            label={`Commit ${plural(staged, 'file')}`}
-            onPress={() => commitDraft($, root)}
-          />
+            ...(ctx.pending ? {} : { variant: 'primary' as const }),
+            label: `Commit ${plural(staged, 'file')}`,
+            onPress: () => commitDraft($, root),
+          })
         )}
       </Box>
     </Box>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>git-pane design</title>
+<link rel="stylesheet" href="tokens.css">
+<script src="preview.js"></script>
+<style>
+  body { margin: 0; padding: 24px 16px 48px; background: var(--ref-surface); color: var(--text); font: 14px/20px var(--font-ui); }
+  main { max-width: 960px; margin: 0 auto; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 24px 0 8px; }
+  h1 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
+  h2 { margin: 32px 0 12px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--inactive); }
+  p { margin: 0 0 8px; color: var(--inactive); }
+  a { color: var(--suggestion); }
+  select { font: inherit; color: var(--text); background: var(--ref-field); border: 1px solid var(--ref-line); border-radius: 6px; padding: 2px 6px; }
+  .card { margin: 0 0 16px; border: 1px solid var(--ref-line); border-radius: 8px; overflow: hidden; }
+  .card h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--ref-line); font-size: 13px; line-height: 18px; font-weight: 600; }
+  .card h3 a { font-weight: 400; }
+  iframe { display: block; width: 100%; border: 0; }
+  ul { margin: 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <iframe data-src="components/Cover/preview.html" style="height: 288px" title="git-pane"></iframe>
+
+  <div class="bar">
+    <h1>git-pane design</h1>
+    <label>Theme
+      <select id="theme">
+        <option value="desktop-dark">Desktop dark (sampled)</option>
+        <option value="terminal-dark">Terminal, Claude dark</option>
+        <option value="terminal-light">Terminal, Claude light</option>
+      </select>
+    </label>
+  </div>
+  <p>Reference drawings of each component on both surfaces. The real pane passes theme keys only, so it follows whatever theme the person runs. The rules behind these drawings are in <a href="README.md">README.md</a>.</p>
+
+  <h2>Screens</h2>
+  <ul>
+    <li><a href="screens/desktop.html">Desktop, docked pane</a>, annotated zone by zone</li>
+    <li><a href="screens/terminal.html">Terminal, docked pane</a>, annotated zone by zone</li>
+    <li><a href="screens/README.md">Notes</a> on the frame, a long list, a short dock, the inline and widget forms, opening the pane, and deleting a branch</li>
+  </ul>
+
+  <h2>Frame</h2>
+  <section class="card"><h3>PaneFrame <a href="components/PaneFrame/README.md">Guide</a></h3><iframe data-src="components/PaneFrame/preview.html" style="height: 880px" title="PaneFrame"></iframe></section>
+  <section class="card"><h3>FileList <a href="components/FileList/README.md">Guide</a></h3><iframe data-src="components/FileList/preview.html" style="height: 300px" title="FileList"></iframe></section>
+
+  <h2>Header</h2>
+  <section class="card"><h3>RepoPicker <a href="components/RepoPicker/README.md">Guide</a></h3><iframe data-src="components/RepoPicker/preview.html" style="height: 150px" title="RepoPicker"></iframe></section>
+  <section class="card"><h3>BranchControls <a href="components/BranchControls/README.md">Guide</a></h3><iframe data-src="components/BranchControls/preview.html" style="height: 320px" title="BranchControls"></iframe></section>
+  <section class="card"><h3>SyncLine <a href="components/SyncLine/README.md">Guide</a></h3><iframe data-src="components/SyncLine/preview.html" style="height: 150px" title="SyncLine"></iframe></section>
+  <section class="card"><h3>PrRow <a href="components/PrRow/README.md">Guide</a></h3><iframe data-src="components/PrRow/preview.html" style="height: 260px" title="PrRow"></iframe></section>
+
+  <h2>Actions</h2>
+  <section class="card"><h3>ActionBar <a href="components/ActionBar/README.md">Guide</a></h3><iframe data-src="components/ActionBar/preview.html" style="height: 150px" title="ActionBar"></iframe></section>
+  <section class="card"><h3>CommitComposer <a href="components/CommitComposer/README.md">Guide</a></h3><iframe data-src="components/CommitComposer/preview.html" style="height: 200px" title="CommitComposer"></iframe></section>
+  <section class="card"><h3>InlineConfirm <a href="components/InlineConfirm/README.md">Guide</a></h3><iframe data-src="components/InlineConfirm/preview.html" style="height: 320px" title="InlineConfirm"></iframe></section>
+
+  <h2>Feedback</h2>
+  <section class="card"><h3>BusyControl <a href="components/BusyControl/README.md">Guide</a></h3><iframe data-src="components/BusyControl/preview.html" style="height: 250px" title="BusyControl"></iframe></section>
+  <section class="card"><h3>StatusLine <a href="components/StatusLine/README.md">Guide</a></h3><iframe data-src="components/StatusLine/preview.html" style="height: 150px" title="StatusLine"></iframe></section>
+
+  <h2>Changes</h2>
+  <section class="card"><h3>SectionHeader <a href="components/SectionHeader/README.md">Guide</a></h3><iframe data-src="components/SectionHeader/preview.html" style="height: 230px" title="SectionHeader"></iframe></section>
+  <section class="card"><h3>FileRow <a href="components/FileRow/README.md">Guide</a></h3><iframe data-src="components/FileRow/preview.html" style="height: 210px" title="FileRow"></iframe></section>
+  <section class="card"><h3>EmptyState <a href="components/EmptyState/README.md">Guide</a></h3><iframe data-src="components/EmptyState/preview.html" style="height: 190px" title="EmptyState"></iframe></section>
+
+  <h2>Opening the pane</h2>
+  <section class="card"><h3>GitChip <a href="components/GitChip/README.md">Guide</a></h3><iframe data-src="components/GitChip/preview.html" style="height: 300px" title="GitChip"></iframe></section>
+
+  <h2>Widget</h2>
+  <section class="card"><h3>Glance <a href="components/Glance/README.md">Guide</a></h3><iframe data-src="components/Glance/preview.html" style="height: 130px" title="Glance"></iframe></section>
+</main>
+<script>
+  const select = document.getElementById('theme')
+  const frames = document.querySelectorAll('iframe[data-src]')
+  select.value = document.documentElement.dataset.theme ?? select.options[0].value
+
+  function show() {
+    document.documentElement.dataset.theme = select.value
+    for (const frame of frames) frame.src = `${frame.dataset.src}?theme=${select.value}`
+  }
+
+  // A card grows to fit its drawing where the browser lets the page measure
+  // it. Opened from file://, it keeps the height written on it.
+  for (const frame of frames) {
+    frame.addEventListener('load', () => {
+      try {
+        frame.style.height = `${frame.contentDocument.documentElement.scrollHeight}px`
+      } catch {}
+    })
+  }
+
+  select.addEventListener('change', show)
+  show()
+</script>
+</body>
+</html>

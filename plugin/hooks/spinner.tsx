@@ -1,0 +1,69 @@
+// A loader: what takes a control's place while the action it started runs.
+// A surface module, so its frames tick on the surface itself and the pane
+// never redraws for them. It holds still while the window is in the
+// background, and draws a still `⋯` when the viewer asked for less motion.
+// Pressing it posts `{ busy: true }`, which the hooks module answers with a
+// `Still pulling` toast.
+import type { ClientModule } from 'claude-code'
+
+/**
+ * `button`: a Button labeled `⠋ Pulling`, as plain, filled or primary as the
+ * control it stands in for; an empty label draws the frame alone. `row`: a
+ * plain Button holding the frame dim, then the label (a file row's name).
+ * `line`: a line of text, `⠋ Switching to dev`, in `suggestion`.
+ */
+export type SpinnerProps = {
+  kind: 'button' | 'row' | 'line'
+  label: string
+  plain?: true
+  dimColor?: true
+  variant?: 'primary'
+}
+
+type State = { frame: number }
+
+/** The frames, one cell each on the terminal and one width on desktop. */
+const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+/** Drawn in place of the frames while the viewer asked for less motion. */
+const STILL = '⋯'
+const FRAME_MS = 80
+
+const Spinner: ClientModule<SpinnerProps, State> = (props, surface) => {
+  const { Button, Text } = surface.elements
+
+  if (surface.state === undefined) {
+    surface.every(FRAME_MS, () => {
+      if (surface.isMotionReduced || !surface.isWindowFocused) return
+
+      surface.setState({ frame: ((surface.state?.frame ?? 0) + 1) % FRAMES.length })
+    })
+    surface.setState({ frame: 0 })
+  }
+
+  const glyph = surface.isMotionReduced ? STILL : (FRAMES[surface.state?.frame ?? 0] ?? STILL)
+  const onPress = () => surface.post({ busy: true })
+
+  if (props.kind === 'line') return <Text color="suggestion">{`${glyph} ${props.label}`}</Text>
+
+  if (props.kind === 'row') {
+    return (
+      <Button key="loader" plain onPress={onPress}>
+        <Text dimColor>{glyph}</Text>
+        {props.label}
+      </Button>
+    )
+  }
+
+  return (
+    <Button
+      key="loader"
+      label={props.label ? `${glyph} ${props.label}` : glyph}
+      {...(props.plain ? { plain: true as const } : {})}
+      {...(props.dimColor ? { dimColor: true } : {})}
+      {...(props.variant ? { variant: props.variant } : {})}
+      onPress={onPress}
+    />
+  )
+}
+
+export default Spinner

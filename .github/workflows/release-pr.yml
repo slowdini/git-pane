@@ -18,49 +18,15 @@ jobs:
   open-release-pr:
     name: Bump the version and open the release PR
     runs-on: ubuntu-latest
-    env:
-      VERSION: ${{ inputs.version }}
     steps:
-      - name: Check the version's format
-        run: |
-          if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::The version must be X.Y.Z, with no prefix or suffix. Got: $VERSION"
-            exit 1
-          fi
-
       # The token is a personal access token, so the pushed commit and the
       # pull request trigger CI. Those made with the default token don't.
       - uses: actions/checkout@v7
         with:
           ref: dev
-          fetch-depth: 0
           token: ${{ secrets.RELEASE_PR_TOKEN }}
 
-      - name: Check there's no open release PR
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
-        run: |
-          OPEN=$(gh pr list --base main --head dev --state open --json url --jq '.[0].url // ""')
-          if [ -n "$OPEN" ]; then
-            echo "::error::A release pull request is already open: $OPEN. Merge or close it first."
-            exit 1
-          fi
-
-      - name: Check the version is new
-        run: |
-          CURRENT=$(jq -r .version plugin/.claude-plugin/plugin.json)
-          LATEST=$(git tag --list 'v*' --sort=-v:refname | head -n1)
-          LATEST=${LATEST#v}
-          for OTHER in "$CURRENT" "$LATEST"; do
-            [ -n "$OTHER" ] || continue
-            HIGHEST=$(printf '%s\n%s\n' "$OTHER" "$VERSION" | sort -V | tail -n1)
-            if [ "$VERSION" = "$OTHER" ] || [ "$HIGHEST" != "$VERSION" ]; then
-              echo "::error::The new version ($VERSION) must be strictly greater than plugin.json's version ($CURRENT) and the latest release (v${LATEST:-none})."
-              exit 1
-            fi
-          done
-          echo "Bumping $CURRENT to $VERSION."
-
+      # The bump command formats plugin.json with biome, which npm ci installs.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -69,29 +35,16 @@ jobs:
       - name: Install dev tools
         run: npm ci
 
-      - name: Bump the version
-        run: |
-          jq --arg version "$VERSION" '.version = $version' plugin/.claude-plugin/plugin.json > "$RUNNER_TEMP/plugin.json"
-          mv "$RUNNER_TEMP/plugin.json" plugin/.claude-plugin/plugin.json
-          npx biome format --write plugin/.claude-plugin/plugin.json
-          git diff
-
-      - name: Commit and push the bump
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Bump the version to $VERSION"
-          git push origin HEAD:dev
-
-      - name: Open the release PR
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
-        run: |
-          cat > "$RUNNER_TEMP/body.md" <<'EOF'
-          <!-- release-notes -->
-          ## Release notes
-
-          _Replace this paragraph with notes for this release. If it's left unchanged, the release uses GitHub's generated notes instead._
-          EOF
-          URL=$(gh pr create --base main --head dev --title "Release v$VERSION" --body-file "$RUNNER_TEMP/body.md")
-          echo "Opened the release PR: $URL" >> "$GITHUB_STEP_SUMMARY"
+      - uses: slowdini/solo-developer-toolkit/actions/open-release-pr@v0
+        with:
+          version: ${{ inputs.version }}
+          version-command: jq -r .version plugin/.claude-plugin/plugin.json
+          # The action runs this with bash -c, which keeps going after a
+          # failed line unless set -e stops it.
+          bump-command: |
+            set -e
+            jq --arg version "$VERSION" '.version = $version' plugin/.claude-plugin/plugin.json > "$RUNNER_TEMP/plugin.json"
+            mv "$RUNNER_TEMP/plugin.json" plugin/.claude-plugin/plugin.json
+            npx biome format --write plugin/.claude-plugin/plugin.json
+          commit-message: "chore: bump the version to {version}"
+          token: ${{ secrets.RELEASE_PR_TOKEN }}

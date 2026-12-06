@@ -29,6 +29,9 @@ jobs:
       - name: Lint and format
         run: npx biome ci .
 
+      - name: Check design/tokens.css matches tokens.json
+        run: node scripts/design-tokens.mjs --check
+
       # The latest Claude Code on purpose: the mod API is early access, so a
       # release that breaks the mod fails here before users meet it.
       # DISABLE_UPDATES must stay unset here: with it set, the installer skips
@@ -55,46 +58,15 @@ jobs:
 
   # A release is a merge into main, and installed copies update only when
   # plugin.json's version changes, so each PR into main must come from dev (or
-  # a hotfix branch) and carry a new version.
+  # a hotfix branch) and carry a new version. The ruleset for main requires
+  # this job by its name.
   release-guard:
     name: Release guard
     if: github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - uses: slowdini/solo-developer-toolkit/actions/release-guard@v0
         with:
-          fetch-depth: 0
-
-      - name: Check the source branch
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          case "$HEAD_REF" in
-            dev | hotfix/*) echo "Releasing from $HEAD_REF." ;;
-            *)
-              echo "::error::Pull requests into main come from dev or a hotfix/* branch, not $HEAD_REF."
-              exit 1
-              ;;
-          esac
-
-      - name: Check the version is new
-        run: |
-          VERSION=$(jq -r .version plugin/.claude-plugin/plugin.json)
-          if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::plugin.json's version must be X.Y.Z, not $VERSION."
-            exit 1
-          fi
-
-          LATEST=$(git tag --list 'v*' --sort=-v:refname | head -n1)
-          if [ -z "$LATEST" ]; then
-            echo "No release tag yet, so $VERSION is the first release."
-            exit 0
-          fi
-
-          LATEST=${LATEST#v}
-          HIGHEST=$(printf '%s\n%s\n' "$LATEST" "$VERSION" | sort -V | tail -n1)
-          if [ "$VERSION" = "$LATEST" ] || [ "$HIGHEST" != "$VERSION" ]; then
-            echo "::error::plugin.json's version ($VERSION) must be greater than the latest release (v$LATEST). Installed copies update only when the version changes."
-            exit 1
-          fi
-          echo "Releasing $VERSION, after v$LATEST."
+          version-command: jq -r .version plugin/.claude-plugin/plugin.json

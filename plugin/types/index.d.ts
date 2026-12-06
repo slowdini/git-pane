@@ -26,6 +26,16 @@ export type GitPaneStatus = {
   conflicted: GitPaneFile[]
 }
 
+/** What the pane knows of a local branch besides its name. */
+export type GitPaneBranchInfo = {
+  /** The commit it points at. */
+  oid: string
+  /** `none` before it's pushed, `gone` once its remote branch was deleted. */
+  upstream: 'none' | 'gone' | 'live'
+  /** Checked out in another worktree, so git won't delete it. */
+  inWorktree: boolean
+}
+
 /** One repository as the pane last read it. */
 export type GitPaneRepo = {
   /** The repository's real top level. */
@@ -41,6 +51,20 @@ export type GitPaneRepo = {
   stashes: number
   /** What went wrong reading or acting on it, shown in its section. */
   error: string | null
+  /** The branch the remote calls its default; null when there's none to go by. */
+  defaultBranch: string | null
+  /** Each local branch's commit, upstream and worktree, by name. */
+  branchInfo: Record<string, GitPaneBranchInfo>
+  /** Local branches whose work the default branch holds: reached by it, or ended a merged PR. */
+  merged: string[]
+}
+
+/** What a repository's remote says, read less often than its status. */
+export type GitPaneRemote = {
+  /** The remote's HEAD branch; null when it couldn't be asked. */
+  defaultBranch: string | null
+  /** Head commits of the PRs merged into the default branch; empty without gh. */
+  mergedTips: string[]
 }
 
 /** Whether the tools the pane runs are there. */
@@ -69,6 +93,17 @@ export type GitPaneConfirm =
   | { action: 'discard'; path: string; isUntracked: boolean }
   | { action: 'stash' }
   | { action: 'pop' }
+  | { action: 'delete-branch'; branch: string }
+
+/** The action running in a repository, and the control whose place shows its loader. */
+export type GitPaneBusy = {
+  /** The key of the control that started it, whose place shows the loader: `pull:<root>`. */
+  control: string
+  /** What is happening, in sentence case with no ellipsis: `Pulling`, `Switching to dev`. */
+  doing: string
+  /** False for the action's first moment, so a quick one never shows a loader or dims anything. */
+  isShown: boolean
+}
 
 /** The status line's message after an action: what it did, or why it failed. */
 export type GitPaneNotice = {
@@ -85,6 +120,10 @@ declare module 'claude-code' {
       active: string
       /** Roots of the repositories whose new-branch field is open. */
       creating: Shaped<string[]>
+      /** The branch picked in each repository whose delete picker is open, by root. */
+      deleting: Shaped<Record<string, string>>
+      /** What each repository's remote says, by root. */
+      remote: Shaped<Record<string, GitPaneRemote>>
       /** Folders added with /add-dir this session. */
       added: Shaped<string[]>
       /** Each repository's pull request, by root; read with gh. */
@@ -95,10 +134,12 @@ declare module 'claude-code' {
       drafts: Shaped<Record<string, string>>
       /** How many times each field was cleared, by field key; part of its Input's key. */
       resets: Shaped<Record<string, number>>
-      /** The action running in each repository, by root: `Pushing…`. */
-      busy: Shaped<Record<string, string>>
+      /** The action running in each repository, by root. */
+      busy: Shaped<Record<string, GitPaneBusy>>
       /** The last action's status line for each repository, by root. */
       notices: Shaped<Record<string, GitPaneNotice>>
+      /** The first row of each repository's file list the framed pane shows, by root. */
+      scroll: Shaped<Record<string, number>>
       /** Whether the pane is open now, so timers only work while it shows. */
       isOpen: boolean
       /** Whether the repositories have been read once, so the pane says it is reading until then. */

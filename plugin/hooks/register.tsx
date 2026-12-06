@@ -1,28 +1,32 @@
 import type { Register } from 'claude-code'
 
-import { restorePickedRepo } from './ops'
+import { LOADER } from './busy'
+import { restorePickedRepo, stillDoing } from './ops'
 import {
   autoFetchIfOpen,
+  closeForPerson,
   configure,
   openForPerson,
   openPane,
   PANE,
   refresh,
   refreshIfOpen,
-  refreshPrs,
-  refreshPrsIfOpen,
+  refreshRemote,
+  refreshRemoteIfOpen,
   refreshSoon,
 } from './refresh'
-import { addDirectory, getIsOpen, loadDrafts, setIsOpen } from './state'
+import { scrollList } from './scroll'
+import { addDirectory, getBusy, getIsOpen, loadDrafts, setIsOpen } from './state'
 import { renderFailure, renderPane } from './view'
 
 /** Tools whose calls can change files, after which the pane re-reads git. */
 const WRITERS = new Set(['Bash', 'Edit', 'Write', 'NotebookEdit'])
 /** gh asks GitHub over the network, so it runs far less often than git. */
 const PR_POLL_MS = 60_000
-/** The chip beside the desktop's message box: its Client's key, and its width in cells. */
+/** The chip beside the desktop's message box: its Client's key, and its size in cells and rows. */
 const CHIP = 'git-chip'
 const CHIP_COLUMNS = 3
+const CHIP_ROWS = 1.25
 
 export const register: Register = (on, options) => {
   const pollMs = Math.max(2, Number(options.pollSeconds ?? 5)) * 1000
@@ -39,10 +43,10 @@ export const register: Register = (on, options) => {
 
     if ((await $.store.get('isOpen')) === true) {
       await openPane($)
-      $.clock.after(0, () => void refresh($).then(() => refreshPrs($)))
+      $.clock.after(0, () => void refresh($).then(() => refreshRemote($)))
     }
     $.clock.every(pollMs, () => void refreshIfOpen($))
-    $.clock.every(PR_POLL_MS, () => void refreshPrsIfOpen($))
+    $.clock.every(PR_POLL_MS, () => void refreshRemoteIfOpen($))
 
     if (fetchMinutes > 0) {
       $.clock.every(fetchMinutes * 60_000, () => void autoFetchIfOpen($))
@@ -70,21 +74,34 @@ export const register: Register = (on, options) => {
     )
   }).catch((_, e, next) => next(e))
 
-  // The `git` chip beside the desktop's message box; a click on it opens the pane.
+  // The branch chip beside the desktop's message box; a click on it opens the
+  // pane, or closes it while it's open. A one-row cell's middle is a quarter of
+  // a row below the middle of the controls under the box, so the chip floats
+  // above the cell's foot, its own middle level with theirs.
   on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
     if (e.surface !== 'desktop' || e.props.maxColumns < CHIP_COLUMNS) return next(e)
 
     const { Box, Client } = $.ui.resolve(e)
 
     return (
-      <Box>
-        <Client key={CHIP} module="./chip.tsx" width={CHIP_COLUMNS} />
+      <Box width={CHIP_COLUMNS} height={1}>
+        <Box position="absolute" left={0} bottom={0.125} width={CHIP_COLUMNS} height={CHIP_ROWS}>
+          <Client key={CHIP} module="./chip.tsx" width={CHIP_COLUMNS} height={CHIP_ROWS} />
+        </Box>
       </Box>
     )
   }).catch((_, e, next) => next(e))
 
   on('ui.message', async ($, e, next) => {
-    if (e.element === CHIP) await openForPerson($)
+    if (e.element === CHIP) await ((await getIsOpen($)) ? closeForPerson($) : openForPerson($))
+
+    // A press on a loader: its action is still running.
+    if (e.element?.startsWith(LOADER)) {
+      const control = e.element.slice(LOADER.length)
+      const running = Object.values(await getBusy($)).find(busy => busy.control === control)
+
+      if (running) $.ui.toast(stillDoing(running.doing))
+    }
 
     return next(e)
   }).catch((_, e, next) => next(e))
@@ -97,6 +114,17 @@ export const register: Register = (on, options) => {
     }
 
     return next(e)
+  }).catch((_, e, next) => next(e))
+
+  // The wheel and the scroll keys over the pane. Framed, the pane moves its
+  // own file list and the surface's window stays still, so the bands around
+  // the list never move. Stacked, the surface scrolls the whole body.
+  on('ui.scroll', { requestId: PANE }, async ($, e, next) => {
+    if (!(await scrollList($, e.by))) return next(e)
+
+    $.ui.invalidate('ui.render')
+
+    return {}
   }).catch((_, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {

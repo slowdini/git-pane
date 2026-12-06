@@ -17,52 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - uses: slowdini/solo-developer-toolkit/actions/publish-release@v0
         with:
-          fetch-depth: 0
-
-      - name: Read the version
-        id: version
-        run: |
-          VERSION=$(jq -r .version plugin/.claude-plugin/plugin.json)
-          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
-          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "v$VERSION is already tagged, so there's nothing to release."
-            echo "is_new=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_new=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      # The notes are the body of the pull request that was merged, unless it
-      # still holds the template's placeholder.
-      - name: Write the release notes
-        if: steps.version.outputs.is_new == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          BODY=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].body // ""')
-          if [ -n "$BODY" ] && ! printf '%s' "$BODY" | grep -q 'Replace this paragraph'; then
-            echo "Using the release PR's body."
-            printf '%s\n' "$BODY" > "$RUNNER_TEMP/notes.md"
-          else
-            echo "Using GitHub's generated notes."
-            PREVIOUS=$(git tag --list 'v*' --sort=-v:refname | head -n1)
-            gh api "repos/$REPO/releases/generate-notes" \
-              -f tag_name="$TAG" \
-              -f target_commitish="$GITHUB_SHA" \
-              ${PREVIOUS:+-f previous_tag_name="$PREVIOUS"} \
-              --jq .body > "$RUNNER_TEMP/notes.md"
-          fi
-          cat "$RUNNER_TEMP/notes.md"
-
-      - name: Publish the release
-        if: steps.version.outputs.is_new == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          gh release create "$TAG" \
-            --target "$GITHUB_SHA" \
-            --title "git-pane $TAG" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+          version-command: jq -r .version plugin/.claude-plugin/plugin.json
+          title: git-pane {tag}

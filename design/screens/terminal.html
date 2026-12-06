@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>git-pane, terminal docked pane</title>
+<style>
+body{margin:0}
+a{color:#ffffff;text-decoration:none}a:hover{color:#ffffff}
+</style>
+</head>
+<body>
+<div style="width: 1240px; height: 1000px; box-sizing: border-box; padding: 40px 40px 40px 56px; display: flex; gap: 48px; background: #101010; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;">
+
+  <div style="position: relative; flex-shrink: 0; height: 920px; box-sizing: border-box; padding: 24px 8px 8px; background: #262626; border: 1px solid #3a3a3a; border-radius: 4px; color: #ffffff; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 17px;">
+    <span aria-hidden="true" style="position: absolute; top: 4px; right: 8px; color: #999999;">×</span>
+    <div style="width: 89ch; height: 100%; display: flex; flex-direction: column; white-space: pre;">
+
+      <!-- Branch band -->
+      <div style="position: relative; flex-shrink: 0; display: flex; flex-direction: column;">
+        <span aria-hidden="true" style="position: absolute; left: -54px; top: -2px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font: 11px/20px system-ui, sans-serif; text-align: center; color: #d6d6d6; box-sizing: border-box;">1</span>
+        <span>Repo: git-pane ▾</span>
+        <div style="display: flex; justify-content: space-between;"><span>Branch: test-branch ▾</span><span style="color: #999999;"><button type="button" style="padding: 0; border: 0; background: none; color: #999999; font: inherit;">+ New</button> · <button type="button" style="padding: 0; border: 0; background: none; color: #999999; font: inherit;">Delete</button></span></div>
+        <span style="color: #999999;">↑2 ↓1 · origin/test-branch</span>
+        <span><a href="#pr">#14 Reorganize the pane layout</a> <span style="color: #999999;">· <span style="color: #4eba65;">Open</span> · <span style="color: #4eba65;">✓ 3</span> <span style="color: #ff6b80;">✗ 1</span> <span style="color: #ffc107;">⋯ 1</span> · Review required</span></span>
+      </div>
+      <span style="flex-shrink: 0;"> </span>
+
+      <div style="position: relative; flex-shrink: 0; display: flex; gap: 1ch;">
+        <span aria-hidden="true" style="position: absolute; left: -54px; top: -2px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font: 11px/20px system-ui, sans-serif; text-align: center; color: #d6d6d6; box-sizing: border-box;">2</span>
+        <button type="button" style="padding: 0; border: 0; background: none; color: #ffffff; font: inherit; font-weight: 700;">[ Fetch ]</button>
+        <button type="button" style="padding: 0; border: 0; background: none; color: #ffffff; font: inherit; font-weight: 700;">[ Pull ↓1 ]</button>
+        <button type="button" style="padding: 0; border: 0; background: none; color: #ffffff; font: inherit; font-weight: 700;">[ Push ↑2 ]</button>
+      </div>
+
+      <span aria-hidden="true" style="flex-shrink: 0; overflow: hidden; color: #505050;">─────────────────────────────────────────────────────────────────────────────────────────</span>
+
+      <!-- Files band: takes the rows the other two leave -->
+      <div style="position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column;">
+        <span aria-hidden="true" style="position: absolute; left: -54px; top: -2px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font: 11px/20px system-ui, sans-serif; text-align: center; color: #d6d6d6; box-sizing: border-box;">3</span>
+        <div style="display: flex; justify-content: space-between;"><span><b>Staged</b> <span style="color: #999999;">2</span></span><button type="button" style="padding: 0; border: 0; background: none; color: #999999; font: inherit;">Unstage all</button></div>
+        <div style="display: flex; justify-content: space-between;"><button type="button" style="padding: 0; border: 0; background: none; color: #ffffff; font: inherit; white-space: pre;"><span style="color: #999999;">☑</span> view.tsx  <span style="color: #999999;">hooks/</span></button><span style="width: 3ch; color: #ffc107;">M</span></div>
+        <div style="display: flex; justify-content: space-between;"><button type="button" style="padding: 0; border: 0; background: none; color: #ffffff; font: inherit; white-space: pre;"><span style="color: #999999;">☑</span> layout.ts  <span style="color: #999999;">hooks/</span></button><span style="width: 3ch; color: #4eba65;">A</span></div>
+        <span> </span>
+        <div style="display: flex; justify-content: space-between;"><span><b>Changes</b> <span style="color: #999999;">3</span></span><span style="color: #999999;"><button type="button" style="padding: 0; border: 0; background: none; color: #999999; font: inherit;">Pop (1)</button> · <button type="button" style="padding: 0; border: 0; background: none; color: #999999; font: inherit;">Stash</button> · <button type="button" style="padding: 0; border: 0; background: none; color: #999999; font: inherit;">Stage all</button></span></div>
+        <div style="display: flex; justify-content: space-between;"><button type="button" style="padding: 0; border: 0; background: none; color: #ffffff; font: inherit; white-space: pre;"><span style="color: #999999;">☐</span> README.md</button><span style="width: 3ch;"><span style="color: #ffc107;">M</span> <button type="button" aria-label="Discard changes to README.md" style="padding: 0; border: 0; background: none; color: #999999; font: inherit;">✕</button></span></div>
+        <div style="display: flex; justify-content: space-between;"><button type="button" style="padding: 0; border: 0; background: none; color: #ffffff; font: inherit; white-space: pre;"><span style="color: #999999;">☐</span> notes.md  <span style="color: #999999;">docs/design/</span></button><span style="width: 3ch;"><span style="color: #4eba65;">?</span> <button type="button" aria-label="Delete notes.md" style="padding: 0; border: 0; background: none; color: #999999; font: inherit;">✕</button></span></div>
+        <div style="display: flex; justify-content: space-between;"><button type="button" style="padding: 0; border: 0; background: none; color: #ffffff; font: inherit; white-space: pre;"><span style="color: #999999;">☐</span> old.ts  <span style="color: #999999;">hooks/</span></button><span style="width: 3ch;"><span style="color: #ff6b80;">D</span> <button type="button" aria-label="Discard deletion of old.ts" style="padding: 0; border: 0; background: none; color: #999999; font: inherit;">✕</button></span></div>
+      </div>
+
+      <span aria-hidden="true" style="flex-shrink: 0; overflow: hidden; color: #505050;">─────────────────────────────────────────────────────────────────────────────────────────</span>
+
+      <!-- Commit band: its last row is the pane's last row -->
+      <div style="position: relative; flex-shrink: 0; display: flex; flex-direction: column;">
+        <span aria-hidden="true" style="position: absolute; left: -54px; top: -2px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font: 11px/20px system-ui, sans-serif; text-align: center; color: #d6d6d6; box-sizing: border-box;">4</span>
+        <label style="display: flex;"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">Commit message</span><input type="text" placeholder="Commit message" style="width: 100%; padding: 0; border: 0; background: none; color: #ffffff; font: inherit;"></label>
+        <span> </span>
+        <span><button type="button" style="padding: 0; border: 0; background: none; color: #b1b9f9; font: inherit; font-weight: 700;">[ Commit 2 files ]</button></span>
+      </div>
+      <span style="flex-shrink: 0;"> </span>
+
+      <div style="position: relative; flex-shrink: 0; display: flex;">
+        <span aria-hidden="true" style="position: absolute; left: -54px; top: -2px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font: 11px/20px system-ui, sans-serif; text-align: center; color: #d6d6d6; box-sizing: border-box;">5</span>
+        <span style="color: #4eba65;">✓ Fetched from origin</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; color: #d6d6d6; font-size: 14px; line-height: 21px;">
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; color: #f2f2f2;">Terminal · fullscreen, docked</h1>
+      <p style="margin: 0; color: #9a9a9a;">89 bodyColumns in a 112-column terminal, wide tier · framed · Claude dark theme</p>
+    </div>
+    <p style="margin: 0;">The same tree as on desktop. Only the surface's drawing differs, plus one branch (4).</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">The frame</b>: the body is <code>bodyRows</code> rows tall, so the Commit band ends on the pane's last row. Each Rule is one row of <code>─</code> in <code>subtle</code>, with no blank row beside it. At wide the two fixed bands and the rules take 13 rows; the Files band gets the rest.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">1 Header</b>: Selects draw as <code>Label: value ▾</code>. The PR link is plain text, still clickable where the terminal supports links.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">2 ActionBar</b>: <code>[ label ]</code> Buttons, one blank row under the header. <code>gap={1}</code> is required, or the brackets touch.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">3 Files band</b>: Staged and Changes, always drawn, with one blank row between them. Blank rows fill the band under the last file. A longer list scrolls inside the band under the wheel, and its last row reads <code>+12 more below</code>.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">4 CommitComposer</b>: the Input is unframed, two rows, and shows only its placeholder until focused. So every surface except desktop adds <code>[ Commit 2 files ]</code> (<code>variant="primary"</code>, hotkey c). With nothing staged, a dim “Stage files to commit” takes the same row.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">5 StatusLine</b>: the pane's last row, one blank row under the composer. Blank when idle and while an action runs.</p>
+    <p style="margin: 0; color: #9a9a9a;">A dock with fewer than 21 rows at wide draws the stacked form: Branch, Commit, Files, scrolled by the terminal's own window. So does the inline placement.</p>
+    <p style="margin: 0; color: #9a9a9a;">Probed here on 2026-11-30: the framed height, the pinned Commit band, the list scrolling itself under the wheel, and the Rule. On 2026-12-04, with the pane itself: the scroll keys, a press on a "more" row, and a short dock. Still to probe: a narrow dock, and truncation of a long path.</p>
+  </div>
+</div>
+</body>
+</html>

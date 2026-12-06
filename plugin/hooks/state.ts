@@ -5,16 +5,18 @@ import type { EngineInterface } from 'claude-code'
 import { atom, read, update } from 'claude-code'
 
 import type {
+  GitPaneBusy,
   GitPaneConfirm,
   GitPaneNotice,
   GitPanePrereqs,
   GitPanePrInfo,
+  GitPaneRemote,
   GitPaneRepo,
 } from '../types'
 
 // Change a shape tag when its value's fields change: a hot reload keeps what
 // the earlier code stored, and the tag makes new code read it as the default.
-const repos = atom({ plugin: 'git-pane', key: 'repos' } as const, [], { shape: 'repos-1' })
+const repos = atom({ plugin: 'git-pane', key: 'repos' } as const, [], { shape: 'repos-2' })
 const prereqs = atom(
   { plugin: 'git-pane', key: 'prereqs' } as const,
   { git: 'ok', gh: 'ok' },
@@ -24,6 +26,14 @@ const active = atom({ plugin: 'git-pane', key: 'active' } as const, '')
 const creating = atom({ plugin: 'git-pane', key: 'creating' } as const, [], {
   shape: 'creating-1',
 })
+const deleting = atom(
+  { plugin: 'git-pane', key: 'deleting' } as const,
+  {},
+  {
+    shape: 'deleting-1',
+  },
+)
+const remote = atom({ plugin: 'git-pane', key: 'remote' } as const, {}, { shape: 'remote-1' })
 const added = atom({ plugin: 'git-pane', key: 'added' } as const, [], { shape: 'added-1' })
 const isOpen = atom({ plugin: 'git-pane', key: 'isOpen' } as const, false)
 const loaded = atom({ plugin: 'git-pane', key: 'loaded' } as const, false)
@@ -32,12 +42,12 @@ const confirms = atom(
   { plugin: 'git-pane', key: 'confirms' } as const,
   {},
   {
-    shape: 'confirms-1',
+    shape: 'confirms-2',
   },
 )
 const drafts = atom({ plugin: 'git-pane', key: 'drafts' } as const, {}, { shape: 'drafts-1' })
 const resets = atom({ plugin: 'git-pane', key: 'resets' } as const, {}, { shape: 'resets-1' })
-const busy = atom({ plugin: 'git-pane', key: 'busy' } as const, {}, { shape: 'busy-1' })
+const busy = atom({ plugin: 'git-pane', key: 'busy' } as const, {}, { shape: 'busy-2' })
 const notices = atom(
   { plugin: 'git-pane', key: 'notices' } as const,
   {},
@@ -45,6 +55,7 @@ const notices = atom(
     shape: 'notices-2',
   },
 )
+const scroll = atom({ plugin: 'git-pane', key: 'scroll' } as const, {}, { shape: 'scroll-1' })
 
 export function getRepos($: EngineInterface) {
   return read($, repos)
@@ -81,6 +92,27 @@ export function setCreating($: EngineInterface, root: string, isOpen: boolean) {
 
     return isOpen ? [...rest, root] : rest
   })
+}
+
+export function getDeleting($: EngineInterface) {
+  return read($, deleting)
+}
+
+/** Opens `root`'s delete picker on `pick`, or closes it with null. */
+export function setDeleting($: EngineInterface, root: string, pick: string | null) {
+  return update($, deleting, all => {
+    const { [root]: _, ...rest } = all
+
+    return pick === null ? rest : { ...rest, [root]: pick }
+  })
+}
+
+export function getRemote($: EngineInterface) {
+  return read($, remote)
+}
+
+export function setRemote($: EngineInterface, all: Record<string, GitPaneRemote>) {
+  return update($, remote, () => all)
 }
 
 export function getAdded($: EngineInterface) {
@@ -152,12 +184,23 @@ export function getBusy($: EngineInterface) {
   return read($, busy)
 }
 
-/** Marks `root` busy with `label`, or clears it with null. */
-export function setBusy($: EngineInterface, root: string, label: string | null) {
+/** Marks `root` busy, or clears it with null. */
+export function setBusy($: EngineInterface, root: string, running: GitPaneBusy | null) {
   return update($, busy, all => {
     const { [root]: _, ...rest } = all
 
-    return label === null ? rest : { ...rest, [root]: label }
+    return running === null ? rest : { ...rest, [root]: running }
+  })
+}
+
+/** Shows the loader of `root`'s running action, if `control` started the one still running. */
+export function showBusy($: EngineInterface, root: string, control: string) {
+  return update($, busy, all => {
+    const running = all[root]
+
+    return running?.control === control && !running.isShown
+      ? { ...all, [root]: { ...running, isShown: true } }
+      : all
   })
 }
 
@@ -170,6 +213,21 @@ export function setNotice($: EngineInterface, root: string, notice: GitPaneNotic
     const { [root]: _, ...rest } = all
 
     return notice === null ? rest : { ...rest, [root]: notice }
+  })
+}
+
+/** The first row of each repository's file list the framed pane shows, by root. */
+export function getScroll($: EngineInterface) {
+  return read($, scroll)
+}
+
+/** Moves `root`'s list to where `to` puts it; a move that goes nowhere redraws nothing. */
+export function setScroll($: EngineInterface, root: string, to: (offset: number) => number) {
+  return update($, scroll, all => {
+    const now = all[root] ?? 0
+    const then = to(now)
+
+    return then === now ? all : { ...all, [root]: then }
   })
 }
 

@@ -1,0 +1,90 @@
+/* Generated from tokens.json by scripts/design-tokens.mjs. Run npm run design instead of editing. */
+
+/* Desktop dark (sampled) */
+:root {
+  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --space-0: 0;
+  --space-col: 9px;
+  --space-row: 12px;
+  --spinner-interval: 80ms;
+  --busy-delay: 250ms;
+  --ref-surface: #181818;
+  --ref-control: #3a3a3a;
+  --ref-field: #242424;
+  --ref-line: #464646;
+  --text: #efefef;
+  --inverseText: #181818;
+  --inactive: #9b9b9b;
+  --subtle: #9b9b9b;
+  --suggestion: #709eea;
+  --success: #68ba54;
+  --warning: #d39629;
+  --error: #e57e77;
+  --merged: #a98cfa;
+  --claude: #a3583a;
+  --diffAdded: #61cd4e;
+  --diffRemoved: #e54250;
+  --meta: var(--inactive);
+  --git-added: var(--success);
+  --git-untracked: var(--success);
+  --git-modified: var(--warning);
+  --git-deleted: var(--error);
+  --git-renamed: var(--suggestion);
+  --git-conflicted: var(--error);
+  --pr-open: var(--success);
+  --pr-draft: var(--inactive);
+  --pr-merged: var(--merged);
+  --pr-closed: var(--error);
+  --check-passed: var(--success);
+  --check-failed: var(--error);
+  --check-pending: var(--warning);
+  --status-busy: var(--suggestion);
+  --status-done: var(--success);
+  --status-error: var(--error);
+  --confirm-question: var(--warning);
+  --rule: var(--subtle);
+  --chip: var(--inactive);
+  --chip-hover: var(--text);
+  --chip-mark: var(--inverseText);
+}
+
+/* Terminal, Claude dark */
+:root[data-theme="terminal-dark"] {
+  --ref-surface: #262626;
+  --ref-control: var(--ref-surface);
+  --ref-field: var(--ref-surface);
+  --ref-line: var(--subtle);
+  --text: #ffffff;
+  --inverseText: #000000;
+  --inactive: #999999;
+  --subtle: #505050;
+  --suggestion: #b1b9f9;
+  --success: #4eba65;
+  --warning: #ffc107;
+  --error: #ff6b80;
+  --merged: #af87ff;
+  --claude: #d77757;
+  --diffAdded: #225c2b;
+  --diffRemoved: #7a2936;
+}
+
+/* Terminal, Claude light */
+:root[data-theme="terminal-light"] {
+  --ref-surface: #ffffff;
+  --ref-control: var(--ref-surface);
+  --ref-field: var(--ref-surface);
+  --ref-line: var(--subtle);
+  --text: #000000;
+  --inverseText: #ffffff;
+  --inactive: #666666;
+  --subtle: #afafaf;
+  --suggestion: #5769f7;
+  --success: #2c7a39;
+  --warning: #966c1e;
+  --error: #ab2b3f;
+  --merged: #8700ff;
+  --claude: #d77757;
+  --diffAdded: #69db7c;
+  --diffRemoved: #ffa8b4;
+}
