@@ -6,6 +6,8 @@ The plugin itself lives in `plugin/`, and installs get only that folder. Keep `p
 
 Branch from `dev` and open pull requests against it. `main` is the release branch that installers get; [RELEASE.md](../RELEASE.md) covers releases and hotfixes.
 
+Write commit messages and pull request titles as [Conventional Commits](https://www.conventionalcommits.org/): `type: summary`, such as `feat: delete branches from the pane` or `docs: record the framed layout`.
+
 ## Design
 
 The pane's design lives in [`design/`](../design/), outside `plugin/`, so installs never get it.
