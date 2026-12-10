@@ -85,18 +85,29 @@ export interface BusyControlProps {
 }
 
 export interface RepoPickerProps {
-  /** Every repo in the session, in discovery order. Two or more; with one, draw its name as semibold Text instead. */
-  repos: { root: string; name: string }[]
-  /** The active repo's root. Default: the session's own repo. */
+  /**
+   * Every repo in the session, in discovery order, each with its working trees: the main
+   * one first, then the linked ones by name. Two or more working trees in all; with one,
+   * draw its name as semibold Text instead.
+   */
+  repos: {
+    /** The working tree the pane shows for this repo. */
+    root: string
+    name: string
+    /** The main working tree, or the bare repo's folder; a linked worktree's label leads with its name when there are two or more repos. */
+    main: string
+    worktrees: { root: string; name: string }[]
+  }[]
+  /** The active working tree's root. Default: the session's own. */
   active: string
-  /** Cells the active repo's name may take in the branch row; its option label is cut to them. */
+  /** Cells the active option's label may take in the branch row; it is cut to them. */
   cells: number
   onSelect(root: string): void
 }
 
 export interface BranchControlsProps {
-  /** The row's repo part: the RepoPicker with two or more repos, else the one repo's name. */
-  repos: { root: string; name: string }[]
+  /** The row's repo part: the RepoPicker with two or more working trees to pick from, else the one repo's name. */
+  repos: RepoPickerProps['repos']
   active: string
   /** The branch mark leads the row on desktop alone. */
   surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'

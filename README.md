@@ -6,7 +6,7 @@ It works in the Claude desktop app's Code tab and in the terminal (docked beside
 
 ## What the pane shows
 
-The pane shows one repository at a time. When the session has more than one, a **Repo** picker at the top chooses which, and the pane remembers your choice for the next session in the same folder.
+The pane shows one repository at a time. When the session has more than one, or a repository has worktrees, a **Repo** picker at the top chooses which repository or worktree, and the pane remembers your choice for the next session in the same folder.
 
 It has three parts, with a line between each two:
 
@@ -82,6 +82,8 @@ The pane lists, once each:
 4. Repositories directly inside the session's folder, including symlinked ones. Turn this off with the `scanChildRepos` option.
 
 A workspace folder holding several repositories, or a project that names its sibling repositories in `additionalDirectories`, shows all of them.
+
+A repository with worktrees is listed once, however many of its worktrees these find, and the **Repo** picker lists each of its worktrees, its main one first. With two or more repositories, a worktree is named with its repository, like `git-pane · button-bar`. A session that runs in a worktree shows that worktree by default. Picking another worktree changes what the pane shows and acts on, not where Claude works.
 
 ## Options
 

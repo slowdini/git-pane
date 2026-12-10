@@ -22,7 +22,7 @@ The other files in this folder are listed under [_Files_](#files) at the end.
    - Horizontal space too: a control whose label grows (`Stash` → `⠋ Stashing`) sits in a `minWidth` Box sized for its widest label when growing would move something else in its row. The ActionBar's buttons each fill a slot of their own instead, a third of the row, whatever they say.
    - One animation: a loader's frames (BusyControl), which tick inside a `Client` and never change its size. Mods have no layout transitions (a Box has no transition props), so don't plan on easing a shift. Avoid the shift.
    - The Files band is one such space. Framed, it keeps its height whatever it holds, so the Commit band under it never moves.
-   - Exceptions, which are content or a change of mode rather than state: the file rows themselves (framed, they change inside the Files band; stacked, they sit last, with nothing below them), whole-pane states (reading, no git, no repos, a repo that can't be read on first look), the Conflicts section during a merge, the repo's name becoming the RepoPicker after `/add-dir`, a change of width tier, and a change of form (framed or stacked).
+   - Exceptions, which are content or a change of mode rather than state: the file rows themselves (framed, they change inside the Files band; stacked, they sit last, with nothing below them), whole-pane states (reading, no git, no repos, a repo that can't be read on first look), the Conflicts section during a merge, the repo's name becoming the RepoPicker after `/add-dir` or a new worktree, a change of width tier, and a change of form (framed or stacked).
 
 ## Surfaces and placements
 
@@ -52,7 +52,7 @@ The desktop's side panel labels every plugin pane's tab **Plugin**, with its gen
 The pane body shows the **active repo only**, in three bands with a Rule between each two (PaneFrame). Every zone draws in every state, at its fixed height (principle 8).
 
 1. **Branch**: the header.
-   - **BranchControls**: one row, `repo / branch`, like `git-pane / main ▾ … + New · Delete`. It leads with the branch mark on desktop, then the RepoPicker (only with 2+ repos; one repo shows its name in semibold), a dim `/` and the branch Select, with no labels.
+   - **BranchControls**: one row, `repo / branch`, like `git-pane / main ▾ … + New · Delete`. It leads with the branch mark on desktop, then the RepoPicker (only with 2+ repos, or a repo with linked worktrees; otherwise the repo's name in semibold), a dim `/` and the branch Select, with no labels.
    - **SyncLine**, then **PrRow**. PrRow also carries the GitHub CLI hint when `gh` is missing or signed out.
 2. **Files**: the FileList. Conflicts (only during a merge), then Staged and Changes, always: each a SectionHeader over its FileRows, or over a dim placeholder row when it has none.
 3. **Commit**: the sync buttons, the composer, then the status line.
