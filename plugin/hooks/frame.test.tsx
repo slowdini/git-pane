@@ -22,7 +22,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
       'band:commit:/w/app',
     ])
     expect((await ui.find({ key: 'frame:/w/app' }))?.props).toEqual(
-      expect.objectContaining({ flexDirection: 'column', height: 40 }),
+      expect.objectContaining({ flexDirection: 'column', height: 38 }),
     )
     for (const band of ['branch', 'commit']) {
       const props = (await ui.find({ key: `band:${band}:/w/app` }))?.props
@@ -38,8 +38,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
   test(`a dock too short for 8 rows of files is stacked on ${surface}: Branch, Commit, Files`, async ($, on) => {
     await open($, on, SHORT)
-    // 20 rows is one short of framed on the terminal, where the count is lowest.
-    const ui = await mount($, surface, { bodyRows: 20 })
+    // 17 rows is one short of framed on the terminal, where the count is lowest.
+    const ui = await mount($, surface, { bodyRows: 17 })
 
     expect(await bands(ui)).toEqual([
       'frame:/w/app',
@@ -59,14 +59,14 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
-test('the terminal is framed from 21 rows at wide, and desktop from 24', async ($, on) => {
+test('the terminal is framed from 18 rows at wide, and desktop from 25', async ($, on) => {
   await open($, on, SHORT)
 
   for (const [surface, bodyRows, isFramed] of [
-    ['terminal', 21, true],
-    ['terminal', 20, false],
-    ['desktop', 24, true],
-    ['desktop', 23, false],
+    ['terminal', 18, true],
+    ['terminal', 17, false],
+    ['desktop', 25, true],
+    ['desktop', 24, false],
   ] as const) {
     const ui = await mount($, surface, { bodyRows })
     const height = (await ui.find({ key: 'frame:/w/app' }))?.props.height
@@ -92,27 +92,27 @@ test('above the prompt the pane is stacked, however tall', async ($, on) => {
   await ui.unmount()
 })
 
-test('the status line is the last thing in the Commit band', async ($, on) => {
+test('the Commit band is the sync bar, then the composer', async ($, on) => {
   await open($, on, SHORT)
   const ui = await mount($, 'terminal')
   const band = await ui.find({ key: 'band:commit:/w/app' })
   const zones = ((band?.children ?? []) as Drawn[]).map(zone => zone.props?.key)
 
-  expect(zones).toEqual(['composer:/w/app', 'status:/w/app'])
-  // Framed, that makes it the pane's last line.
+  expect(zones).toEqual(['actions:/w/app', 'composer:/w/app'])
+  // Framed, the composer's line is the pane's last line.
   expect((await bands(ui)).at(-1)).toBe('band:commit:/w/app')
   await ui.unmount()
 })
 
-test('the Branch band is the header, a gap, then the action bar', async ($, on) => {
+test('the Branch band is the header alone', async ($, on) => {
   await open($, on, SHORT)
   const ui = await mount($, 'terminal')
   const band = await ui.find({ key: 'band:branch:/w/app' })
-  const [header, actions] = (band?.children ?? []) as Drawn[]
+  const [header] = (band?.children ?? []) as Drawn[]
 
-  expect(band?.children).toHaveLength(2)
+  expect(band?.children).toHaveLength(1)
   expect(JSON.stringify(header)).toContain('branch-row:/w/app')
-  expect(actions?.props?.key).toBe('actions:/w/app')
+  expect(JSON.stringify(header)).not.toContain('actions:/w/app')
   await ui.unmount()
 })
 
@@ -132,7 +132,7 @@ test('on the terminal a Rule is one row of ─ across the pane, in subtle', asyn
   await ui.unmount()
 })
 
-test('on desktop a Rule is a hairline in the middle of a one-row Box', async ($, on) => {
+test('on desktop a Rule is a hairline in the middle of a Box 1.5 rows tall', async ($, on) => {
   await open($, on, SHORT)
   const ui = await mount($, 'desktop')
 
@@ -142,7 +142,7 @@ test('on desktop a Rule is a hairline in the middle of a one-row Box', async ($,
 
     expect(rule?.props).toEqual(
       expect.objectContaining({
-        height: 1,
+        height: 1.5,
         flexDirection: 'column',
         justifyContent: 'center',
         flexShrink: 0,
@@ -188,6 +188,8 @@ test('a repository that cannot be read draws its name and the error, with no ban
   const ui = await mount($, 'terminal')
 
   expect(await bands(ui)).toEqual([])
-  expect((await ui.find({ key: 'status:/w/app' }))?.text).toBe('✗ index file corrupt')
+  expect((await ui.find({ key: 'read-error:/w/app' }))?.text).toBe('✗ index file corrupt')
+  // A pane message, not a notice card: there is no list for a card to float over.
+  expect(await ui.find({ key: 'notice:/w/app' })).toBeUndefined()
   await ui.unmount()
 })

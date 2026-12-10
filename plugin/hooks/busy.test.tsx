@@ -62,20 +62,26 @@ async function open($: TestEngine, on: On, world: FakeWorld) {
   return fake
 }
 
-/** Holds every Bash call and every write on the host until the returned function is called. */
+/** Holds every Bash call, every write on the host and every model call until the returned function is called. */
 function hold(world: FakeWorld): () => void {
   let release = () => {}
   const gate = new Promise<void>(resolve => (release = resolve))
   world.bashGate = gate
   world.writeGate = gate
+  world.model = { ...world.model, gate }
 
   return release
 }
 
 type Ui = Awaited<ReturnType<typeof mount>>
 
+/** What the notice card says, while it shows. */
+async function stillNote(ui: Ui) {
+  return (await ui.find({ key: 'notice-text:/w/app' }))?.text
+}
+
 for (const surface of ['desktop', 'terminal'] as const) {
-  test(`${surface}: pressing a loader is turned away with a toast`, async ($, on) => {
+  test(`${surface}: pressing a loader is turned away with a note card`, async ($, on) => {
     const world = { ...WORLD }
     const fake = await open($, on, world)
     const ui = await mount($, surface)
@@ -85,7 +91,8 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await fake.clock.advance(250)
     await ui.post({ busy: true }, { in: 'busy:stage-all:/w/app' })
 
-    expect(fake.toasts.map(toast => toast.text)).toEqual(['Still staging'])
+    expect(await stillNote(ui)).toBe('Still staging')
+    expect(fake.toasts).toEqual([])
     release()
     await staging
     await ui.unmount()
@@ -137,7 +144,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
       expect(loader?.props.label).toBe('⋯ Pulling')
       expect(loader?.props.plain).toBeUndefined()
       await ui.press({ key: 'busy:pull:/w/app' })
-      expect(fake.toasts.map(toast => toast.text)).toEqual(['Still pulling'])
+      expect(await stillNote(ui)).toBe('Still pulling')
     } else {
       expect(loader?.type).toBe('Client')
     }
@@ -176,17 +183,59 @@ for (const surface of ['desktop', 'terminal'] as const) {
       }
 
       expect(atRest.map(([key]) => key)).toEqual([
-        'room:fetch:/w/app',
-        'room:pull:/w/app',
-        'room:push:/w/app',
         'room:unstage-all:/w/app',
         'room:stash-pop:/w/app',
         'room:stash:/w/app',
         'room:stage-all:/w/app',
+        'room:generate:/w/app',
       ])
       await ui.unmount()
     })
   }
+
+  test(`${surface} at 28 columns: a section's actions keep their labels' room, and a loader too long for it shows its frame alone`, async ($, on) => {
+    const world = { ...WORLD }
+    const fake = await open($, on, world)
+    const ui = await mount($, surface, 28)
+    const rooms = async () =>
+      (await ui.findAll({}))
+        .filter(el => el.key?.startsWith('room:'))
+        .map(el => [el.key, el.props.minWidth])
+    const loaderLabel = async (key: string) =>
+      (await ui.find({ type: 'Button', in: `busy:${key}` }))?.props.label as string
+
+    // `Pop (1) · Stash · Stage all` with room for each loader would take 35
+    // cells; with its labels' room alone, 27. Staged's one action keeps its
+    // loader's room. Generate keeps its label's: `⠋ Generating` takes 12.
+    expect(await rooms()).toEqual([
+      ['room:unstage-all:/w/app', 11],
+      ['room:stash-pop:/w/app', 7],
+      ['room:stash:/w/app', 5],
+      ['room:stage-all:/w/app', 9],
+      ['room:generate:/w/app', 8],
+    ])
+
+    for (const [key, confirmed, words] of [
+      // `⠋ Stashing` doesn't fit where `Stash` was: the frame alone.
+      ['stash:/w/app', true, /^\S$/u],
+      // `⠋ Staging` fits where `Stage all` was.
+      ['stage-all:/w/app', false, /^\S Staging$/u],
+    ] as const) {
+      const atRest = await rooms()
+
+      if (confirmed) await ui.press({ key })
+      const release = hold(world)
+      const running = ui.press({ key: confirmed ? 'confirm:/w/app' : key })
+      await fake.clock.advance(250)
+      expect(await loaderLabel(key)).toMatch(words)
+      expect(await rooms()).toEqual(atRest)
+      release()
+      await running
+      world.bashGate = undefined
+      world.writeGate = undefined
+    }
+    await ui.unmount()
+  })
 
   test(`${surface}: file rows and a waiting question's verb dim while another action runs`, async ($, on) => {
     const world = { ...WORLD }
@@ -240,13 +289,14 @@ const LOADERS: Loader[] = [
     name: 'Fetch',
     start: ui => ui.press({ key: 'fetch:/w/app' }),
     loader: 'busy:fetch:/w/app',
-    props: { kind: 'button', label: 'Fetching' },
+    // At 60 columns the slots are 19, 19 and 20 cells; less `[ ` and ` ]`.
+    props: { kind: 'button', label: 'Fetching', cells: 15 },
   },
   {
     name: 'Push',
     start: ui => ui.press({ key: 'push:/w/app' }),
     loader: 'busy:push:/w/app',
-    props: { kind: 'button', label: 'Pushing' },
+    props: { kind: 'button', label: 'Pushing', cells: 16 },
   },
   {
     name: 'staging a file',
@@ -336,6 +386,12 @@ const LOADERS: Loader[] = [
     props: { kind: 'line', label: 'Committing 1 file' },
   },
   {
+    name: 'Generate',
+    start: ui => ui.press({ key: 'generate:/w/app' }),
+    loader: 'busy:generate:/w/app',
+    props: { kind: 'button', label: 'Generating', plain: true },
+  },
+  {
     name: 'switching branch',
     start: ui => ui.select({ key: 'branch:/w/app', value: 'main' }),
     loader: 'busy:branch:/w/app',
@@ -416,6 +472,10 @@ const REFUSED: Refused[] = [
     surfaces: ['terminal'],
     press: ui => ui.press({ key: 'commit:/w/app' }),
   },
+  {
+    name: 'Generate asks the model nothing',
+    press: ui => ui.press({ key: 'generate:/w/app' }),
+  },
 ]
 
 for (const row of REFUSED) {
@@ -432,7 +492,7 @@ for (const row of REFUSED) {
 
       await row.press(ui)
 
-      expect(fake.toasts.map(toast => toast.text)).toEqual(['Still pulling'])
+      expect(await stillNote(ui)).toBe('Still pulling')
       expect(fake.commands.length).toBe(ran)
       await row.check?.(ui)
       release()
@@ -444,7 +504,7 @@ for (const row of REFUSED) {
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
-  test(`${surface}: the status line stays blank while an action runs, and the others dim after a moment`, async ($, on) => {
+  test(`${surface}: no card shows while an action runs, and the others dim after a moment`, async ($, on) => {
     const world = { ...WORLD }
     const fake = await open($, on, world)
     const ui = await mount($, surface)
@@ -453,13 +513,13 @@ for (const surface of ['desktop', 'terminal'] as const) {
     const pulling = ui.press({ key: 'pull:/w/app' })
     await fake.clock.settle()
 
-    expect(await ui.find({ type: 'Text', text: /Pulling/ })).toBeUndefined()
+    expect(await ui.find({ key: 'notice:/w/app' })).toBeUndefined()
     expect((await ui.find({ key: 'fetch:/w/app' }))?.props.dimColor).toBeFalsy()
     expect((await ui.find({ key: 'push:/w/app' }))?.props.dimColor).toBeFalsy()
 
     await fake.clock.advance(250)
 
-    expect(await ui.find({ type: 'Text', text: /Pulling/ })).toBeUndefined()
+    expect(await ui.find({ key: 'notice:/w/app' })).toBeUndefined()
     expect((await ui.find({ key: 'fetch:/w/app' }))?.props.dimColor).toBe(true)
     expect((await ui.find({ key: 'push:/w/app' }))?.props.dimColor).toBe(true)
 
@@ -471,7 +531,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await ui.unmount()
   })
 
-  test(`${surface}: a press while an action runs is turned away with a toast`, async ($, on) => {
+  test(`${surface}: a press while an action runs is turned away with a note card`, async ($, on) => {
     const world = { ...WORLD }
     const fake = await open($, on, world)
     const ui = await mount($, surface)
@@ -481,7 +541,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await fake.clock.settle()
     await ui.press({ key: 'fetch:/w/app' })
 
-    expect(fake.toasts.map(toast => toast.text)).toContain('Still pulling')
+    expect(await stillNote(ui)).toBe('Still pulling')
     release()
     await pulling
     await ui.unmount()

@@ -16,7 +16,7 @@ import type {
 
 // Change a shape tag when its value's fields change: a hot reload keeps what
 // the earlier code stored, and the tag makes new code read it as the default.
-const repos = atom({ plugin: 'git-pane', key: 'repos' } as const, [], { shape: 'repos-2' })
+const repos = atom({ plugin: 'git-pane', key: 'repos' } as const, [], { shape: 'repos-3' })
 const prereqs = atom(
   { plugin: 'git-pane', key: 'prereqs' } as const,
   { git: 'ok', gh: 'ok' },
@@ -52,7 +52,7 @@ const notices = atom(
   { plugin: 'git-pane', key: 'notices' } as const,
   {},
   {
-    shape: 'notices-2',
+    shape: 'notices-3',
   },
 )
 const scroll = atom({ plugin: 'git-pane', key: 'scroll' } as const, {}, { shape: 'scroll-1' })
@@ -171,13 +171,18 @@ export function getResets($: EngineInterface) {
 }
 
 /**
- * Empties a field and draws it afresh under a new key. A surface keeps what
- * was typed until it is handed a different value, and the drawn value may
- * still be the empty one from before the typing.
+ * Puts `text` in a field and draws it afresh under a new key. A surface keeps
+ * what was typed until it is handed a different value, and the drawn value
+ * may still be the one from before the typing.
  */
-export async function clearDraft($: EngineInterface, field: string) {
-  await setDraft($, field, '')
+export async function replaceDraft($: EngineInterface, field: string, text: string) {
+  await setDraft($, field, text)
   await update($, resets, all => ({ ...all, [field]: (all[field] ?? 0) + 1 }))
+}
+
+/** Empties a field and draws it afresh under a new key. */
+export function clearDraft($: EngineInterface, field: string) {
+  return replaceDraft($, field, '')
 }
 
 export function getBusy($: EngineInterface) {
@@ -206,6 +211,14 @@ export function showBusy($: EngineInterface, root: string, control: string) {
 
 export function getNotices($: EngineInterface) {
   return read($, notices)
+}
+
+/** Rewrites every repository's notice at once, by root. */
+export function updateNotices(
+  $: EngineInterface,
+  change: (all: Record<string, GitPaneNotice>) => Record<string, GitPaneNotice>,
+) {
+  return update($, notices, change)
 }
 
 export function setNotice($: EngineInterface, root: string, notice: GitPaneNotice | null) {

@@ -5,9 +5,8 @@
 // Files, and the surface scrolls the whole body.
 import type { EngineInterface } from 'claude-code'
 
-import type { ActionButtonProps } from './busy'
-import { reservedCells } from './busy'
-import { fileBandRows, fixedRows, listWindow } from './layout'
+import { fileBandRows, fixedRows, listWindow, RULE_ROWS } from './layout'
+import { cardShape } from './notice'
 import type { DrawnList } from './scroll'
 import type { ListRow } from './sections'
 import { filesBand } from './sections'
@@ -17,43 +16,37 @@ import type { Ctx } from './view'
 const RULE = '─'
 
 export type FrameProps = {
-  /** The Branch band's zones: the header, then the action bar. */
+  /** The Branch band's zones: the header. */
   branch: JSX.Element[]
-  /** The Commit band's zones: the commit field, then the status line. */
+  /** The Commit band's zones: the sync bar, then the commit field. */
   commit: JSX.Element[]
   /** The file list, a row to each entry. */
   rows: ListRow[]
   /** The first row of the list a framed pane shows, before it is clamped. */
   offset: number
-  /** Whether the header leads with the repo picker, not the heading. */
-  hasPicker: boolean
-  /** The sync buttons, whose rooms decide how the action bar wraps. */
-  actions: ActionButtonProps[]
 }
 
 /** The bands in their frame, and the list a framed pane scrolls itself: null when stacked. */
 export function paneFrame(
   $: EngineInterface,
   ctx: Ctx,
-  { branch, commit, rows, offset, hasPicker, actions }: FrameProps,
+  { branch, commit, rows, offset }: FrameProps,
 ): { tree: JSX.Element; list: DrawnList | null } {
   const { e, repo } = ctx
   const { Box } = $.ui.resolve(e)
   const root = repo.root
-  const fixed = fixedRows({
-    surface: e.surface,
-    columns: ctx.columns,
-    hasPicker,
-    actionCells: actions.map(reservedCells),
-  })
+  const fixed = fixedRows({ surface: e.surface, columns: ctx.columns })
   const bodyRows = e.props.scroll.bodyRows
   const bandRows = fileBandRows(e.props.placement, bodyRows, fixed)
+  const card = cardShape(ctx)
+  // Framed, the notice card takes the place of the list's last rows while it
+  // shows, so no row is ever under it and the rows above it stay put.
   const view =
     bandRows === null
       ? null
       : listWindow(
           rows.map(row => row.isFile),
-          bandRows,
+          Math.max(bandRows - (card?.rows ?? 0), 1),
           offset,
         )
   const branchBand = (
@@ -61,7 +54,7 @@ export function paneFrame(
       {branch}
     </Box>
   )
-  const files = filesBand($, ctx, rows, view)
+  const files = filesBand($, ctx, rows, view, card)
   const commitBand = (
     <Box key={`band:commit:${root}`} flexDirection="column" gap={1} flexShrink={0}>
       {commit}
@@ -86,7 +79,7 @@ export function paneFrame(
   }
 
   // Framed: exactly as tall as the pane, so the surface's own window has
-  // nothing to scroll and the status line is the pane's last line.
+  // nothing to scroll and the commit field's line is the pane's last line.
   return {
     tree: (
       <Box key={`frame:${root}`} flexDirection="column" height={bodyRows}>
@@ -105,7 +98,8 @@ export function paneFrame(
  * The one line between two bands, which stands in for a gap. On the terminal
  * a row of `─`. Desktop's face is proportional, so a run of glyphs doesn't
  * measure to the pane's width there: it draws a hairline in the middle of a
- * one-row Box instead, the pane's one fill.
+ * Box `RULE_ROWS` tall instead, the pane's one fill, with more room each
+ * side than a zone gap.
  */
 function rule($: EngineInterface, ctx: Ctx, index: number) {
   const { Box, Text } = $.ui.resolve(ctx.e)
@@ -113,7 +107,13 @@ function rule($: EngineInterface, ctx: Ctx, index: number) {
 
   if (ctx.e.surface === 'desktop') {
     return (
-      <Box key={key} height={1} flexDirection="column" justifyContent="center" flexShrink={0}>
+      <Box
+        key={key}
+        height={RULE_ROWS}
+        flexDirection="column"
+        justifyContent="center"
+        flexShrink={0}
+      >
         <Box height={0.1} backgroundColor="subtle" />
       </Box>
     )

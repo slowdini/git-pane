@@ -8,22 +8,27 @@
 <div class="gp-pair">
 <section class="gp-panel"><p class="gp-tag">Desktop</p><div class="gp-d">
 <div class="gp-row" style="align-items:flex-start"><span class="gp-input tall">Commit message</span><span class="gp-btn">Commit</span></div>
-<span class="gp-meta" style="margin-top:6px">3 files staged</span>
+<div class="gp-row gp-between gp-min"><span class="gp-meta">3 files staged</span><span class="gp-plain full">Generate with Haiku</span></div>
 <div class="gp-zone gp-row" style="align-items:flex-start"><span class="gp-input tall">Commit message</span><span class="gp-btn">Commit</span></div>
-<span class="gp-meta" style="margin-top:6px">Stage files to commit</span>
+<div class="gp-row gp-between gp-min"><span class="gp-meta">Stage files to commit</span><span class="gp-plain">Generate with Haiku</span></div>
 <div class="gp-zone gp-row" style="align-items:flex-start"><span class="gp-input tall">Fix the sync line</span><span class="gp-btn">Commit</span></div>
-<span class="gp-busy" style="margin-top:6px"><span class="gp-spin"></span> Committing 3 files</span>
-</div><p class="gp-note">Last block: committing. The line under the field is its loader.</p></section>
+<div class="gp-row gp-between gp-min"><span class="gp-busy"><span class="gp-spin"></span> Committing 3 files</span><span class="gp-plain">Generate with Haiku</span></div>
+<div class="gp-zone gp-row" style="align-items:flex-start"><span class="gp-input tall">Commit message</span><span class="gp-btn">Commit</span></div>
+<div class="gp-row gp-between gp-min"><span class="gp-meta">3 files staged</span><span class="gp-plain full"><span class="gp-spin"></span> Generating</span></div>
+</div><p class="gp-note">Generate sits at the end of the line under the field, under its Commit button. Second block: nothing staged, so Generate is dim. Third: committing; the line under the field is its loader. Last: generating; Generate's place is its loader.</p></section>
 <section class="gp-panel"><p class="gp-tag">Terminal</p><div class="gp-t">
 <span class="gp-meta">Commit message</span>
-<span><span class="gp-acc">[ Commit 3 files ]</span></span>
+<div class="gp-row gp-between"><span class="gp-acc">[ Commit 3 files ]</span><span>Generate with Haiku</span></div>
 <span> </span>
 <span class="gp-meta">Commit message</span>
-<span class="gp-meta">Stage files to commit</span>
+<div class="gp-row gp-between"><span class="gp-meta">Stage files to commit</span><span class="gp-meta">Generate with Haiku</span></div>
 <span> </span>
 <span>Fix the sync line</span>
-<span><span class="gp-acc">[ <span class="gp-spin"></span> Committing ]</span></span>
-</div><p class="gp-note">Second block: nothing staged. Last: committing. The line under the field is always there.</p></section>
+<div class="gp-row gp-between"><span class="gp-acc">[ <span class="gp-spin"></span> Committing ]</span><span class="gp-meta">Generate with Haiku</span></div>
+<span> </span>
+<span class="gp-meta">Commit message</span>
+<div class="gp-row gp-between"><span class="gp-meta">[ Commit 3 files ]</span><span><span class="gp-spin"></span> Generating</span></div>
+</div><p class="gp-note">Second block: nothing staged. Third: committing. Last: generating. The line under the field is always there, one row. At narrow Generate's label is <code>Generate</code> and its loader is the frame alone.</p></section>
 </div>
 </body>
 </html>

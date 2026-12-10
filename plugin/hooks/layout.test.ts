@@ -1,47 +1,81 @@
 import { expect, test } from 'claude-code/testing'
 
-import { fileBandRows, fixedRows, listWindow, wrappedLines } from './layout'
+import { barSlots, fileBandRows, fitLabel, fixedRows, listWindow, nameCells } from './layout'
 
-/** Fetch, Pull and Push in the rooms the ActionBar keeps for them. */
-const ACTIONS = [14, 13, 16]
+test('a label takes the first of its forms that fits, else the last', () => {
+  const forms = ['⠋ Publishing', '⠋ Publish', '⠋']
 
-test('a row of controls wraps onto as many lines as its width needs', () => {
-  expect(wrappedLines(ACTIONS, 45)).toBe(1)
-  expect(wrappedLines(ACTIONS, 44)).toBe(2)
-  expect(wrappedLines(ACTIONS, 28)).toBe(2)
-  expect(wrappedLines(ACTIONS, 27)).toBe(3)
-  expect(wrappedLines(ACTIONS, 10)).toBe(3)
-  expect(wrappedLines([], 10)).toBe(1)
+  expect(fitLabel(forms, 12)).toBe('⠋ Publishing')
+  expect(fitLabel(forms, 11)).toBe('⠋ Publish')
+  expect(fitLabel(forms, 9)).toBe('⠋ Publish')
+  expect(fitLabel(forms, 8)).toBe('⠋')
+  expect(fitLabel(forms, 0)).toBe('⠋')
 })
 
-test('on the terminal the fixed bands take whole rows, by tier', () => {
-  const rows = (columns: number, hasPicker = false) =>
-    fixedRows({ surface: 'terminal', columns, hasPicker, actionCells: ACTIONS })
+test('on the terminal the sync bar splits its row into three slots, to the cell', () => {
+  // 66 columns less the two gaps between slots: 64 cells, the spare cell last.
+  expect(barSlots('terminal', 66)).toEqual({ isStacked: false, slots: [21, 21, 22] })
+  expect(barSlots('terminal', 49)).toEqual({ isStacked: false, slots: [15, 16, 16] })
+  // A slot holds `[ Publish ]`, 11 cells, from 35 columns.
+  expect(barSlots('terminal', 35)).toEqual({ isStacked: false, slots: [11, 11, 11] })
+  // Narrower, the bar is a column of three full-width buttons.
+  expect(barSlots('terminal', 34)).toEqual({ isStacked: true, slots: [34, 34, 34] })
+  expect(barSlots('terminal', 28)).toEqual({ isStacked: true, slots: [28, 28, 28] })
+})
 
-  // Branch 6, the two Rules, Commit 5.
-  expect(rows(66)).toBe(13)
+test('on a graphical surface a slot also keeps room for the keycap badge', () => {
+  // `Publish`, the button's padding and its badge: 14 cells, a third from 44 columns.
+  expect(barSlots('desktop', 74)).toEqual({ isStacked: false, slots: [24, 24, 24] })
+  expect(barSlots('desktop', 44)).toEqual({ isStacked: false, slots: [14, 14, 14] })
+  expect(barSlots('desktop', 43)).toEqual({ isStacked: true, slots: [43, 43, 43] })
+  // A surface nobody measured counts as desktop does.
+  expect(barSlots('vscode', 43).isStacked).toBe(true)
+})
+
+test('on the terminal the fixed bands take whole rows, by width', () => {
+  const rows = (columns: number) => fixedRows({ surface: 'terminal', columns })
+
+  // Branch 3, the two Rules, and Commit 5: the bar, a gap, the field's two
+  // rows and the line under it.
+  expect(rows(66)).toBe(10)
   // The PR slot is two lines below wide.
-  expect(rows(48)).toBe(14)
-  // At narrow the ActionBar wraps, with the blank row its gap puts between lines.
-  expect(rows(35)).toBe(16)
-  expect(rows(27)).toBe(18)
-  // The repo picker is one row, as the heading it replaces is.
-  expect(rows(66, true)).toBe(13)
+  expect(rows(48)).toBe(11)
+  // At narrow the branch row's actions take a line of their own.
+  expect(rows(35)).toBe(12)
+  // The bar stacks: three rows.
+  expect(rows(34)).toBe(14)
 })
 
 test('on a graphical surface the fixed bands are counted high', () => {
-  const rows = (surface: string, columns: number, hasPicker = false) =>
-    fixedRows({ surface, columns, hasPicker, actionCells: ACTIONS })
+  const rows = (surface: string, columns: number) => fixedRows({ surface, columns })
 
-  // A control row counts 2 and the commit field 3.
-  expect(rows('desktop', 74)).toBe(16)
-  expect(rows('desktop', 48)).toBe(17)
-  // The repo picker is a control row, where the heading is a line.
-  expect(rows('desktop', 74, true)).toBe(17)
-  // At narrow every button may take a line of its own.
-  expect(rows('desktop', 30)).toBe(23)
+  // A control row counts 2, the commit field 3, and the bar 3: a card button
+  // stands a little over two lines. Each Rule is 1.5 rows, so the two count 3;
+  // the header's two space-min gaps count 1, and the one under the field 1.
+  expect(rows('desktop', 74)).toBe(17)
+  expect(rows('desktop', 48)).toBe(18)
+  // Stacked, the bar is three of them: 9.
+  expect(rows('desktop', 43)).toBe(24)
+  // At narrow the branch row's actions take a line of their own, a third
+  // space-min gap above them: the header's three gaps count 2.
+  expect(rows('desktop', 35)).toBe(26)
+  expect(rows('desktop', 28)).toBe(26)
   // A surface nobody measured counts as desktop does, never low.
-  expect(rows('vscode', 74)).toBe(16)
+  expect(rows('vscode', 74)).toBe(17)
+})
+
+test('the repo name keeps a third of the branch row, or what the branch leaves; the branch the rest', () => {
+  const long = 'feature/a-very-long-branch-name'
+
+  // A short repo name keeps its own length.
+  expect(nameCells(30, 'app', long)).toEqual({ repo: 3, branch: 27 })
+  // A long one gives way to a third.
+  expect(nameCells(30, 'a-very-long-repository', long)).toEqual({ repo: 10, branch: 20 })
+  // Unless the branch needs less than the rest: then the repo takes what it leaves.
+  expect(nameCells(16, 'button-bar', 'main')).toEqual({ repo: 10, branch: 6 })
+  expect(nameCells(16, 'button-bar', 'button-bar')).toEqual({ repo: 6, branch: 10 })
+  // Each keeps a cell, however little room there is.
+  expect(nameCells(1, 'app', 'main')).toEqual({ repo: 1, branch: 1 })
 })
 
 test('a dock with room for 8 rows of files is framed, and anything else is stacked', () => {

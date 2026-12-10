@@ -6,20 +6,21 @@ It works in the Claude desktop app's Code tab and in the terminal (docked beside
 
 ## What the pane shows
 
-The pane shows one repository at a time. When the session has more than one, a **Repo** picker at the top chooses which, and the pane remembers your choice for the next session in the same folder.
+The pane shows one repository at a time. When the session has more than one, or a repository has worktrees, a **Repo** picker at the top chooses which repository or worktree, and the pane remembers your choice for the next session in the same folder.
 
 It has three parts, with a line between each two:
 
 1. **The branch.** The repository, its branch, how far it is ahead of or behind its upstream, and the branch's pull request with its state, CI checks and review, or a **+ Create PR** button. Under those, **Fetch**, **Pull** and **Push** (or **Publish** for a branch with no upstream yet).
-2. **The files.** Conflicts, staged files and changed files, each file with its status letter.
-3. **The commit.** The commit message field, then one status line: what just worked, or what failed.
+2. **The files.** Conflicts, staged files and changed files, each file with its status letter. A card over the end of the list says what an action did: a success leaves after a few seconds, and an error stays until you press its **✕**.
+3. **The commit.** The commit message field, and **Generate with Haiku** at the end of the line under it.
 
 In a docked pane with enough height, the branch stays at the top and the commit at the bottom edge, and the file list scrolls between them. When the list is longer than its space, **+n more below** and **+n more above** rows say how many files are out of view; press one to move a page, or use the wheel. Above the terminal's prompt, and in a dock too short for that, the commit comes before the files and the whole pane scrolls.
 
 And from the pane you can:
 
-- Stage or unstage a file by pressing its row, or use **Stage all** / **Unstage all**
-- Write a message and commit
+- Stage or unstage a file by pressing its check (in the terminal, its name too), or use **Stage all** / **Unstage all**
+- In the desktop app, open a file by pressing its name: a file in the session's own folder opens in **Changes**, scrolled to its changes, and a file in another repository or worktree opens in **Files**
+- Write a message and commit, or press **Generate with Haiku** to have Claude draft one from the staged changes, in the style of the repository's recent commit subjects. The draft replaces what the field holds, for you to edit; Generate never commits. Each press uses your Claude usage, so it runs only when you press it, and it has no key.
 - Switch to another branch, or create one with **+ New**
 - Delete a branch with **Delete** beside **+ New**: pick the branch, then press **Delete**. A branch merged into the default branch goes at once; any other asks first. Deleting the branch you're on switches to the default branch first, and isn't allowed while you have uncommitted changes. **Merged, not on remote** deletes every merged branch whose remote branch is gone or that was never pushed.
   - A branch counts as merged when the remote's default branch reaches it, or, with `gh` signed in, when it still points at the last commit of a merged pull request (which covers squash and rebase merges).
@@ -70,6 +71,8 @@ If you leave the pane open, it opens again in your next session. Close it to sto
 
 The desktop app labels the pane's tab **Plugin**, with its generic plugin icon, as it does for every plugin pane.
 
+In the desktop app, move the pane out of the side panel where **Changes** and **Files** open. The app opens those panes behind the tab you're using, so while the git pane shares that panel, a file you open lands in a tab behind it, and a card in the pane says so. With the pane elsewhere, **Changes** comes forward beside it.
+
 The pane refreshes every few seconds while it's open, after Claude edits files or runs commands, and after each action you take in it. Pull request details refresh once a minute and after each push.
 
 ## Repositories it finds
@@ -83,19 +86,24 @@ The pane lists, once each:
 
 A workspace folder holding several repositories, or a project that names its sibling repositories in `additionalDirectories`, shows all of them.
 
+A repository is listed once, even when several of its worktrees are found, and the **Repo** picker lists all its worktrees, its main one first. With two or more repositories, a worktree is named with its repository, like `git-pane · button-bar`. A session that runs in a worktree shows that worktree by default. Picking another worktree changes what the pane shows and acts on, not where Claude works.
+
 ## Options
 
 Set these in the plugin's settings (the config menu in a terminal session).
 
-| Option             | Default | What it does                                                                                             |
-| ------------------ | ------- | -------------------------------------------------------------------------------------------------------- |
-| `pollSeconds`      | `5`     | How often the pane re-reads git status while it's open.                                                  |
-| `autoFetchMinutes` | `0`     | Runs `git fetch --prune` on every listed repository this often while the pane is open. `0` turns it off. |
-| `scanChildRepos`   | `true`  | Also list repositories found directly inside the session's folder.                                       |
+| Option             | Default | What it does                                                                                                  |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `pollSeconds`      | `5`     | How often the pane re-reads git status while it's open.                                                       |
+| `autoFetchMinutes` | `0`     | Runs `git fetch --prune` on every listed repository this often while the pane is open. `0` turns it off.      |
+| `scanChildRepos`   | `true`  | Also list repositories found directly inside the session's folder.                                            |
+| `commitModel`      | `haiku` | The model **Generate** drafts commit messages with: an alias such as `haiku` or `sonnet`, or a full model id. |
+| `commitEffort`     | `high`  | How hard that model thinks: `low`, `medium`, `high`, `xhigh` or `max`.                                        |
 
 ## How actions run
 
 - Commit, push, pull and switching branches run through Claude Code's Bash tool, so your repository's git hooks (pre-commit, commit-msg, pre-push, post-checkout) run as they do in a terminal.
+- **Generate** reads `git diff --cached` (up to 60,000 characters, with a summary of every staged file) and the last ten commit subjects, and sends them to the model through Claude Code's own client.
 - Reading status, staging, fetch, discard, stash and deleting a branch run git directly. The remote's default branch comes from `git ls-remote`, asked when the pane opens and after **Fetch**, since the local `origin/HEAD` keeps whatever it was at clone time.
 - Push never forces. Network commands run with `GIT_TERMINAL_PROMPT=0`, so a missing credential fails with an error instead of waiting for input.
 - Colors come from your Claude Code theme, so the pane follows light mode, dark mode and custom themes.
@@ -131,7 +139,7 @@ Typechecking needs the type declarations Claude Code writes to `plugin/.claude-p
 
 To run it from a checkout, start Claude Code with `claude --plugin-dir /path/to/git-pane/plugin`. Adding the repository as a local marketplace doesn't run your checkout: the marketplace entry always installs the plugin from `plugin/` on the `main` branch on GitHub.
 
-The pane's design lives in `design/`: the design system, a guide and a preview for each component, and the screen specs. Start with [design/README.md](design/README.md), and open `design/index.html` in a browser to see the drawings. A change to how the pane looks updates the design in the same pull request.
+The pane's design lives in `design/`: the design system, a guide and a preview for each component, and the screen specs. Start with [design/README.md](design/README.md). The drawings are in the [design gallery](https://slowdini.github.io/git-pane/), which GitHub Pages publishes from `design/` on `dev`. To see a change before it merges, open `design/index.html` in a browser. A change to how the pane looks updates the design in the same pull request.
 
 Open pull requests against `dev`, the default branch. A release merges `dev` into `main`, which is what installers get. [RELEASE.md](RELEASE.md) covers how to cut one.
 

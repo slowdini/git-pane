@@ -4,9 +4,11 @@ import type { GitPanePrereqs, GitPaneRemote, GitPaneRepo } from '../types'
 import { parseRemoteHead } from './branches'
 import { readMergedTips, readPr } from './gh'
 import { checkPrereqs, lines, readGit, readRepo, toplevel } from './git'
+import { raiseNotice } from './notice'
 import type { RepoIO } from './repos'
-import { discoverRepos } from './repos'
+import { discoverRepos, parseWorktreeList } from './repos'
 import {
+  getActive,
   getAdded,
   getIsOpen,
   getNotices,
@@ -66,7 +68,7 @@ async function readAll($: EngineInterface): Promise<void> {
 
     if (tools.git === 'missing') return
 
-    const refs = await discoverRepos(repoIO($), config)
+    const refs = await discoverRepos(repoIO($), { ...config, active: await getActive($) })
     const previous = await getRepos($)
     const next = (await Promise.all(refs.map(ref => readRepo($, ref)))).map(repo =>
       keepLastRead(repo, previous),
@@ -76,7 +78,7 @@ async function readAll($: EngineInterface): Promise<void> {
     if (JSON.stringify(next) === JSON.stringify(previous)) return
 
     await setRepos($, next)
-    await clearStaleDone($, previous, next)
+    await noteReadErrors($, previous, next)
   } catch (error) {
     $.ui.log(`git-pane: refresh failed: ${String(error)}`, { to: 'debug' })
   } finally {
@@ -86,7 +88,7 @@ async function readAll($: EngineInterface): Promise<void> {
 
 /**
  * A read that failed keeps what the last good read saw, with the error added,
- * so the pane holds its shape and says what went wrong on its status line.
+ * so the pane holds its shape and says what went wrong on its notice card.
  */
 function keepLastRead(repo: GitPaneRepo, previous: GitPaneRepo[]): GitPaneRepo {
   if (repo.status || !repo.error) return repo
@@ -96,13 +98,19 @@ function keepLastRead(repo: GitPaneRepo, previous: GitPaneRepo[]): GitPaneRepo {
   return last?.status ? { ...last, error: repo.error } : repo
 }
 
-/** Drops the done line of each repository that changed since it was set. */
-async function clearStaleDone($: EngineInterface, previous: GitPaneRepo[], next: GitPaneRepo[]) {
+/**
+ * Shows a repository's read error on its card when the error first appears or
+ * changes, so one dismissed stays away while the same error repeats; a read
+ * that works again takes away the card a read raised.
+ */
+async function noteReadErrors($: EngineInterface, previous: GitPaneRepo[], next: GitPaneRepo[]) {
   const notices = await getNotices($)
-  const before = new Map(previous.map(repo => [repo.root, JSON.stringify(repo)]))
+  const before = new Map(previous.map(repo => [repo.root, repo.error]))
 
   for (const repo of next) {
-    if (notices[repo.root]?.kind === 'done' && before.get(repo.root) !== JSON.stringify(repo)) {
+    if (repo.error && repo.error !== before.get(repo.root)) {
+      await raiseNotice($, repo.root, { kind: 'error', text: repo.error, isRead: true })
+    } else if (!repo.error && notices[repo.root]?.isRead) {
       await setNotice($, repo.root, null)
     }
   }
@@ -275,5 +283,10 @@ function repoIO($: EngineInterface): RepoIO {
     exists: path => $.fs.exists(path).catch(() => false),
     hasGitDir: path => $.fs.exists(`${path}/.git`).catch(() => false),
     toplevel: path => toplevel($, path),
+    worktrees: async top => {
+      const run = await readGit($, top, ['worktree', 'list', '--porcelain']).catch(() => null)
+
+      return run?.exitCode === 0 ? parseWorktreeList(run.stdout) : null
+    },
   }
 }

@@ -1,13 +1,7 @@
 import type { EngineInterface, ProcessRunResult } from 'claude-code'
 
 import type { GitPanePrereqs, GitPaneRepo } from '../types'
-import {
-  BRANCH_FORMAT,
-  mergedBranches,
-  parseBranchRefs,
-  parseWorktrees,
-  resolveDefault,
-} from './branches'
+import { BRANCH_FORMAT, mergedBranches, parseBranchRefs, resolveDefault } from './branches'
 import type { RepoRef } from './repos'
 import { getRemote } from './state'
 import { parseStatus } from './status'
@@ -59,11 +53,10 @@ export async function readRepo($: EngineInterface, ref: RepoRef): Promise<GitPan
   }
 
   try {
-    const [status, branches, stashes, worktrees, originHead, remote] = await Promise.all([
+    const [status, branches, stashes, originHead, remote] = await Promise.all([
       readGit($, ref.root, ['status', '--porcelain=v2', '--branch', '-z']),
       readGit($, ref.root, ['for-each-ref', `--format=${BRANCH_FORMAT}`, 'refs/heads']),
       readGit($, ref.root, ['stash', 'list', '--format=%gd']),
-      readGit($, ref.root, ['worktree', 'list', '--porcelain']),
       readGit($, ref.root, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']),
       getRemote($),
     ])
@@ -74,7 +67,10 @@ export async function readRepo($: EngineInterface, ref: RepoRef): Promise<GitPan
 
     const refs = parseBranchRefs(branches.stdout)
     const names = refs.map(r => r.name)
-    const elsewhere = new Set(parseWorktrees(worktrees.stdout, ref.root))
+    // Discovery listed the worktrees; git won't delete a branch checked out in another.
+    const elsewhere = new Set(
+      ref.worktrees.filter(tree => tree.root !== ref.root).map(tree => tree.branch),
+    )
     const known = remote[ref.root]
     const defaultBranch = resolveDefault(
       known?.defaultBranch ?? null,

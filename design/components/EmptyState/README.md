@@ -8,4 +8,5 @@ What the pane says in place of the whole body: before the first read, with no re
 - **No repos**: `No git repositories in this session.` in `dimColor`, then `Open a folder that's a git repository, or add one with /add-dir.`
 - **No git**: `git was not found on this machine.` in `error`, then `Install git, then run /git-pane again.` in `dimColor`.
 - One or two lines, no illustration, no buttons beyond what fixes it.
-- Not here any more: a clean tree keeps its Staged and Changes headers over placeholder rows (SectionHeader), and a repo's read error shows on the StatusLine.
+- **A repo that can't be read on first look**: its header, then `✗` and git's message in `error`, up to three lines, keyed `read-error:<root>`. There's no list for a Notice card to float over.
+- Not here: a clean tree keeps its Staged and Changes headers over placeholder rows (SectionHeader), and a re-read that fails keeps what the pane last read and shows its error on a Notice card.

@@ -100,14 +100,13 @@ test('the framed pane draws its zones in a fixed order, for the active repo only
       at(all, el => el.key === 'repo'),
       at(all, el => el.key === 'branch:/w/app'),
       at(all, text('↑2 ↓1 · origin/main')),
-      at(all, el => el.key === 'fetch:/w/app'),
       at(all, text('Staged')),
       at(all, el => el.key === 'unstage:/w/app:src/staged.ts'),
       at(all, text('Changes')),
       at(all, el => el.key === 'stage:/w/app:src/edited.ts'),
       at(all, el => el.key === 'stage:/w/app:notes/todo.md'),
+      at(all, el => el.key === 'fetch:/w/app'),
       at(all, el => el.key === 'message:/w/app'),
-      at(all, el => el.key === 'status:/w/app'),
     ]
 
     expect(order.every(i => i >= 0)).toBe(true)
@@ -128,7 +127,8 @@ test('the repo picker lists every repo by name, keyed by root', async ($, on) =>
   const picker = await ui.find({ key: 'repo' })
 
   expect(picker?.type).toBe('Select')
-  expect(picker?.props.label).toBe('Repo')
+  // The row reads `app / main`: neither Select is labelled.
+  expect(picker?.props.label).toBeUndefined()
   expect(picker?.props.value).toBe('/w/app')
   expect(picker?.props.options).toEqual([
     { value: '/w/app', label: 'app' },
@@ -173,18 +173,19 @@ test('a remembered repo that is no longer listed falls back to the session repo'
   await ui.unmount()
 })
 
-test('with one repo the header shows its name instead of a picker', async ($, on) => {
+test('with one repo the branch row shows its name instead of a picker', async ($, on) => {
   machine(on, ONE_REPO)
   await $.session.start(START)
   await $.command.run(RUN)
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await mount($, surface)
-    const heading = await ui.find({ type: 'Text', text: /^app$/ })
+    const name = await ui.find({ type: 'Text', text: /^app$/ })
 
     expect(await ui.find({ key: 'repo' })).toBeUndefined()
-    expect(heading?.props.size).toBe('heading')
-    expect(heading?.props.weight).toBe('semibold')
+    // Body text, at the branch Select's size.
+    expect(name?.props.size).toBeUndefined()
+    expect(name?.props.weight).toBe('semibold')
     await ui.unmount()
   }
 })
@@ -195,11 +196,12 @@ test('file rows put the name first, then the directory, both styled parts outsid
   await $.command.run(RUN)
   const ui = await mount($, 'desktop')
 
-  // Desktop drops color and dim inside a Button, so the button holds the
-  // check and the name, and the dim directory follows it.
+  // Desktop drops color and dim inside a Button, so the buttons hold the check
+  // and the name, one each, and the dim directory follows them.
   expect((await ui.find({ key: 'file:/w/app:src/edited.ts' }))?.text).toBe('☐ edited.ts  src/')
-  expect((await ui.find({ key: 'stage:/w/app:src/edited.ts' }))?.text).toBe('☐ edited.ts')
-  expect((await ui.find({ key: 'unstage:/w/app:src/staged.ts' }))?.text).toBe('☑ staged.ts')
+  expect((await ui.find({ key: 'stage:/w/app:src/edited.ts' }))?.text).toBe('☐')
+  expect((await ui.find({ key: 'open:/w/app:src/edited.ts' }))?.text).toBe(' edited.ts')
+  expect((await ui.find({ key: 'unstage:/w/app:src/staged.ts' }))?.text).toBe('☑')
   expect((await ui.find({ type: 'Text', text: /^ {2}src\/$/ }))?.props.dimColor).toBe(true)
   expect((await ui.find({ type: 'Text', text: /^M$/ }))?.props.color).toBe('warning')
   expect((await ui.find({ type: 'Text', text: /^\?$/ }))?.props.color).toBe('success')
@@ -294,24 +296,19 @@ test('Stash and Pop live in the Changes header, not the sync row', async ($, on)
   await ui.unmount()
 })
 
-test('a narrow pane drops Select labels, wraps its button rows and hides directories', async ($, on) => {
+test('a narrow pane gives section actions a line and hides directories', async ($, on) => {
   machine(on, TWO_REPOS)
   await $.session.start(START)
   await $.command.run(RUN)
 
   const narrow = await mount($, 'terminal', { bodyColumns: 30 })
 
-  expect((await narrow.find({ key: 'repo' }))?.props.label).toBeUndefined()
-  expect((await narrow.find({ key: 'branch:/w/app' }))?.props.label).toBeUndefined()
-  expect((await narrow.find({ key: 'actions:/w/app' }))?.props.flexWrap).toBe('wrap')
   expect(await narrow.find({ key: 'section-actions:/w/app:changes' })).toBeDefined()
   expect((await narrow.find({ key: 'file:/w/app:src/edited.ts' }))?.text).toBe('☐ edited.ts')
   await narrow.unmount()
 
   const regular = await mount($, 'terminal', { bodyColumns: 40 })
 
-  expect((await regular.find({ key: 'branch:/w/app' }))?.props.label).toBe('Branch')
-  expect((await regular.find({ key: 'actions:/w/app' }))?.props.flexWrap).toBeUndefined()
   expect((await regular.find({ key: 'file:/w/app:src/edited.ts' }))?.text).toBe('☐ edited.ts  src/')
   await regular.unmount()
 })

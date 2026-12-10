@@ -38,10 +38,11 @@ body {
   flex-direction: column;
   min-width: 0;
 }
-.gp-d .gp-heading {
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 600;
+/* The branch mark: desktop's 16px Svg, in the text color. */
+.gp-mark {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 .gp-btn {
   font: inherit;
@@ -148,7 +149,12 @@ body {
   row-gap: 4px;
 }
 .gp-zone {
-  margin-top: 12px;
+  margin-top: var(--space-row);
+}
+/* space-min: an element 8px under the one before it, inside a zone. No row on
+   the terminal. */
+.gp-d .gp-min {
+  margin-top: var(--space-min);
 }
 .gp-grow {
   flex: 1;
@@ -208,19 +214,20 @@ body {
   color: var(--status-busy);
 }
 .gp-done {
-  color: var(--status-done);
+  color: var(--success);
 }
 .gp-err {
-  color: var(--status-error);
+  color: var(--error);
 }
 .gp-warn {
   color: var(--confirm-question);
 }
 /* A Rule between two bands. Desktop: a hairline 0.1 rows tall in the middle of
-   one row. Terminal: rule-glyph across the row, cut at the panel's edge. */
+   a Box rule-rows (1.5 rows) tall, about 14px each side. Terminal: rule-glyph
+   across the row, cut at the panel's edge. */
 .gp-d .gp-rule {
   height: 2px;
-  margin: 9px 0;
+  margin: 14px 0;
   background: var(--rule);
 }
 .gp-t .gp-rule {
@@ -248,6 +255,28 @@ body {
   width: 35%;
   height: 100%;
   background: var(--status-busy);
+}
+/* The ActionBar on desktop: three equal slots, each a card Button about 43px
+   tall, its label centered and the hotkey badge at its trailing edge. Stacked,
+   a column with space-min between the cards. */
+.gp-slots {
+  display: flex;
+  gap: 10px;
+}
+.gp-slots.stack {
+  flex-direction: column;
+  gap: var(--space-min);
+}
+.gp-slots > .gp-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+  justify-content: center;
+  padding: 12px 10px;
+}
+.gp-slots .gp-key {
+  position: absolute;
+  right: 10px;
 }
 /* A filled Button drawn dim while another action runs. */
 .gp-btn.dim {
@@ -299,4 +328,78 @@ body {
   90% {
     content: "⠏";
   }
+}
+
+/* A Notice card over the Files band. `--rows` is its height in whole rows: its
+   message's lines and its border. `.gp-over` is the band it floats in. */
+.gp-over {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gp-notice {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--notice-note);
+  background: var(--notice-fill);
+}
+.gp-notice.bottom {
+  bottom: 0;
+}
+.gp-notice.top {
+  top: 0;
+}
+.gp-notice.done {
+  border-color: var(--notice-done);
+}
+.gp-notice.error {
+  border-color: var(--notice-error);
+}
+.gp-notice > .gp-msg {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.gp-notice.done > .gp-msg {
+  color: var(--notice-done);
+}
+.gp-notice.error > .gp-msg {
+  color: var(--notice-error);
+}
+.gp-notice > .gp-x {
+  flex-shrink: 0;
+  color: var(--inactive);
+}
+/* Desktop: a rounded card whole rows tall, its message in the middle. */
+.gp-d .gp-notice {
+  height: calc(var(--rows) * 18px);
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+/* Terminal: whole rows filled, its border taking a row above and below the
+   message, the line drawn through the middle of each. */
+.gp-t .gp-notice {
+  height: calc(var(--rows) * 17px);
+  gap: 1ch;
+  padding: 0 1ch;
+  border: 0;
+}
+.gp-t .gp-notice::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border: 1px solid var(--notice-note);
+  border-radius: 7px;
+}
+.gp-t .gp-notice.done::before {
+  border-color: var(--notice-done);
+}
+.gp-t .gp-notice.error::before {
+  border-color: var(--notice-error);
 }

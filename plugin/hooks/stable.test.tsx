@@ -8,7 +8,7 @@ import type { FoundElement, TestBody } from 'claude-code/testing'
 import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
 import { branchRecords, changed, HASH, machine } from './fake-machine'
-import { ACTION_CELLS, fixedAt, heights } from './frame-kit'
+import { bandsAt, fixedAt, heights, rulesOn } from './frame-kit'
 import { fixedRows } from './layout'
 
 const NBSP = ' '
@@ -46,8 +46,6 @@ const LONG_ERROR = [
   ' ! [rejected]        feature -> feature (fetch first)',
   "error: failed to push some refs to 'github.com:o/app.git'",
 ].join('\n')
-/** The Bash tool's `Exit code` line is dropped from what the pane shows. */
-const LONG_ERROR_SHOWN = LONG_ERROR.split('\n').slice(1).join('\n')
 
 /** Where the pane sits and how many rows it gets: what decides its form. */
 type Site = { placement: 'dock' | 'inline'; bodyRows: number }
@@ -58,18 +56,19 @@ const FRAMED: Site = { placement: 'dock', bodyRows: 60 }
 /** The pane's forms: framed, and the two places it is stacked. */
 const FORMS: [string, Site][] = [
   ['framed', FRAMED],
-  ['stacked in a short dock', { placement: 'dock', bodyRows: 18 }],
+  ['stacked in a short dock', { placement: 'dock', bodyRows: 17 }],
   ['stacked above the prompt', { placement: 'inline', bodyRows: 18 }],
 ]
 
 const isFramed = (site: Site) => site === FRAMED
 
-const BRANCH = (root: string) => [
+/** At narrow the branch row's actions take a line of their own, under it. */
+const BRANCH = (root: string, columns: number) => [
   `band:branch:${root}`,
   `branch-row:${root}`,
+  ...(columns < 36 ? [`branch-actions:${root}`] : []),
   `sync:${root}`,
   `pr:${root}`,
-  `actions:${root}`,
 ]
 const FILES = (root: string) => [
   `band:files:${root}`,
@@ -78,25 +77,26 @@ const FILES = (root: string) => [
 ]
 const COMMIT = (root: string) => [
   `band:commit:${root}`,
+  `actions:${root}`,
   `composer:${root}`,
   `composer-line:${root}`,
-  `status:${root}`,
 ]
 
 /**
  * The bands, Rules and zones every state draws, in order. Framed: Branch,
  * Files, Commit. Stacked: Branch, Commit, Files.
  */
-const SKELETON = (root: string, site: Site = FRAMED) => [
+const SKELETON = (root: string, site: Site = FRAMED, columns = 60) => [
   `frame:${root}`,
-  ...BRANCH(root),
+  ...BRANCH(root, columns),
   `rule:${root}:0`,
   ...(isFramed(site) ? FILES(root) : COMMIT(root)),
   `rule:${root}:1`,
   ...(isFramed(site) ? COMMIT(root) : FILES(root)),
 ]
 
-const ZONE = /^(frame|band|rule|branch-row|sync|pr|actions|status|composer|composer-line|section):/
+const ZONE =
+  /^(frame|band|rule|branch-row|branch-actions|sync|pr|actions|composer|composer-line|section):/
 
 type TestEngine = Parameters<TestBody>[0]
 type Ui = Awaited<ReturnType<typeof mount>>
@@ -145,7 +145,9 @@ async function rowCount(ui: Ui): Promise<number> {
   return (await ui.findAll({})).filter(el => el.key?.startsWith('row:')).length
 }
 
-const isBordered = (el: FoundElement) => el.type === 'Box' && el.props.borderStyle !== undefined
+/** A bordered Box other than the notice card, which floats over the list and moves nothing. */
+const isBordered = (el: FoundElement) =>
+  el.type === 'Box' && el.props.borderStyle !== undefined && !el.key?.startsWith('notice:')
 
 /** How many Selects the branch row holds: those drawn after it and before the sync line. */
 async function rowSelects(ui: Ui): Promise<number> {
@@ -156,8 +158,11 @@ async function rowSelects(ui: Ui): Promise<number> {
   return all.slice(start, end).filter(el => el.type === 'Select').length
 }
 
-for (const [form, site] of FORMS) {
-  test(`every zone keeps its place and height in every state, ${form}, on both surfaces`, async ($, on) => {
+// Wide, and as narrow as desktop's side pane goes.
+for (const [form, site, columns] of FORMS.flatMap(([form, site]) =>
+  [60, 28].map(columns => [form, site, columns] as const),
+)) {
+  test(`every zone keeps its place and height in every state, ${form}, at ${columns} columns, on both surfaces`, async ($, on) => {
     const world: FakeWorld = {
       ...WORLD,
       repos: { '/w/app': { ...WORLD.repos['/w/app']! } },
@@ -170,20 +175,22 @@ for (const [form, site] of FORMS) {
     for (const surface of ['desktop', 'terminal'] as const) {
       let release = () => {}
       world.bashGate = new Promise(resolve => (release = resolve))
-      const ui = await mount($, surface, 60, site)
-      const expected = SKELETON('/w/app', site)
-      const atRest = await heights(ui, 60)
+      const ui = await mount($, surface, columns, site)
+      const expected = SKELETON('/w/app', site, columns)
+      const atRest = await heights(ui, columns)
       /** Every zone is where it was, and every band as tall as it was. */
       const holds = async () => {
         expect(await skeleton(ui)).toEqual(expected)
-        expect(await heights(ui, 60)).toEqual(atRest)
+        expect(await heights(ui, columns)).toEqual(atRest)
       }
 
       expect(await skeleton(ui)).toEqual(expected)
       // The frame is as tall as the pane; stacked, it has no height of its own.
       expect(atRest.frame).toBe(isFramed(site) ? site.bodyRows : undefined)
-      // The bands are as tall as the layout counts them, which is what leaves the files their rows.
-      expect(atRest.branch + atRest.rules + atRest.commit).toBe(fixedAt(60))
+      // The bands are as tall as the layout counts them, which is what leaves
+      // the files their rows; desktop's Rules stand taller than a row.
+      expect(atRest.branch + atRest.commit).toBe(bandsAt(columns))
+      expect(atRest.rules).toBe(rulesOn(surface))
 
       // Busy, before and after its loader shows, then done.
       const pulling = ui.press({ key: 'pull:/w/app' })
@@ -196,11 +203,33 @@ for (const [form, site] of FORMS) {
       await pulling
       await holds()
 
-      // A long error.
+      // Generating, before and after its loader shows, then the field filled.
+      let reply = () => {}
+      world.model = {
+        reply: 'fix: a drafted message',
+        gate: new Promise(resolve => (reply = resolve)),
+      }
+      const generating = ui.press({ key: 'generate:/w/app' })
+      await fake.clock.settle()
+      await holds()
+      await fake.clock.advance(250)
+      expect(await ui.find({ key: 'busy:generate:/w/app' })).toBeDefined()
+      await holds()
+      reply()
+      await generating
+      expect((await ui.find({ type: 'Input' }))?.props.value).toBe('fix: a drafted message')
+      await holds()
+      world.model = undefined
+
+      // A long error, on its card, then the card dismissed.
       world.bashGate = undefined
       await ui.press({ key: 'push:/w/app' })
       expect(await ui.find({ type: 'Text', text: /^✗ / })).toBeDefined()
       await holds()
+      await ui.press({ key: 'dismiss:/w/app' })
+      expect(await ui.find({ key: 'notice:/w/app' })).toBeUndefined()
+      await holds()
+      await ui.press({ key: 'push:/w/app' })
 
       // Each question, then Cancel.
       for (const key of ['discard:/w/app:src/edited.ts', 'stash:/w/app', 'stash-pop:/w/app']) {
@@ -254,7 +283,12 @@ for (const [form, site] of FORMS) {
   })
 }
 
-for (const columns of [66, 45, 30]) {
+for (const [columns, commit] of [
+  [66, 5],
+  [45, 5],
+  // The sync bar stacks: three rows for its one.
+  [30, 7],
+] as const) {
   test(`at ${columns} columns the fixed bands are as tall as the layout counts them, in both forms`, async ($, on) => {
     machine(on, WORLD)
     await $.session.start(START)
@@ -265,9 +299,9 @@ for (const columns of [66, 45, 30]) {
         const ui = await mount($, surface, columns, site)
         const drawn = await heights(ui, columns)
 
-        expect(drawn.rules).toBe(2)
-        expect(drawn.commit).toBe(5)
-        expect(drawn.branch + drawn.rules + drawn.commit).toBe(fixedAt(columns))
+        expect(drawn.rules).toBe(rulesOn(surface))
+        expect(drawn.commit).toBe(commit)
+        expect(drawn.branch + drawn.commit).toBe(bandsAt(columns))
         await ui.unmount()
       }
     }
@@ -288,10 +322,7 @@ test('the framed Files band never draws more rows than the pane leaves it', asyn
 
   for (const [surface, fixed] of [
     ['terminal', fixedAt(60)],
-    [
-      'desktop',
-      fixedRows({ surface: 'desktop', columns: 60, hasPicker: false, actionCells: ACTION_CELLS }),
-    ],
+    ['desktop', fixedRows({ surface: 'desktop', columns: 60 })],
   ] as const) {
     const ui = await mount($, surface)
     const drawn = await heights(ui, 60)
@@ -312,7 +343,7 @@ test('at a narrow width the delete question keeps the branch row to one Select a
   await ui.select({ key: 'delete-pick:/w/app', value: 'spike' })
   await ui.press({ key: 'delete-branch:/w/app' })
 
-  expect(await skeleton(ui)).toEqual(SKELETON('/w/app'))
+  expect(await skeleton(ui)).toEqual(SKELETON('/w/app', FRAMED, 30))
   expect(await rowSelects(ui)).toBe(1)
   expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined()
   expect(await ui.find({ key: 'cancel:/w/app' })).toBeDefined()
@@ -369,60 +400,12 @@ for (const [name, world] of HOLDING) {
       const drawn = await heights(ui, 60)
 
       expect(await skeleton(ui)).toEqual(SKELETON('/w/app', site))
-      expect(drawn.branch + drawn.rules + drawn.commit).toBe(fixedAt(60))
+      expect(drawn.branch + drawn.commit).toBe(bandsAt(60))
+      expect(drawn.rules).toBe(rulesOn('desktop'))
       await ui.unmount()
     }
   })
 }
-
-test('the status line is one line when idle, blank rather than gone', async ($, on) => {
-  const { ui } = await open($, on, WORLD)
-  const slot = await ui.find({ key: 'status:/w/app' })
-
-  expect(slot?.text).toBe(NBSP)
-  await ui.unmount()
-})
-
-test('a long error fits the status line in one line and shows whole in a toast', async ($, on) => {
-  const { fake, ui } = await open($, on, { ...WORLD, bashFails: { 'git push': LONG_ERROR } })
-
-  await ui.press({ key: 'push:/w/app' })
-
-  const line = await ui.find({ type: 'Text', text: /^✗ / })
-
-  expect(line?.text).not.toContain('\n')
-  expect(line?.text).toContain('failed to push some refs')
-  expect(line?.props).toEqual(expect.objectContaining({ color: 'error', wrap: 'truncate-end' }))
-  expect(line?.props.maxLines).toBeUndefined()
-  expect(fake.toasts).toContainEqual({ text: LONG_ERROR_SHOWN, timeoutMs: 10_000 })
-  await ui.unmount()
-})
-
-test('a short error raises no toast', async ($, on) => {
-  const { fake, ui } = await open($, on, {
-    ...WORLD,
-    bashFails: { 'git pull': 'fatal: no remote' },
-  })
-
-  await ui.press({ key: 'pull:/w/app' })
-
-  expect(await ui.find({ type: 'Text', text: '✗ fatal: no remote' })).toBeDefined()
-  expect(fake.toasts).toEqual([])
-  await ui.unmount()
-})
-
-test('a failed read keeps the last status and reports the error on the status line', async ($, on) => {
-  const world: FakeWorld = { ...WORLD, repos: { '/w/app': { ...WORLD.repos['/w/app']! } } }
-  const { fake, ui } = await open($, on, world)
-
-  world.repos['/w/app']!.statusFails = 'fatal: index file corrupt'
-  await fake.clock.advance(5_000)
-
-  expect(await ui.find({ key: 'stage:/w/app:src/edited.ts' })).toBeDefined()
-  expect((await ui.find({ key: 'status:/w/app' }))?.text).toBe('✗ index file corrupt')
-  expect(await skeleton(ui)).toEqual(SKELETON('/w/app'))
-  await ui.unmount()
-})
 
 test('/git-pane reads the repositories before it opens the pane', async ($, on) => {
   const fake = machine(on, WORLD)
@@ -578,7 +561,8 @@ test('a repository before its first commit shows its branch in the picker', asyn
 test('under the commit field desktop says how many files are staged', async ($, on) => {
   const { ui } = await open($, on, WORLD)
 
-  expect((await ui.find({ key: 'composer-line:/w/app' }))?.text).toBe('1 file staged')
+  expect((await ui.find({ key: 'composer-line:/w/app' }))?.text).toMatch(/^1 file staged/)
+  expect((await ui.find({ key: 'generate:/w/app' }))?.props.label).toBe('Generate with Haiku')
   await ui.unmount()
 })
 
@@ -672,16 +656,5 @@ test('a stash question takes the Changes header in place', async ($, on) => {
   expect((await ui.find({ key: 'cancel:/w/app' }))?.props).toEqual(
     expect.objectContaining({ label: 'Cancel', plain: true }),
   )
-  await ui.unmount()
-})
-
-test('Pull keeps room for a count, so Push stays put when one appears', async ($, on) => {
-  const { ui } = await open($, on, WORLD)
-  const holds = (key: string) => (box: FoundElement) =>
-    box.children.some(child => (child as { props?: { key?: string } }).props?.key === key)
-  const room = (await ui.findAll({ type: 'Box' })).find(holds('pull:/w/app'))
-
-  // `[ Pull ↓9 ]` on the terminal, and desktop's hotkey badge besides.
-  expect(room?.props.minWidth).toBe(13)
   await ui.unmount()
 })

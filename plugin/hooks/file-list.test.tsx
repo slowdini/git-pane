@@ -50,14 +50,14 @@ test('a list longer than its band is cut to it, the last row counting the files 
   const rows = await listRows(ui)
   const more = await ui.find({ key: 'more-below:/w/app' })
 
-  // 27 rows: 26 of the list, one of them the gap the band draws itself, and the more row.
-  expect(rows).toHaveLength(26)
+  // 28 rows: 27 of the list, one of them the gap the band draws itself, and the more row.
+  expect(rows).toHaveLength(27)
   expect(rowKey(rows.at(-1)!)).toBe('more-below:/w/app')
   expect(more?.type).toBe('Button')
   expect(more?.props).toEqual(
-    expect.objectContaining({ label: '+9 more below', plain: true, dimColor: true }),
+    expect.objectContaining({ label: '+8 more below', plain: true, dimColor: true }),
   )
-  expect(await filesShown(ui)).toEqual([...paths(2, 'staged'), ...paths(21, 'src')])
+  expect(await filesShown(ui)).toEqual([...paths(2, 'staged'), ...paths(22, 'src')])
   expect(await ui.find({ key: 'more-above:/w/app' })).toBeUndefined()
   await ui.unmount()
 })
@@ -66,9 +66,10 @@ test('desktop counts its fixed bands high, so it draws fewer rows in the same do
   await open($, on, LONG)
   const ui = await mount($, 'desktop')
 
-  // 40 rows less 16: 24, where the terminal has 27.
-  expect(await listRows(ui)).toHaveLength(23)
-  expect(label(await ui.find({ key: 'more-below:/w/app' }))).toBe('+12 more below')
+  // 40 rows less 19: 21, where the terminal has 28. The gap between the
+  // sections is a row of the band, drawn by its own gap.
+  expect(await listRows(ui)).toHaveLength(20)
+  expect(label(await ui.find({ key: 'more-below:/w/app' }))).toBe('+15 more below')
   await ui.unmount()
 })
 
@@ -78,14 +79,14 @@ test('a wheel tick moves the list in its band and leaves the window still', asyn
 
   expect(await wheel($, 3)).toEqual({})
 
-  // Rows 3 to 29: the first is the count above, the last the count below.
+  // Rows 3 to 30: the first is the count above, the last the count below.
   const rows = await listRows(ui)
 
   expect(rowKey(rows[0]!)).toBe('more-above:/w/app')
   expect(label(await ui.find({ key: 'more-above:/w/app' }))).toBe('+2 more above')
-  expect(label(await ui.find({ key: 'more-below:/w/app' }))).toBe('+6 more below')
-  expect(await filesShown(ui)).toEqual(paths(24, 'src'))
-  expect(rows).toHaveLength(27)
+  expect(label(await ui.find({ key: 'more-below:/w/app' }))).toBe('+5 more below')
+  expect(await filesShown(ui)).toEqual(paths(25, 'src'))
+  expect(rows).toHaveLength(28)
   // The surface's own window was never asked to move.
   expect(fake.scrolls).toEqual([])
   await ui.unmount()
@@ -111,7 +112,7 @@ test('scrolling stops at each end of the list, and turns back at once', async ($
   await wheel($, 99)
   expect(await ui.find({ key: 'more-below:/w/app' })).toBeUndefined()
   expect((await filesShown(ui)).at(-1)).toBe('src/file30.ts')
-  expect(label(await ui.find({ key: 'more-above:/w/app' }))).toBe('+6 more above')
+  expect(label(await ui.find({ key: 'more-above:/w/app' }))).toBe('+5 more above')
 
   await wheel($, -1)
   expect(label(await ui.find({ key: 'more-below:/w/app' }))).toBe('+2 more below')
@@ -156,17 +157,17 @@ test('pressing a more row moves the list a page: the rows between the two more r
   await open($, on, LONGER)
   const ui = await mount($, 'terminal')
 
-  // Rows 0 to 25 were in view, the last of them src/file21.ts. A page is 25
+  // Rows 0 to 26 were in view, the last of them src/file22.ts. A page is 26
   // rows, so the next file leads, under the count above.
-  expect((await filesShown(ui)).at(-1)).toBe('src/file21.ts')
+  expect((await filesShown(ui)).at(-1)).toBe('src/file22.ts')
   await ui.press({ key: 'more-below:/w/app' })
-  expect(label(await ui.find({ key: 'more-above:/w/app' }))).toBe('+23 more above')
-  expect(await filesShown(ui)).toEqual(paths(80, 'src').slice(21, 46))
-  expect(label(await ui.find({ key: 'more-below:/w/app' }))).toBe('+34 more below')
+  expect(label(await ui.find({ key: 'more-above:/w/app' }))).toBe('+24 more above')
+  expect(await filesShown(ui)).toEqual(paths(80, 'src').slice(22, 48))
+  expect(label(await ui.find({ key: 'more-below:/w/app' }))).toBe('+32 more below')
 
   await ui.press({ key: 'more-above:/w/app' })
   expect(await ui.find({ key: 'more-above:/w/app' })).toBeUndefined()
-  expect((await filesShown(ui)).at(-1)).toBe('src/file21.ts')
+  expect((await filesShown(ui)).at(-1)).toBe('src/file22.ts')
   await ui.unmount()
 })
 
@@ -174,14 +175,14 @@ test("a page key moves the list a page of its band, not the pane's rows", async 
   await open($, on, LONGER)
   const ui = await mount($, 'terminal')
 
-  // Page Down asks for the pane's 40 rows; the band shows 25 between its more rows.
+  // Page Down asks for the pane's 40 rows; the band shows 26 between its more rows.
   await wheel($, 40)
-  expect(label(await ui.find({ key: 'more-above:/w/app' }))).toBe('+23 more above')
-  expect(await filesShown(ui)).toEqual(paths(80, 'src').slice(21, 46))
+  expect(label(await ui.find({ key: 'more-above:/w/app' }))).toBe('+24 more above')
+  expect(await filesShown(ui)).toEqual(paths(80, 'src').slice(22, 48))
 
   await wheel($, -40)
   expect(await ui.find({ key: 'more-above:/w/app' })).toBeUndefined()
-  expect((await filesShown(ui)).at(-1)).toBe('src/file21.ts')
+  expect((await filesShown(ui)).at(-1)).toBe('src/file22.ts')
   await ui.unmount()
 })
 
@@ -228,7 +229,7 @@ test('a question keeps the row it took while the list scrolls', async ($, on) =>
 
   expect((await ui.find({ key: 'row:/w/app:src/file10.ts' }))?.text).toContain("Can't be undone")
   expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined()
-  expect(await listRows(ui)).toHaveLength(27)
+  expect(await listRows(ui)).toHaveLength(28)
   await ui.unmount()
 })
 
@@ -245,7 +246,7 @@ test('when no file is out of view that way, the more row says so without a count
 
 for (const [form, dock] of [
   ['above the prompt', { placement: 'inline', bodyRows: 12 }],
-  ['in a dock too short to frame', { placement: 'dock', bodyRows: 20 }],
+  ['in a dock too short to frame', { placement: 'dock', bodyRows: 17 }],
 ] as const) {
   test(`${form} the surface scrolls the whole body`, async ($, on) => {
     const fake = await open($, on, LONG)
@@ -261,7 +262,7 @@ for (const [form, dock] of [
 
 test('a stacked dock draws every row of the list', async ($, on) => {
   await open($, on, LONG)
-  const ui = await mount($, 'terminal', { bodyRows: 20 })
+  const ui = await mount($, 'terminal', { bodyRows: 17 })
 
   expect(await filesShown(ui)).toEqual([...paths(2, 'staged'), ...paths(30, 'src')])
   expect(await ui.find({ key: 'more-below:/w/app' })).toBeUndefined()
@@ -280,7 +281,7 @@ test('above the prompt each section shows its first 5 files and how many more', 
 
 test('at narrow a section header is two rows of the list: its title, then its actions', async ($, on) => {
   await open($, on, { ...SHORT, repos: { '/w/app': repo(0, 2) } })
-  // Tall enough to frame at narrow on the terminal, where the action bar wraps.
+  // Tall enough to frame at narrow on the terminal, where the sync bar stacks.
   const ui = await mount($, 'terminal', { bodyColumns: 30, bodyRows: 40 })
   const rows = await listRows(ui)
 

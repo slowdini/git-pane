@@ -1,6 +1,8 @@
 import type { Register } from 'claude-code'
 
 import { LOADER } from './busy'
+import { configureGenerate } from './generate'
+import { dropPassingNotices, raiseNotice } from './notice'
 import { restorePickedRepo, stillDoing } from './ops'
 import {
   autoFetchIfOpen,
@@ -32,6 +34,7 @@ export const register: Register = (on, options) => {
   const pollMs = Math.max(2, Number(options.pollSeconds ?? 5)) * 1000
   const fetchMinutes = Number(options.autoFetchMinutes ?? 0)
   configure({ scanChildRepos: options.scanChildRepos !== false })
+  configureGenerate({ model: options.commitModel, effort: options.commitEffort })
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -40,6 +43,7 @@ export const register: Register = (on, options) => {
     })
     await restorePickedRepo($)
     await loadDrafts($)
+    await dropPassingNotices($)
 
     if ((await $.store.get('isOpen')) === true) {
       await openPane($)
@@ -98,9 +102,13 @@ export const register: Register = (on, options) => {
     // A press on a loader: its action is still running.
     if (e.element?.startsWith(LOADER)) {
       const control = e.element.slice(LOADER.length)
-      const running = Object.values(await getBusy($)).find(busy => busy.control === control)
+      const running = Object.entries(await getBusy($)).find(([, busy]) => busy.control === control)
 
-      if (running) $.ui.toast(stillDoing(running.doing))
+      if (running) {
+        const [root, busy] = running
+
+        await raiseNotice($, root, { kind: 'note', text: stillDoing(busy.doing) })
+      }
     }
 
     return next(e)

@@ -2,7 +2,7 @@
  * git-pane components, as the mod's render helpers would take them.
  * Documentation only: each is a function in plugin/hooks/view.tsx,
  * plugin/hooks/sections.tsx or plugin/hooks/branch-row.tsx (PaneFrame:
- * plugin/hooks/frame.tsx; FileList: sections.tsx, and plugin/hooks/scroll.ts
+ * plugin/hooks/frame.tsx; ActionBar: plugin/hooks/sync-bar.tsx; FileList: sections.tsx, and plugin/hooks/scroll.ts
  * for its `ui.scroll` hook; GitChip: a hook in
  * plugin/hooks/register.tsx and its surface module plugin/hooks/chip.tsx;
  * BusyControl: plugin/hooks/busy.tsx and its surface module spinner.tsx) that
@@ -80,18 +80,42 @@ export interface BusyControlProps {
   plain?: true
   dimColor?: true
   variant?: 'primary'
+  /** An ActionBar loader on the terminal: the cells its label is centered to, so it fills its slot. */
+  cells?: number
 }
 
 export interface RepoPickerProps {
-  /** Every repo in the session, in discovery order. Two or more; with one, draw a heading instead. */
-  repos: { root: string; name: string }[]
-  /** The active repo's root. Default: the session's own repo. */
+  /**
+   * Every repo in the session, in discovery order, each with its working trees: the main
+   * one first, then the linked ones by name. Two or more working trees in all; with one,
+   * draw its name as semibold Text instead.
+   */
+  repos: {
+    /** The working tree the pane shows for this repo. */
+    root: string
+    name: string
+    /** The main working tree, or the bare repo's folder; a linked worktree's label leads with its name when there are two or more repos. */
+    main: string
+    worktrees: { root: string; name: string }[]
+  }[]
+  /** The active working tree's root. Default: the session's own. */
   active: string
-  tier: Tier
+  /** Cells the active option's label may take in the branch row; it is cut to them. */
+  cells: number
   onSelect(root: string): void
 }
 
 export interface BranchControlsProps {
+  /** The row's repo part: the RepoPicker with two or more working trees to pick from, else the one repo's name. */
+  repos: RepoPickerProps['repos']
+  active: string
+  /** The branch mark leads the row on desktop alone. */
+  surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
+  /**
+   * e.props.bodyColumns: the room the repo and branch names share
+   * (`nameCells`), and the delete pick's label is cut to.
+   */
+  bodyColumns: number
   /** Local branch names. Empty before the first commit: offer `head` alone. */
   branches: string[]
   /** Current branch, or null when detached (the SyncLine says where it points). */
@@ -114,6 +138,11 @@ export interface BranchControlsProps {
   question?: InlineConfirmProps
   /** A delete shows its loader in the mode's Delete; a switch or a new branch, on the SyncLine. */
   busy?: Busy
+  /**
+   * At narrow the row is two: the control row, with the names (or the field,
+   * or the picker) across all of it, then a line of the actions, keyed
+   * `branch-actions:<root>`.
+   */
   tier: Tier
   onSwitch(name: string): void
   onCreate(name: string): void
@@ -158,6 +187,8 @@ export interface PrRowProps {
   gh: 'ok' | 'missing' | 'signed-out'
   /** One line at wide, two below it, in every state. */
   tier: Tier
+  /** e.props.bodyColumns: below wide the summary takes the longest of its forms that fits. */
+  bodyColumns: number
   /** While it opens GitHub, `+ Create PR` is its loader: `⠋ Opening GitHub`. */
   busy?: Busy
   onCreate(): void
@@ -167,20 +198,35 @@ export interface ActionBarProps {
   upstream?: string
   ahead: number
   behind: number
-  /** The pressed button is its loader; the other two draw dim. */
+  /** The pressed button is its loader, in its slot; the other two draw dim. */
   busy?: Busy
-  tier: Tier
+  /** Desktop's buttons are cards that grow to their slots; the terminal's are padded to theirs. */
+  surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
+  /** e.props.bodyColumns: each slot is a third of it less the gaps; the bar stacks where a third can't hold `Publish`. */
+  bodyColumns: number
   onFetch(): void
   onPull(): void
   onPush(): void
 }
 
-export interface StatusLineProps {
-  /** What the last action came to; cleared as the next one starts. */
-  notice?: { kind: 'done' | 'error'; text: string }
-  /** The repo's read error; shown like an error notice. */
-  readError?: string
-  /** None of the above, including while an action runs: the line draws blank, never absent. */
+export interface NoticeProps {
+  /** What happened in the repo. With none the card draws nothing: it floats, so its going moves nothing. */
+  notice?: {
+    /** done: `✓` in success; error: `✗` in error; note: the text color, no glyph. */
+    kind: 'done' | 'error' | 'note'
+    /** Its lines run together with ` · ` and wrap to at most 3 (`notice-lines`). */
+    text: string
+    /** When it was raised, in ms: a done card or a note leaves `notice-ms` later unless another took its place. */
+    at: number
+    /** Raised by a re-read that failed: the next read that works takes it away. */
+    isRead?: true
+  }
+  /** Framed: on the Files band's bottom edge, the list's window giving up its rows. Stacked: on its top edge, stretched to the foot of the last row it covers. */
+  form: 'framed' | 'stacked'
+  /** e.props.bodyColumns: how many lines the message wraps to, so the card stands in whole rows. */
+  bodyColumns: number
+  /** The ✕: takes the card off. */
+  onDismiss(): void
 }
 
 export interface CommitComposerProps {
@@ -191,10 +237,16 @@ export interface CommitComposerProps {
   surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
   /** False while an InlineConfirm waits. */
   isPrimary: boolean
-  /** While committing: the terminal's Commit button, or desktop's line under the field, is the loader. */
+  /** While committing: the terminal's Commit button, or desktop's line under the field, is the loader. While generating: Generate's place is. */
   busy?: Busy
+  /** The configured model's family, for Generate's label: `Haiku` in `Generate with Haiku`. */
+  modelLabel: string
+  /** e.props.bodyColumns: picks the longest form of each part of the line under the field that fits. */
+  bodyColumns: number
   onInput(text: string): void
   onCommit(message: string): void
+  /** Drafts a message from the staged changes and fills the field with it. Never commits. */
+  onGenerate(): void
 }
 
 export interface SectionHeaderProps {
@@ -203,7 +255,8 @@ export interface SectionHeaderProps {
   /**
    * Right-aligned plain actions, in order, optional ones first. `doing` is what
    * the action's loader says (`Stashing`); each keeps room for the wider of it
-   * and its label.
+   * and its label, except at narrow where those don't all fit the line: then
+   * its label's room, and a loader too long for it is the frame alone.
    */
   actions: { key: string; label: string; doing: string; onPress(): void }[]
   /** The running action's loader takes its action's place. */
@@ -214,6 +267,8 @@ export interface SectionHeaderProps {
   question?: InlineConfirmProps
   /** At narrow the actions take a second line, blank when there are none. */
   tier: Tier
+  /** e.props.bodyColumns: whether the narrow actions line has room for every loader. */
+  bodyColumns: number
 }
 
 export interface FileRowProps {
@@ -223,7 +278,10 @@ export interface FileRowProps {
   /** Its own stage, unstage or discard shows the frame in the check's or `✕`'s cell; any other dims the row. */
   busy?: Busy
   tier: Tier
+  /** The check's press: stage or unstage. On the terminal, the whole left Button's. */
   onPress(): void
+  /** Desktop only: the name's press, which opens the file in the app's Changes or Files pane. */
+  onOpen?(): void
   onDiscard?(): void
 }
 

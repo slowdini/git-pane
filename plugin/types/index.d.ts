@@ -36,13 +36,27 @@ export type GitPaneBranchInfo = {
   inWorktree: boolean
 }
 
-/** One repository as the pane last read it. */
-export type GitPaneRepo = {
-  /** The repository's real top level. */
+/** One working tree of a repository: its main one or a linked worktree. */
+export type GitPaneWorktree = {
   root: string
+  /** Its folder's name. */
+  name: string
+  /** The branch checked out there; null when detached. */
+  branch: string | null
+}
+
+/** One repository as the pane last read it, in the working tree it shows. */
+export type GitPaneRepo = {
+  /** The real top level of the working tree it shows. */
+  root: string
+  /** That working tree's folder name. */
   name: string
   /** True for the repository the session itself runs in. */
   isSession: boolean
+  /** The repository's main working tree, or its bare folder: what its worktrees share. */
+  main: string
+  /** The repository's working trees, the main one first: the RepoPicker's options. */
+  worktrees: GitPaneWorktree[]
   /** Null until read, or when reading it failed (see `error`). */
   status: GitPaneStatus | null
   /** Local branch names. */
@@ -105,10 +119,18 @@ export type GitPaneBusy = {
   isShown: boolean
 }
 
-/** The status line's message after an action: what it did, or why it failed. */
+/**
+ * What the notice card says: what an action did (`done`), why something failed
+ * (`error`), or a passing word that is neither (`note`), such as a press turned
+ * away while an action runs.
+ */
 export type GitPaneNotice = {
-  kind: 'error' | 'done'
+  kind: 'error' | 'done' | 'note'
   text: string
+  /** When it was raised, in ms: a done or note card leaves `notice-ms` later unless another took its place. */
+  at: number
+  /** Raised by a read of the repository that failed, so the next read that works takes it away. */
+  isRead?: true
 }
 
 declare module 'claude-code' {
@@ -136,7 +158,7 @@ declare module 'claude-code' {
       resets: Shaped<Record<string, number>>
       /** The action running in each repository, by root. */
       busy: Shaped<Record<string, GitPaneBusy>>
-      /** The last action's status line for each repository, by root. */
+      /** What each repository's notice card says, by root. */
       notices: Shaped<Record<string, GitPaneNotice>>
       /** The first row of each repository's file list the framed pane shows, by root. */
       scroll: Shaped<Record<string, number>>

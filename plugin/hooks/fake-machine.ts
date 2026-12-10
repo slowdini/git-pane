@@ -1,6 +1,6 @@
 // Test support: a machine in memory that answers what the mod asks of `$`.
 
-import type { On } from 'claude-code'
+import type { ModelCompleteInput, ModelCompleteResult, On } from 'claude-code'
 import type { MockClock } from 'claude-code/testing'
 import { mock } from 'claude-code/testing'
 
@@ -19,11 +19,29 @@ export type FakeRepo = {
   stashes?: number
   /** When set, `git status` fails with this on stderr. */
   statusFails?: string
+  /** What `git diff --cached` prints; empty when not given. */
+  diff?: string
+  /** Subjects of the latest commits, newest first, for `git log`; none means no commits yet. */
+  subjects?: string[]
+}
+
+/** How the model answers `$.model.complete`. */
+export type FakeModel = {
+  /** The reply's text, when it answers. */
+  reply?: string
+  /** An unanswered result, in place of a reply. */
+  result?: Extract<ModelCompleteResult, { isAnswered: false }>
+  /** When set, the call rejects with this, as for a model the engine won't send to. */
+  rejects?: string
+  /** When set, every call waits for it: a test looks at the pane while the model writes. */
+  gate?: Promise<void>
 }
 
 export type FakeWorld = {
   root: string
   repos: Record<string, FakeRepo>
+  /** Each main working tree's linked worktrees, by its root: their roots, each one of `repos` too. */
+  linked?: Record<string, string[]>
   /** Child folders of a folder, as absolute paths. */
   dirs?: Record<string, string[]>
   /** False when git is not installed. */
@@ -52,7 +70,24 @@ export type FakeWorld = {
    * holds the Bash tool's.
    */
   writeGate?: Promise<void>
+  /** When set, every `git status` waits for it: a test looks at the pane while a repository is read. */
+  statusGate?: Promise<void>
   store?: Record<string, unknown>
+  /** How the model answers; a one-line reply when not given. */
+  model?: FakeModel
+  /**
+   * The desktop app's pane controls, its `ccd_view` server. Absent, as on the
+   * terminal, `$.mcp.call` to it fails.
+   */
+  view?: FakeView
+}
+
+/** How the desktop app answers `show_pane` and `get_layout`. */
+export type FakeView = {
+  /** Where a pane `show_pane` opens lands: in front, or in a tab behind the git pane. */
+  lands: 'front' | 'behind'
+  /** When set, `show_pane` reports a failure with this text. */
+  fails?: string
 }
 
 export type Machine = {
@@ -76,6 +111,10 @@ export type Machine = {
   toasts: { text: string; timeoutMs?: number }[]
   /** Every move the mod left to the surface's own window, in rows, in order. */
   scrolls: number[]
+  /** Every `$.mcp.call` the mod made, in order. */
+  mcp: { server: string; tool: string; args: Record<string, unknown> }[]
+  /** Every `$.model.complete` the mod made, as its hooks read it, in order. */
+  models: ModelCompleteInput[]
 }
 
 const ok = (stdout: string) => ({
@@ -105,7 +144,7 @@ function answer(world: FakeWorld, argv: readonly string[], cwd: string | undefin
   if (rest[0] === 'status' && repo.statusFails) return fail(repo.statusFails)
   if (rest[0] === 'status') return ok(repo.status.map(r => `${r}\0`).join(''))
   if (rest[0] === 'for-each-ref') return answerRefs(world, repo, rest)
-  if (rest[0] === 'worktree' && rest[1] === 'list') return answerWorktrees(repo, path)
+  if (rest[0] === 'worktree' && rest[1] === 'list') return answerWorktrees(world, path)
   if (rest[0] === 'ls-remote') {
     const head = world.remoteHead === undefined ? (world.defaultBranch ?? 'main') : world.remoteHead
 
@@ -122,6 +161,14 @@ function answer(world: FakeWorld, argv: readonly string[], cwd: string | undefin
       : ok(`origin/${world.defaultBranch ?? 'main'}\n`)
   }
   if (rest[0] === 'remote') return ok((world.remotes ?? ['origin']).map(r => `${r}\n`).join(''))
+  if (rest[0] === 'diff' && rest.includes('--cached')) {
+    return ok(rest.includes('--stat') ? `${STAT}\n` : (repo.diff ?? ''))
+  }
+  if (rest[0] === 'log') {
+    return repo.subjects
+      ? ok(repo.subjects.map(subject => `${subject}\n`).join(''))
+      : fail("fatal: your current branch 'main' does not have any commits yet")
+  }
   if (rest[0] === 'check-ref-format') {
     return /\s|\.\.|^-/.test(rest[2] ?? '')
       ? fail('fatal: not a valid branch name')
@@ -169,15 +216,28 @@ function answerRefs(world: FakeWorld, repo: FakeRepo, args: readonly string[]) {
   return ok(names.map(b => `${b}\n`).join(''))
 }
 
-/** `worktree list --porcelain`: this one on its branch, then one per branch checked out elsewhere. */
-function answerWorktrees(repo: FakeRepo, root: string) {
-  const head = repo.status.find(r => r.startsWith('# branch.head '))?.slice('# branch.head '.length)
+/**
+ * `worktree list --porcelain`: the main working tree and its linked ones, each
+ * on its branch, then one per branch the main one's `worktrees` checks out
+ * elsewhere.
+ */
+function answerWorktrees(world: FakeWorld, path: string) {
+  const [main, linked] = Object.entries(world.linked ?? {}).find(
+    ([main, linked]) => main === path || linked.includes(path),
+  ) ?? [path, []]
+  const headOf = (root: string) => {
+    const head = world.repos[root]?.status
+      .find(r => r.startsWith('# branch.head '))
+      ?.slice('# branch.head '.length)
+
+    return head === '(detached)' ? undefined : head
+  }
   const entry = (path: string, branch: string | undefined) =>
     `worktree ${path}\nHEAD ${HASH}\n${branch ? `branch refs/heads/${branch}` : 'detached'}\n\n`
 
   return ok(
-    entry(root, head === '(detached)' ? undefined : head) +
-      (repo.worktrees ?? []).map(b => entry(`${root}-${b}`, b)).join(''),
+    [main, ...linked].map(root => entry(root, headOf(root))).join('') +
+      (world.repos[main]?.worktrees ?? []).map(b => entry(`${main}-${b}`, b)).join(''),
   )
 }
 
@@ -223,6 +283,8 @@ export function machine(on: On, world: FakeWorld): Machine {
   const toasts: { text: string; timeoutMs?: number }[] = []
   const commandsAtOpen: number[] = []
   const scrolls: number[] = []
+  const mcp: Machine['mcp'] = []
+  const models: ModelCompleteInput[] = []
 
   const clock = mock.clock(on)
   const store = new Map(Object.entries(world.store ?? {}))
@@ -276,6 +338,7 @@ export function machine(on: On, world: FakeWorld): Machine {
 
     if (e.argv[0] === 'gh' && e.argv[1] === 'pr' && e.argv[2] === 'view') await world.ghGate
     if (isWrite(e.argv)) await world.writeGate
+    if (e.argv[0] === 'git' && e.argv.includes('status')) await world.statusGate
 
     if (world.hasGit === false && e.argv[0] === 'git') {
       throw new Error('spawn git ENOENT')
@@ -297,7 +360,86 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
   })
 
-  return { commands, bash, opened, closed, titles, commandsAtOpen, store, clock, toasts, scrolls }
+  on('model.complete', async (_, e) => {
+    models.push(e)
+    await world.model?.gate
+
+    // A refusal rejects the mod's call, as the engine's own does.
+    if (world.model?.rejects) return { deny: world.model.rejects }
+
+    return { value: world.model?.result ?? answered(world.model?.reply ?? 'Fix the parser') }
+  })
+
+  on('mcp.call', (_, e) => {
+    mcp.push({ server: e.server, tool: e.tool, args: e.args })
+
+    return { value: answerView(world.view, e.server, e.tool, mcp) }
+  })
+
+  return {
+    commands,
+    bash,
+    opened,
+    closed,
+    titles,
+    commandsAtOpen,
+    store,
+    clock,
+    toasts,
+    scrolls,
+    mcp,
+    models,
+  }
+}
+
+/** What `git diff --cached --stat` prints in the fake. */
+export const STAT = ' src/staged.ts | 2 +-'
+
+/** No tokens spent: what an unanswered completion reports. */
+export const NO_USAGE = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_read_input_tokens: 0,
+  cache_creation_input_tokens: 0,
+}
+
+/** A completion the model answered with `text`. */
+function answered(text: string): ModelCompleteResult {
+  return { isAnswered: true, text, usage: { ...NO_USAGE, input_tokens: 900, output_tokens: 12 } }
+}
+
+/**
+ * Answers a call to the desktop app's `ccd_view` as the app does: `get_layout`
+ * lists the git pane's tab and the tab of the last pane shown, and only one of
+ * them is in front.
+ */
+function answerView(
+  view: FakeView | undefined,
+  server: string,
+  tool: string,
+  calls: Machine['mcp'],
+) {
+  if (!view || server !== 'ccd_view') {
+    throw new Error(`$.mcp.call: no connected MCP tool "${tool}" on a server named "${server}"`)
+  }
+
+  const text = (value: string) => ({ content: [{ type: 'text', text: value }], isError: false })
+
+  if (tool === 'show_pane') {
+    if (view.fails) return { ...text(view.fails), isError: true }
+
+    return text(view.lands === 'front' ? 'Showing the pane.' : 'Open as a tab behind another.')
+  }
+
+  const last = calls.findLast(call => call.tool === 'show_pane')
+  const pane = last?.args.pane
+  const isFront = view.lands === 'front'
+  const tabs = [
+    { pane: 'other', shown: !(pane && isFront) },
+    ...(pane ? [{ pane, shown: isFront }] : []),
+  ]
+
+  return text(JSON.stringify({ views: [{ placement: 'primary' }], tabs }))
 }
 
 export const HASH = 'a'.repeat(40)

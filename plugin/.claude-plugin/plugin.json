@@ -1,6 +1,6 @@
 {
   "name": "git-pane",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A git pane beside the chat: status, staging, commits, branches, push/pull and PRs across every repo in the session.",
   "author": {
     "name": "slowdini"
@@ -25,6 +25,19 @@
       "title": "Find repos in subfolders",
       "description": "Also list git repos found directly inside the session's folder, following symlinks.",
       "default": true
+    },
+    "commitModel": {
+      "type": "string",
+      "title": "Commit message model",
+      "description": "The model Generate drafts commit messages with: an alias such as haiku or sonnet, or a full model id. Each press uses your Claude usage.",
+      "default": "haiku"
+    },
+    "commitEffort": {
+      "type": "string",
+      "title": "Commit message effort",
+      "description": "How hard the model thinks about a commit message.",
+      "options": ["low", "medium", "high", "xhigh", "max"],
+      "default": "high"
     }
   }
 }

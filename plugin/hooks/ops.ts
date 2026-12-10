@@ -7,6 +7,7 @@ import type { GitPaneConfirm, GitPaneFile, GitPaneRepo, GitPaneStatus } from '..
 import { deletable, deleteOptions, MERGED_OPTION, staleMerged } from './branches'
 import { openNewPr } from './gh'
 import { firstLine, lines, plural, remoteOf, splitPath } from './git'
+import { isTooLongForCard, raiseNotice } from './notice'
 import { refresh, refreshRemote } from './refresh'
 import {
   clearDraft,
@@ -86,9 +87,6 @@ export function bashOutput(text: string): string {
   return kept.slice(-6).join('\n') || 'The command failed.'
 }
 
-/** An error longer than this, or of more than one line, is also shown whole in a toast. */
-const STATUS_LINE_CHARS = 70
-
 /**
  * How long an action runs before its control shows the loader and the other
  * controls dim, so a quick one never flashes.
@@ -98,7 +96,7 @@ export const BUSY_DELAY_MS = 250
 /** The control that started an action, and what its loader says. */
 export type Running = { control: string; doing: string }
 
-/** The toast for a press turned away while `doing` runs: `Still pulling`. */
+/** The note for a press turned away while `doing` runs: `Still pulling`. */
 export function stillDoing(doing: string): string {
   return `Still ${doing.charAt(0).toLowerCase()}${doing.slice(1)}`
 }
@@ -107,21 +105,21 @@ export function stillDoing(doing: string): string {
  * Whether `root` is running an action, so a press there must do nothing but
  * say so. Every action asks first, before it reads, asks or clears anything.
  */
-async function isTurnedAway($: EngineInterface, root: string): Promise<boolean> {
+export async function isTurnedAway($: EngineInterface, root: string): Promise<boolean> {
   const running = (await getBusy($))[root]
 
-  if (running) $.ui.toast(stillDoing(running.doing))
+  if (running) await raiseNotice($, root, { kind: 'note', text: stillDoing(running.doing) })
 
   return running !== undefined
 }
 
 /**
  * Runs one action on a repository: one at a time per repository, then a
- * refresh, then its status line: `done` (read once it succeeded) or the
+ * refresh, then its notice card: `done` (read once it succeeded) or the
  * failure. While it runs, the control that started it shows a loader, once
  * the action has run for BUSY_DELAY_MS.
  */
-async function act(
+export async function act(
   $: EngineInterface,
   root: string,
   { control, doing }: Running,
@@ -146,13 +144,12 @@ async function act(
 
     // Set after the refresh, so reading the action's own change doesn't clear it.
     if (!outcome.ok) {
-      await setNotice($, root, { kind: 'error', text: outcome.message })
+      await raiseNotice($, root, { kind: 'error', text: outcome.message })
 
-      if (outcome.message.includes('\n') || outcome.message.length > STATUS_LINE_CHARS) {
-        $.ui.toast(outcome.message, { timeoutMs: 10_000 })
-      }
+      // The card shows three lines: the whole of a longer error goes to a toast too.
+      if (isTooLongForCard(outcome.message)) $.ui.toast(outcome.message, { timeoutMs: 10_000 })
     } else if (done) {
-      await setNotice($, root, { kind: 'done', text: typeof done === 'string' ? done : done() })
+      await raiseNotice($, root, { kind: 'done', text: typeof done === 'string' ? done : done() })
     }
 
     return outcome.ok
@@ -163,7 +160,7 @@ async function act(
 }
 
 /** The repository at `root` as the pane last read it. */
-async function findRepo($: EngineInterface, root: string): Promise<GitPaneRepo | undefined> {
+export async function findRepo($: EngineInterface, root: string): Promise<GitPaneRepo | undefined> {
   return (await getRepos($)).find(repo => repo.root === root)
 }
 
@@ -174,6 +171,13 @@ export async function pickRepo($: EngineInterface, root: string) {
   const saved = await $.store.get(ACTIVE_REPOS)
   const picks = typeof saved === 'object' && saved !== null ? saved : {}
   await $.store.set(ACTIVE_REPOS, { ...picks, [await $.session.root()]: root })
+
+  // Only the working tree a repository shows is read, so a newly picked one
+  // is read now, then what its remote and pull request say.
+  if (!(await findRepo($, root))) {
+    await refresh($)
+    await refreshRemote($)
+  }
 }
 
 /** Shows the repository picked in this session root's last session, if any. */
@@ -238,7 +242,7 @@ export async function commit($: EngineInterface, root: string, message: string) 
 
   if (await isTurnedAway($, root)) return false
   if (!text) {
-    await setNotice($, root, { kind: 'error', text: 'Write a commit message first.' })
+    await raiseNotice($, root, { kind: 'error', text: 'Write a commit message first.' })
 
     return false
   }
@@ -352,12 +356,12 @@ export async function deleteBranch($: EngineInterface, root: string) {
 
   if (!repo || !status) return false
   if (!deletable(repo).includes(pick)) {
-    await setNotice($, root, { kind: 'error', text: `${pick} can't be deleted here.` })
+    await raiseNotice($, root, { kind: 'error', text: `${pick} can't be deleted here.` })
 
     return false
   }
   if (pick === status.branch.head && isDirty(status)) {
-    await setNotice($, root, { kind: 'error', text: DIRTY_HEAD })
+    await raiseNotice($, root, { kind: 'error', text: DIRTY_HEAD })
 
     return false
   }
@@ -383,7 +387,7 @@ async function runDelete($: EngineInterface, repo: GitPaneRepo, branch: string) 
   const isCurrent = branch === status?.branch.head
 
   if (isCurrent && status && isDirty(status)) {
-    await setNotice($, root, { kind: 'error', text: DIRTY_HEAD })
+    await raiseNotice($, root, { kind: 'error', text: DIRTY_HEAD })
 
     return false
   }
@@ -479,7 +483,7 @@ export async function push($: EngineInterface, repo: GitPaneRepo) {
 
   if (await isTurnedAway($, repo.root)) return false
   if (!branch?.head) {
-    await setNotice($, repo.root, { kind: 'error', text: 'Switch to a branch before pushing.' })
+    await raiseNotice($, repo.root, { kind: 'error', text: 'Switch to a branch before pushing.' })
 
     return false
   }

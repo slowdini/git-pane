@@ -205,7 +205,8 @@ test("a failed commit keeps the message and shows git's output", async ($, on) =
 
   expect(fake.bash.some(c => c.includes('git commit'))).toBe(true)
   expect(error?.text.startsWith('✗ ')).toBe(true)
-  expect(error?.props).toEqual(expect.objectContaining({ color: 'error', wrap: 'truncate-end' }))
+  expect(error?.props.color).toBe('error')
+  expect((await ui.find({ key: 'notice:/w/app' }))?.props.borderColor).toBe('error')
   expect((await ui.find({ key: 'message:/w/app' }))?.props.value).toBe('Ship it')
   await ui.unmount()
 })
@@ -296,29 +297,30 @@ test('while an action runs, its button shows the loader, never a Progress', asyn
   await pulling
 
   expect(loader?.type).toBe('Client')
-  expect(loader?.props.props).toEqual({ kind: 'button', label: 'Pulling' })
+  // Padded to Pull's slot: 19 of 60 columns, less `[ ` and ` ]`.
+  expect(loader?.props.props).toEqual({ kind: 'button', label: 'Pulling', cells: 15 })
   expect(progress).toBeUndefined()
   expect(await ui.find({ key: 'busy:pull:/w/app' })).toBeUndefined()
   expect(await ui.find({ key: 'pull:/w/app' })).toBeDefined()
   await ui.unmount()
 })
 
-test('the status line sits under the commit field, last in the Commit band', async ($, on) => {
+test('what an action did shows on the notice card over the file list, not in the Commit band', async ($, on) => {
   const { ui } = await openPane($, on, WORLD)
 
   await ui.press({ key: 'fetch:/w/app' })
 
   const all = await ui.findAll({})
   const line = all.findIndex(el => el.type === 'Text' && el.text === '✓ Fetched from origin')
-  const band = await ui.find({ key: 'band:commit:/w/app' })
+  const files = await ui.find({ key: 'band:files:/w/app' })
 
   expect(all[line]?.props.color).toBe('success')
-  expect(line > all.findIndex(el => el.key === 'composer-line:/w/app')).toBe(true)
-  expect(band?.text.endsWith('✓ Fetched from origin')).toBe(true)
+  expect(files?.text).toContain('✓ Fetched from origin')
+  expect((await ui.find({ key: 'band:commit:/w/app' }))?.text).not.toContain('Fetched')
   await ui.unmount()
 })
 
-test('a done line stays through a quiet refresh and clears when the repo changes', async ($, on) => {
+test('a done card stays its six seconds, whatever a refresh reads in the meantime', async ($, on) => {
   const world: FakeWorld = {
     ...WORLD,
     repos: { ...WORLD.repos, '/w/app': { ...WORLD.repos['/w/app']! } },
@@ -326,12 +328,12 @@ test('a done line stays through a quiet refresh and clears when the repo changes
   const { fake, ui } = await openPane($, on, world, 'terminal')
 
   await ui.press({ key: 'fetch:/w/app' })
+  world.repos['/w/app']!.status = [...world.repos['/w/app']!.status, '? another.md']
   await fake.clock.advance(5_000)
 
   expect(await ui.find({ type: 'Text', text: '✓ Fetched from origin' })).toBeDefined()
 
-  world.repos['/w/app']!.status = [...world.repos['/w/app']!.status, '? another.md']
-  await fake.clock.advance(5_000)
+  await fake.clock.advance(1_000)
 
   expect(await ui.find({ type: 'Text', text: '✓ Fetched from origin' })).toBeUndefined()
   await ui.unmount()

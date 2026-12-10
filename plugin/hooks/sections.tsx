@@ -4,14 +4,18 @@
 // place of whatever asked it, so asking moves nothing. Together they are one
 // list of rows, which the Files band draws whole or, framed, cut to the rows
 // it has.
-import type { EngineInterface, ThemeKey } from 'claude-code'
+import type { EngineInterface } from 'claude-code'
 
 import type { GitPaneConfirm, GitPaneFile, GitPaneRepo, GitPaneStatus } from '../types'
-import { actionButton, busyFor, isOtherBusy, loader } from './busy'
-import { splitPath } from './git'
+import { actionButton, loaderCells } from './busy'
+import type { RowKind } from './file-row'
+import { fileRow } from './file-row'
+import { confirmButtons, confirmCells } from './inline-confirm'
 import type { ListWindow } from './layout'
 import { BLANK, buttonCells, fitParts } from './layout'
-import { ask, cancel, confirm, stage, stageAll, unstage, unstageAll } from './ops'
+import type { CardShape } from './notice'
+import { noticeCard, stackedCardRows } from './notice'
+import { ask, stageAll, unstageAll } from './ops'
 import { moveList } from './scroll'
 import type { Ctx } from './view'
 
@@ -21,9 +25,6 @@ import type { Ctx } from './view'
  * asks one.
  */
 type SectionAction = { key: string; label: string; doing: string; onPress: () => unknown }
-
-/** What pressing a row does: stage it, unstage it, or mark its conflict resolved. */
-type RowKind = 'stage' | 'unstage' | 'resolve'
 
 /**
  * One row of the file list: a line of a section's header, a file, a
@@ -40,23 +41,9 @@ const GAP: ListRow = { isFile: false, element: null }
 
 /** Rows each section shows when the pane sits inline above the prompt. */
 const INLINE_ROWS = 5
-/** A row's right edge: the status letter, a gap, and the discard control. */
-const STATUS_COLUMNS = 3
 
-/** Status letters to theme keys, so the pane follows the person's theme. */
-const CODE_COLORS: Record<string, ThemeKey> = {
-  M: 'warning',
-  T: 'warning',
-  A: 'success',
-  '?': 'success',
-  D: 'error',
-  U: 'error',
-  R: 'suggestion',
-  C: 'suggestion',
-}
-
-/** What a discard costs, said beside its buttons where the row has room. */
-const DISCARD_COST = "Can't be undone"
+/** Cells the ` · ` between two of a section's actions takes. */
+const SEPARATOR_CELLS = 3
 
 /**
  * The waiting question, while what asked it is still drawn: the changed file's
@@ -166,12 +153,17 @@ export function listRows($: EngineInterface, ctx: Ctx, status: GitPaneStatus): L
  * files below until it ends, each a Button that moves the list a page. The
  * band takes the height the other bands leave and cuts what would spill.
  * With no `view` the pane is stacked, and every row draws.
+ *
+ * The notice card, when there is one, floats last: framed on the band's
+ * bottom edge, in the rows `view` left it, and stacked on its top edge,
+ * stretched to the foot of the last row it covers.
  */
 export function filesBand(
   $: EngineInterface,
   ctx: Ctx,
   rows: readonly ListRow[],
   view: ListWindow | null,
+  card: CardShape | null,
 ) {
   const { Box, Button } = $.ui.resolve(ctx.e)
   const root = ctx.repo.root
@@ -225,6 +217,15 @@ export function filesBand(
             {group}
           </Box>
         ))}
+      {card &&
+        noticeCard(
+          $,
+          ctx,
+          card,
+          view
+            ? { edge: 'bottom', rows: card.rows }
+            : { edge: 'top', rows: stackedCardRows(card, shown, ctx.e.surface) },
+        )}
     </Box>
   )
 }
@@ -295,6 +296,19 @@ function sectionHeader(
       </Box>
     )
   } else {
+    // At narrow the actions have a line, and where it can't hold room for
+    // each one's loader as well as its label, they keep their labels' room
+    // and a loader too long for it shows its frame alone.
+    const isTight =
+      isNarrow &&
+      actions.reduce(
+        (sum, action, i) =>
+          sum +
+          (i === 0 ? 0 : SEPARATOR_CELLS) +
+          Math.max(buttonCells(action.label, true), loaderCells(action.doing, true)),
+        0,
+      ) > ctx.columns
+
     left = (
       <Text>
         <Text weight="semibold">{title}</Text> <Text dimColor>{String(count)}</Text>
@@ -312,7 +326,11 @@ function sectionHeader(
               dimColor: true,
               label: action.label,
               onPress: action.onPress,
-              reserve: { doing: action.doing, ...(isNarrow ? {} : { align: 'end' as const }) },
+              reserve: {
+                doing: action.doing,
+                ...(isNarrow ? {} : { align: 'end' as const }),
+                ...(isTight ? { isTight: true as const } : {}),
+              },
             })
 
             return i === 0 ? [button] : [<Text dimColor> · </Text>, button]
@@ -331,145 +349,4 @@ function sectionHeader(
           {right}
         </Box>,
       ]
-}
-
-/**
- * One file: pressing its check and name stages or unstages it. Desktop drops
- * color and dim inside a Button, so the dim directory, the status letter and
- * the discard control are drawn outside it.
- */
-function fileRow($: EngineInterface, ctx: Ctx, file: GitPaneFile, kind: RowKind) {
-  const { e, repo, tier, pending } = ctx
-  const { Box, Button, Text } = $.ui.resolve(e)
-  const root = repo.root
-  const { name, dir } = splitPath(file.path)
-  const press = kind === 'unstage' ? 'unstage' : 'stage'
-  const from = file.origPath && renamedFrom(file.path, file.origPath)
-  const key = `row:${root}:${file.path}`
-
-  if (pending?.action === 'discard' && pending.path === file.path) {
-    return discardRow($, ctx, key, name, pending.isUntracked)
-  }
-
-  // Check, name, directory, rename: cut to what's left of the row after the
-  // status column and its gap, so the name stays when the end goes.
-  const [check, nameText, dirText, fromText] = fitParts(
-    [
-      press === 'stage' ? '☐' : '☑',
-      ` ${name}`,
-      tier !== 'narrow' && dir ? `  ${dir}` : '',
-      from ? ` ← ${from}` : '',
-    ],
-    ctx.columns - STATUS_COLUMNS - 1,
-  )
-
-  // While its own stage or unstage runs, the check's cell holds the loader's frame.
-  const control = `${press}:${root}:${file.path}`
-  const pressable = busyFor(ctx, control) ? (
-    loader($, ctx, control, { kind: 'row', label: nameText ?? '' })
-  ) : (
-    <Button
-      key={control}
-      plain
-      {...(isOtherBusy(ctx, control) ? { dimColor: true } : {})}
-      onPress={() => (press === 'stage' ? stage($, root, file.path) : unstage($, repo, file))}
-    >
-      <Text dimColor>{check}</Text>
-      {nameText ?? ''}
-    </Button>
-  )
-
-  return (
-    <Box key={key} justifyContent="space-between" gap={1}>
-      <Box key={`file:${root}:${file.path}`} flexShrink={1}>
-        {pressable}
-        {dirText && (
-          <Text dimColor wrap="truncate-end">
-            {dirText}
-          </Text>
-        )}
-        {fromText && <Text wrap="truncate-end">{fromText}</Text>}
-      </Box>
-      {/* Three cells is a floor: desktop counts a cell as a "0" and draws ✕ as a native button. */}
-      <Box gap={1} minWidth={STATUS_COLUMNS} flexShrink={0}>
-        <Text
-          color={CODE_COLORS[file.code] ?? 'text'}
-          {...(kind === 'resolve' ? { weight: 'bold' as const } : {})}
-        >
-          {file.code}
-        </Text>
-        {/* Once a discard is confirmed, ✕ gives its cell to the loader's frame. */}
-        {kind === 'stage' &&
-          actionButton($, ctx, {
-            key: `discard:${root}:${file.path}`,
-            plain: true,
-            dimColor: true,
-            label: '✕',
-            isMark: true,
-            onPress: () =>
-              ask($, root, { action: 'discard', path: file.path, isUntracked: file.code === '?' }),
-          })}
-      </Box>
-    </Box>
-  )
-}
-
-/**
- * A changed file's row while its discard waits for a yes: the name stays, and
- * the status column gives way to the cost and the verb and Cancel, so the row
- * keeps its one line. At narrow the cost is left out, so the name keeps its room.
- */
-function discardRow($: EngineInterface, ctx: Ctx, key: string, name: string, isUntracked: boolean) {
-  const { Box, Text } = $.ui.resolve(ctx.e)
-  const isNarrow = ctx.tier === 'narrow'
-  const verb = isUntracked ? 'Delete' : 'Discard'
-  const cost = isNarrow ? '' : DISCARD_COST
-  const end = confirmCells(verb) + (cost ? [...cost].length + 1 : 0)
-  const [check, nameText] = fitParts(['☐', ` ${name}`], ctx.columns - end - 1)
-
-  return (
-    <Box key={key} justifyContent="space-between" gap={1}>
-      <Text wrap="truncate-end">
-        <Text dimColor>{check}</Text>
-        {nameText ?? ''}
-      </Text>
-      <Box gap={1} flexShrink={0}>
-        {cost && <Text color="warning">{cost}</Text>}
-        {confirmButtons($, ctx, verb)}
-      </Box>
-    </Box>
-  )
-}
-
-/** Where a rename came from: its name when it stayed in its folder, else its path. */
-function renamedFrom(path: string, origPath: string): string {
-  const now = splitPath(path)
-  const before = splitPath(origPath)
-
-  return now.dir === before.dir ? before.name : origPath
-}
-
-/**
- * The verb and Cancel of a waiting question, plain: desktop draws a filled
- * button taller than a row, so a filled pair would push the list down. The
- * verb is drawn at full strength, Cancel dim, beside the cost in `warning`.
- */
-export function confirmButtons($: EngineInterface, ctx: Ctx, verb: string) {
-  const { Button } = $.ui.resolve(ctx.e)
-  const root = ctx.repo.root
-
-  return [
-    actionButton($, ctx, {
-      key: `confirm:${root}`,
-      plain: true,
-      label: verb,
-      onPress: () => confirm($, root),
-    }),
-    <Button key={`cancel:${root}`} plain dimColor label="Cancel" onPress={() => cancel($, root)} />,
-  ]
-}
-
-/** Cells the verb and Cancel take, with the gap between them. */
-export function confirmCells(verb: string): number {
-  return buttonCells(verb, true) + 1 + buttonCells('Cancel', true)
 }
