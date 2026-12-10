@@ -94,7 +94,8 @@ export async function discoverRepos(
 
   found.forEach((top, i) => {
     const list = lists[i]
-    // A list without the folder it was asked from can't be trusted to hold it.
+    // git lists the paths it stored; a list that misses `top` (a moved folder, a
+    // symlink) leaves `top` a repository of its own rather than lose it.
     const isListed = list?.list.some(tree => tree.root === top) ?? false
     const main = list && isListed ? list.main : top
 

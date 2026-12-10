@@ -83,7 +83,7 @@ The pane lists, once each:
 
 A workspace folder holding several repositories, or a project that names its sibling repositories in `additionalDirectories`, shows all of them.
 
-A repository with worktrees is listed once, however many of its worktrees these find, and the **Repo** picker lists each of its worktrees, its main one first. With two or more repositories, a worktree is named with its repository, like `git-pane · button-bar`. A session that runs in a worktree shows that worktree by default. Picking another worktree changes what the pane shows and acts on, not where Claude works.
+A repository is listed once, even when several of its worktrees are found, and the **Repo** picker lists all its worktrees, its main one first. With two or more repositories, a worktree is named with its repository, like `git-pane · button-bar`. A session that runs in a worktree shows that worktree by default. Picking another worktree changes what the pane shows and acts on, not where Claude works.
 
 ## Options
 
