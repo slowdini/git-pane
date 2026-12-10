@@ -28,6 +28,7 @@ Read the design system before changing how the pane looks or is laid out. That i
 - the bands, the Rules and the framed and stacked forms in `plugin/hooks/frame.tsx`
 - file sections in `plugin/hooks/sections.tsx`
 - the branch row in `plugin/hooks/branch-row.tsx`
+- the PR slot in `plugin/hooks/pr-row.tsx`
 - the sync bar in `plugin/hooks/sync-bar.tsx`
 - width and height handling in `plugin/hooks/layout.ts`, and the file list's scrolling in `plugin/hooks/scroll.ts`
 - anything that makes part of the pane appear, disappear or change height. Every zone keeps its place and height in every state; the design system's _Hold the space_ principle says how, and `plugin/hooks/stable.test.tsx` checks it.

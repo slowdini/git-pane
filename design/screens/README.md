@@ -53,13 +53,17 @@ The boards draw the pane at rest. While an action runs, the control that started
 
 Probed on 2026-12-04, at 96, 32 and 26 columns, and on 2026-12-09 at 76, 36, 34 and 26.
 
-When the terminal isn't fullscreen, or is under 110 columns wide, the same tree draws above the prompt, in the stacked form: Branch, Commit, Files. Each section shows at most 5 file rows, then a dim "+n more" row. Under 35 columns the ActionBar is a column of three full-width buttons, with no row between them. At narrow each SectionHeader takes two rows, directories drop, and the repo name is cut first to leave the branch its room: `butto… / button-bar ▾`.
+When the terminal isn't fullscreen, or is under 110 columns wide, the same tree draws above the prompt, in the stacked form: Branch, Commit, Files. Each section shows at most 5 file rows, then a dim "+n more" row. Under 35 columns the ActionBar is a column of three full-width buttons, with no row between them. At narrow the branch row's actions take the row under it, each SectionHeader takes two rows, and directories drop. The repo name is cut first to leave the branch its room: `butto… / button-bar ▾` at regular.
 
 ## Desktop, a narrow side pane
 
 Probed on 2026-12-09, with a probe of the ActionBar and the branch row, on dark and light themes.
 
-The side pane goes no narrower than 28 columns. The ActionBar's cards stay equal thirds down to 44 columns, their labels taking shorter forms as the slots shrink (`⋯ Publishing`, `⋯ Publish`, `⋯`), and under 44 they stack into a column of three. The branch row cuts the repo and branch names to keep them to one row. Other zones don't all fit at 28 columns.
+The side pane goes no narrower than 28 columns, and every zone holds there. The ActionBar's cards stay equal thirds down to 44 columns, their labels taking shorter forms as the slots shrink (`⋯ Publishing`, `⋯ Publish`, `⋯`), and under 44 they stack into a column of three. The branch row cuts the repo and branch names to keep them to one row. At narrow, under 36 columns:
+
+- The branch row's `+ New · Delete` takes a line of its own under it, so the names share the whole row. The new-branch field, with no label, and the delete picker have the row to themselves, with Cancel, Delete and the delete question on the line under them.
+- A PR's summary takes the longest form that fits its line: `Open · ✓ 3 ✗ 1 ⋯ 1 · Changes requested`, then `Open · ✓3 ✗1 ⋯1 · Changes requested`, then `Open · ✓3 ✗1 ⋯1`.
+- The Changes header's actions line keeps only its labels' room when it can't hold every loader's, so Stash's loader is its frame alone.
 
 ## Desktop, minimized widget
 

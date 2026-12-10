@@ -185,6 +185,48 @@ for (const surface of ['desktop', 'terminal'] as const) {
     })
   }
 
+  test(`${surface} at 28 columns: a section's actions keep their labels' room, and a loader too long for it shows its frame alone`, async ($, on) => {
+    const world = { ...WORLD }
+    const fake = await open($, on, world)
+    const ui = await mount($, surface, 28)
+    const rooms = async () =>
+      (await ui.findAll({}))
+        .filter(el => el.key?.startsWith('room:'))
+        .map(el => [el.key, el.props.minWidth])
+    const loaderLabel = async (key: string) =>
+      (await ui.find({ type: 'Button', in: `busy:${key}` }))?.props.label as string
+
+    // `Pop (1) · Stash · Stage all` with room for each loader would take 35
+    // cells; with its labels' room alone, 27. Staged's one action keeps its loader's room.
+    expect(await rooms()).toEqual([
+      ['room:unstage-all:/w/app', 11],
+      ['room:stash-pop:/w/app', 7],
+      ['room:stash:/w/app', 5],
+      ['room:stage-all:/w/app', 9],
+    ])
+
+    for (const [key, confirmed, words] of [
+      // `⠋ Stashing` doesn't fit where `Stash` was: the frame alone.
+      ['stash:/w/app', true, /^\S$/u],
+      // `⠋ Staging` fits where `Stage all` was.
+      ['stage-all:/w/app', false, /^\S Staging$/u],
+    ] as const) {
+      const atRest = await rooms()
+
+      if (confirmed) await ui.press({ key })
+      const release = hold(world)
+      const running = ui.press({ key: confirmed ? 'confirm:/w/app' : key })
+      await fake.clock.advance(250)
+      expect(await loaderLabel(key)).toMatch(words)
+      expect(await rooms()).toEqual(atRest)
+      release()
+      await running
+      world.bashGate = undefined
+      world.writeGate = undefined
+    }
+    await ui.unmount()
+  })
+
   test(`${surface}: file rows and a waiting question's verb dim while another action runs`, async ($, on) => {
     const world = { ...WORLD }
     const fake = await open($, on, world)

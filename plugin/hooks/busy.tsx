@@ -89,9 +89,11 @@ export type ActionButtonProps = {
    * Room kept for the widest the control draws, so nothing beside it moves:
    * its loader saying `doing`, or its label at its widest (`widest`, else
    * `label`). `end` aligns the control to the end of that room, in a
-   * right-aligned group.
+   * right-aligned group. `isTight` keeps its label's room alone, where its
+   * row can't spare the loader's: the loader says `doing` only where that
+   * fits the label's room, and is otherwise its frame alone.
    */
-  reserve?: { doing: string; widest?: string; align?: 'end' }
+  reserve?: { doing: string; widest?: string; align?: 'end'; isTight?: true }
   /**
    * A sync bar button's slot, `cells` wide, which it fills in every state: a
    * card Button on desktop, brackets around a padded label on the terminal.
@@ -117,7 +119,7 @@ export function actionButton($: EngineInterface, ctx: Ctx, props: ActionButtonPr
   const control = running ? (
     loader($, ctx, key, {
       kind: 'button',
-      label: isMark ? '' : running.doing,
+      label: isMark ? '' : loaderWords(props, running.doing),
       ...(plain ? { plain } : {}),
       ...(dimColor ? { dimColor } : {}),
       ...(variant ? { variant } : {}),
@@ -211,7 +213,8 @@ function slotButton(
 
 /**
  * Cells of room a control with a `reserve` keeps: its widest label, or its
- * loader if that is wider. 0 for a control that keeps none.
+ * loader if that is wider and the room isn't tight. 0 for a control that
+ * keeps none.
  */
 function reservedCells({ label, plain, hotkey, reserve }: ActionButtonProps): number {
   if (!reserve) return 0
@@ -219,7 +222,17 @@ function reservedCells({ label, plain, hotkey, reserve }: ActionButtonProps): nu
   // Desktop draws a hotkey's keycap badge beside the label: about two cells.
   const rest = buttonCells(reserve.widest ?? label, plain === true) + (hotkey ? 2 : 0)
 
-  return Math.max(rest, loaderCells(reserve.doing, plain === true))
+  return reserve.isTight ? rest : Math.max(rest, loaderCells(reserve.doing, plain === true))
+}
+
+/**
+ * What a control's loader says: `doing`, unless it keeps tight room that
+ * `⠋ doing` doesn't fit; then nothing, the frame alone.
+ */
+function loaderWords(props: ActionButtonProps, doing: string): string {
+  const isPlain = props.plain === true
+
+  return props.reserve?.isTight && loaderCells(doing, isPlain) > reservedCells(props) ? '' : doing
 }
 
 /**

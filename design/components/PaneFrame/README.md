@@ -26,11 +26,11 @@ The pane's three bands and how they fill its height: Branch on top, Files in the
   | ------- | ---------------- | ----- | ------------------------ | -------- | ----------- |
   | wide    | 3                | 2     | 7                        | 12       | 20 rows     |
   | regular | 4 (PrRow is two) | 2     | 7                        | 13       | 21 rows     |
-  | narrow  | 4                | 2     | 7, or 9 under 35 columns | 13 or 15 | 21 or 23    |
+  | narrow  | 5 (actions line) | 2     | 7, or 9 under 35 columns | 14 or 16 | 22 or 24    |
 
-  Branch is the branch row, the sync line and the PR slot. Commit is the ActionBar, a gap, the field's two rows, the line under it, a gap and the StatusLine. Under 35 columns the ActionBar stacks, three rows with none between them.
+  Branch is the branch row, the sync line and the PR slot; at narrow the branch row's actions take a line of their own under it. Commit is the ActionBar, a gap, the field's two rows, the line under it, a gap and the StatusLine. Under 35 columns the ActionBar stacks, three rows with none between them.
 
-- **Every other surface's rows**: the body holds at `bodyRows` rows of one text line each, whatever its bands measure. On desktop a control row stands about 1.4 lines, the commit field about 2.8 and an ActionBar card about 2.2, so count each control row as 2, the field as 3 and each card as 3. The branch row is a control row whether it leads with the RepoPicker or the name. That makes the fixed rows 16 at wide, 17 at regular and 23 where the ActionBar stacks (under 44 columns), and the pane framed from 24 rows at wide. The count has to err high: `flexGrow` gives the Files band the slack, as blank space under the list, where a low count would push the Commit band off the pane.
+- **Every other surface's rows**: the body holds at `bodyRows` rows of one text line each, whatever its bands measure. On desktop a control row stands about 1.4 lines, the commit field about 2.8 and an ActionBar card about 2.2, so count each control row as 2, the field as 3 and each card as 3. The branch row is a control row whether it leads with the RepoPicker or the name. At narrow the branch row's actions line adds 1. That makes the fixed rows 16 at wide, 17 at regular, 23 where the ActionBar stacks (under 44 columns) and 24 at narrow, and the pane framed from 24 rows at wide. The count has to err high: `flexGrow` gives the Files band the slack, as blank space under the list, where a low count would push the Commit band off the pane.
 - No border around a band and no fill behind one (principles 1 and 7). The Rule and the bands' places are the grouping.
 - **Whole-pane states** (EmptyState, a repo that can't be read on first look) draw from the top with no bands and no Rules.
 - **Widget**: Glance only. No frame.

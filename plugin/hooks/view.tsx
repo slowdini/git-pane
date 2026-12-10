@@ -13,7 +13,6 @@ import type {
   GitPaneBusy,
   GitPaneConfirm,
   GitPaneNotice,
-  GitPanePr,
   GitPanePrInfo,
   GitPaneRepo,
   GitPaneStatus,
@@ -24,7 +23,9 @@ import { paneFrame } from './frame'
 import { plural } from './git'
 import type { Tier } from './layout'
 import { BLANK, widthTier } from './layout'
-import { commit, commitDraft, createPr } from './ops'
+import { commit, commitDraft } from './ops'
+import type { GhHint } from './pr-row'
+import { prSlot } from './pr-row'
 import type { DrawnList } from './scroll'
 import { noteList } from './scroll'
 import { drawnQuestion, listRows } from './sections'
@@ -177,9 +178,6 @@ async function drawPane($: EngineInterface, e: PaneInput, framed: { list: DrawnL
   return tree
 }
 
-/** Why the pane can't show pull requests, as the PR slot's two lines. */
-type GhHint = readonly [string, string]
-
 /**
  * The branch row (`repo / branch`, and its actions), where the branch stands
  * against its upstream, and its PR. A repository that can't be read shows
@@ -231,118 +229,6 @@ function syncText(branch: GitPaneBranch): string {
     .join(' ')
 
   return `${counts || '✓ up to date'} · ${branch.upstream}`
-}
-
-/**
- * The branch's PR, drawn in every state at one height for the tier: one line
- * at wide, two below it. A PR is its link and summary; otherwise the slot says
- * why there is none (gh missing, still asking, no PR) and offers `+ Create PR`.
- */
-function prSlot($: EngineInterface, ctx: Ctx, ghHint: GhHint | null) {
-  const { e, repo, tier } = ctx
-  const { Box, Text } = $.ui.resolve(e)
-  const key = `pr:${repo.root}`
-  const info = ctx.pr
-  const isWide = tier === 'wide'
-
-  if (!ghHint && info?.kind === 'pr') return prRow($, ctx, info.pr)
-
-  const [first, second] = ghHint
-    ? isWide
-      ? [ghHint.join(' '), null]
-      : ghHint
-    : [info ? 'No pull request' : '⋯ Checking for a pull request', null]
-  const line = (
-    <Box justifyContent="space-between" gap={1}>
-      <Text dimColor wrap="truncate-end">
-        {first}
-      </Text>
-      {!ghHint &&
-        info?.kind === 'none' &&
-        info.canCreate &&
-        actionButton($, ctx, {
-          key: `create-pr:${repo.root}`,
-          plain: true,
-          dimColor: true,
-          label: '+ Create PR',
-          onPress: () => createPr($, repo.root),
-        })}
-    </Box>
-  )
-
-  if (isWide) return <Box key={key}>{line}</Box>
-
-  return (
-    <Box key={key} flexDirection="column">
-      {line}
-      <Text dimColor wrap="truncate-end">
-        {second ?? BLANK}
-      </Text>
-    </Box>
-  )
-}
-
-/** The branch's PR as a link and a summary: one row at wide, two below it. */
-function prRow($: EngineInterface, ctx: Ctx, pr: GitPanePr) {
-  const { e, repo, tier } = ctx
-  const { Box, Link, Text } = $.ui.resolve(e)
-  const isWide = tier === 'wide'
-
-  return (
-    <Box key={`pr:${repo.root}`} {...(isWide ? { gap: 1 } : { flexDirection: 'column' as const })}>
-      <Box flexShrink={1}>
-        <Text wrap="truncate-end">
-          <Link href={pr.url}>
-            <Text weight="semibold">{`#${pr.number}`}</Text>
-            {` ${pr.title}`}
-          </Link>
-        </Text>
-      </Box>
-      <Box flexShrink={0}>{prSummary($, ctx, pr, isWide)}</Box>
-    </Box>
-  )
-}
-
-/** `Open · ✓ 3 ✗ 1 ⋯ 1 · Review required`, each part in its color; zero counts left out. */
-function prSummary($: EngineInterface, ctx: Ctx, pr: GitPanePr, isAfterLink: boolean) {
-  const { Text } = $.ui.resolve(ctx.e)
-  const state = pr.isDraft ? (
-    <Text dimColor>Draft</Text>
-  ) : pr.state === 'MERGED' ? (
-    <Text color="merged">Merged</Text>
-  ) : pr.state === 'CLOSED' ? (
-    <Text color="error">Closed</Text>
-  ) : (
-    <Text color="success">Open</Text>
-  )
-  const { passed, failed, pending } = pr.checks
-  const checks = [
-    passed > 0 && <Text color="success">{`✓ ${passed}`}</Text>,
-    failed > 0 && <Text color="error">{`✗ ${failed}`}</Text>,
-    pending > 0 && <Text color="warning">{`⋯ ${pending}`}</Text>,
-  ].filter(part => part !== false)
-  const review =
-    pr.review === 'APPROVED'
-      ? 'Approved'
-      : pr.review === 'CHANGES_REQUESTED'
-        ? 'Changes requested'
-        : pr.review === 'REVIEW_REQUIRED'
-          ? 'Review required'
-          : null
-  const parts = [
-    state,
-    checks.length > 0 && (
-      <Text>{checks.flatMap((check, i) => (i === 0 ? [check] : [' ', check]))}</Text>
-    ),
-    review && <Text dimColor>{review}</Text>,
-  ].filter(part => part !== false && part !== null)
-
-  return (
-    <Text>
-      {isAfterLink && <Text dimColor>· </Text>}
-      {parts.flatMap((part, i) => (i === 0 ? [part] : [<Text dimColor> · </Text>, part]))}
-    </Text>
-  )
 }
 
 /**
