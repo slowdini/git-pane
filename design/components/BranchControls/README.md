@@ -2,11 +2,11 @@
 
 The branch row: `repo / branch`, with the current branch as a Select that switches it, and actions to create or delete one, in one control row that keeps its height in every state.
 
-**Provide**: the session's repositories and the active one (RepoPicker), the repo's local branch names, the current head (or `null` when detached), the deletable branches with their merged status, the default branch (or `null` when unknown), the surface, `e.props.bodyColumns`, the width tier, and switch, create and delete handlers.
+**Provide**: the session's repositories with their worktrees, and the active working tree (RepoPicker), the repo's local branch names, the current head (or `null` when detached), the deletable branches with their merged status, the default branch (or `null` when unknown), the surface, `e.props.bodyColumns`, the width tier, and switch, create and delete handlers.
 
 - **The row**, keyed `branch-row:<root>`: a row Box with `justifyContent="space-between"`, `alignItems="center"` and `gap={1}`. On its left, in a Box with `gap={1}`:
   - on desktop, the branch mark;
-  - the repo part: the RepoPicker, or the one repo's name as semibold body Text;
+  - the repo part: the RepoPicker when there are two or more working trees to pick from, or the one repo's name as semibold body Text;
   - a dim `/`;
   - `<Select key="branch:<root>" options={branches} value={head} />`, with no `label`.
 

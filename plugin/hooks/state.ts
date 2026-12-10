@@ -16,7 +16,7 @@ import type {
 
 // Change a shape tag when its value's fields change: a hot reload keeps what
 // the earlier code stored, and the tag makes new code read it as the default.
-const repos = atom({ plugin: 'git-pane', key: 'repos' } as const, [], { shape: 'repos-2' })
+const repos = atom({ plugin: 'git-pane', key: 'repos' } as const, [], { shape: 'repos-3' })
 const prereqs = atom(
   { plugin: 'git-pane', key: 'prereqs' } as const,
   { git: 'ok', gh: 'ok' },

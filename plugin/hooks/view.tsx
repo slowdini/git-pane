@@ -126,7 +126,12 @@ async function drawPane($: EngineInterface, e: PaneInput, framed: { list: DrawnL
       getDeleting($),
       getScroll($),
     ])
-  const repo = list.find(r => r.root === picked) ?? list.find(r => r.isSession) ?? first
+  // A worktree just picked shows once it's read; until then, the repository it belongs to.
+  const repo =
+    list.find(r => r.root === picked) ??
+    list.find(r => r.worktrees.some(tree => tree.root === picked)) ??
+    list.find(r => r.isSession) ??
+    first
   const ctx: Ctx = {
     e,
     repo,

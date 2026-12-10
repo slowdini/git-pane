@@ -36,13 +36,27 @@ export type GitPaneBranchInfo = {
   inWorktree: boolean
 }
 
-/** One repository as the pane last read it. */
-export type GitPaneRepo = {
-  /** The repository's real top level. */
+/** One working tree of a repository: its main one or a linked worktree. */
+export type GitPaneWorktree = {
   root: string
+  /** Its folder's name. */
+  name: string
+  /** The branch checked out there; null when detached. */
+  branch: string | null
+}
+
+/** One repository as the pane last read it, in the working tree it shows. */
+export type GitPaneRepo = {
+  /** The real top level of the working tree it shows. */
+  root: string
+  /** That working tree's folder name. */
   name: string
   /** True for the repository the session itself runs in. */
   isSession: boolean
+  /** The repository's main working tree, or its bare folder: what its worktrees share. */
+  main: string
+  /** The repository's working trees, the main one first: the RepoPicker's options. */
+  worktrees: GitPaneWorktree[]
   /** Null until read, or when reading it failed (see `error`). */
   status: GitPaneStatus | null
   /** Local branch names. */

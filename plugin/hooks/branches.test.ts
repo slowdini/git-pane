@@ -8,7 +8,6 @@ import {
   mergedBranches,
   parseBranchRefs,
   parseRemoteHead,
-  parseWorktrees,
   resolveDefault,
   staleMerged,
 } from './branches'
@@ -31,26 +30,6 @@ test('branch refs read their commit and whether their upstream is there', () => 
     { name: 'ahead', oid: A, upstream: 'live' },
     { name: 'local', oid: B, upstream: 'none' },
   ])
-})
-
-test('worktrees name the branches checked out somewhere other than this one', () => {
-  const stdout = [
-    'worktree /w/app',
-    `HEAD ${A}`,
-    'branch refs/heads/main',
-    '',
-    'worktree /w/app/.claude/worktrees/probe',
-    `HEAD ${B}`,
-    'branch refs/heads/probe',
-    '',
-    'worktree /w/elsewhere',
-    `HEAD ${B}`,
-    'detached',
-    '',
-  ].join('\n')
-
-  expect(parseWorktrees(stdout, '/w/app')).toEqual(['probe'])
-  expect(parseWorktrees(stdout, '/w/app/.claude/worktrees/probe')).toEqual(['main'])
 })
 
 test("the remote's HEAD names its default branch", () => {
@@ -85,6 +64,11 @@ const REPO: GitPaneRepo = {
   root: '/w/app',
   name: 'app',
   isSession: true,
+  main: '/w/app',
+  worktrees: [
+    { root: '/w/app', name: 'app', branch: 'feature' },
+    { root: '/w/app-wt', name: 'app-wt', branch: 'wt' },
+  ],
   status: {
     branch: { head: 'feature', oid: A, upstream: 'origin/feature', ahead: 0, behind: 0 },
     staged: [],

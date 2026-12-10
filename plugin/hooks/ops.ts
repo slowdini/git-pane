@@ -174,6 +174,13 @@ export async function pickRepo($: EngineInterface, root: string) {
   const saved = await $.store.get(ACTIVE_REPOS)
   const picks = typeof saved === 'object' && saved !== null ? saved : {}
   await $.store.set(ACTIVE_REPOS, { ...picks, [await $.session.root()]: root })
+
+  // Only the working tree a repository shows is read, so a newly picked one
+  // is read now, then what its remote and pull request say.
+  if (!(await findRepo($, root))) {
+    await refresh($)
+    await refreshRemote($)
+  }
 }
 
 /** Shows the repository picked in this session root's last session, if any. */

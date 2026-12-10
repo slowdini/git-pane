@@ -177,8 +177,9 @@ test('a squash-merged branch counts as merged when a merged PR ended at its tip'
 })
 
 test("with no default branch every delete asks, and the current branch isn't offered", async ($, on) => {
+  // No other worktree, so no RepoPicker takes room from the question.
   const w = world(
-    { branches: ['feature', 'spike', 'topic'], merged: ['topic'], upstreams: {} },
+    { branches: ['feature', 'spike', 'topic'], merged: ['topic'], upstreams: {}, worktrees: [] },
     { remotes: [], defaultBranch: null },
   )
   const { fake, ui } = await open($, on, w)
@@ -274,7 +275,8 @@ test('with no merged branch off the remote the picker has no merged option', asy
 })
 
 test("when the remote can't be asked, origin/HEAD names the default branch", async ($, on) => {
-  const { ui } = await open($, on, world({}, { remoteHead: null }))
+  // No other worktree, so no RepoPicker takes room from the question.
+  const { ui } = await open($, on, world({ worktrees: [] }, { remoteHead: null }))
 
   await ui.press({ key: 'delete-branch-open:/w/app' })
   await ui.select({ key: 'delete-pick:/w/app', value: 'spike' })
