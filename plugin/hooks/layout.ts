@@ -189,8 +189,8 @@ export function fixedRows({ surface, columns }: FixedInput): number {
   // already covers.
   const button = isExact ? 1 : 3
   const bar = (barSlots(surface, columns).isStacked ? 3 : 1) * button
-  // The bar, a gap, the field, space-min, the line under it, a gap, the StatusLine.
-  const commit = bar + 1 + (isExact ? 2 : 3) + (isExact ? 0 : 1) + 1 + 1 + 1
+  // The bar, a gap, the field, space-min and the line under it.
+  const commit = bar + 1 + (isExact ? 2 : 3) + (isExact ? 0 : 1) + 1
   const rules = isExact ? 2 : Math.ceil(2 * RULE_ROWS)
 
   return branch + rules + commit

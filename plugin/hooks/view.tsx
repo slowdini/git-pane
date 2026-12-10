@@ -1,6 +1,6 @@
 // The pane: one repository at a time, in three bands (frame.tsx). Branch is
-// the header, Files the file sections (sections.tsx), Commit the sync bar,
-// the commit field and the status line.
+// the header, Files the file sections (sections.tsx) with the notice card
+// over them (notice.tsx), Commit the sync bar and the commit field.
 //
 // Every zone draws in every state, at a fixed height for its width tier: a
 // change of state swaps what a zone shows, never adds or drops a line, so
@@ -22,7 +22,8 @@ import { actionButton, busyLine } from './busy'
 import { paneFrame } from './frame'
 import { plural } from './git'
 import type { Tier } from './layout'
-import { BLANK, widthTier } from './layout'
+import { widthTier } from './layout'
+import { oneLine } from './notice'
 import { commit, commitDraft } from './ops'
 import type { GhHint } from './pr-row'
 import { prSlot } from './pr-row'
@@ -156,19 +157,25 @@ async function drawPane($: EngineInterface, e: PaneInput, framed: { list: DrawnL
         ? ['Run gh auth login', 'to see pull requests here.']
         : null
 
-  // A repository that can't be read on first look: its name and the error, no bands.
+  // A repository that can't be read on first look: its name and the error, no
+  // bands. A pane message, not a card: there is no list for one to float over.
   if (!status) {
     return (
       <Box flexDirection="column" gap={1}>
         {header($, ctx, list, ghHint)}
-        {statusLine($, ctx)}
+        <Box key={`read-error:${repo.root}`}>
+          <Text
+            color="error"
+            maxLines={3}
+          >{`✗ ${oneLine(repo.error ?? 'This repository could not be read.')}`}</Text>
+        </Box>
       </Box>
     )
   }
 
   const { tree, list: drawn } = paneFrame($, ctx, {
     branch: [header($, ctx, list, ghHint)],
-    commit: [syncBar($, ctx, status.branch), commitComposer($, ctx, status), statusLine($, ctx)],
+    commit: [syncBar($, ctx, status.branch), commitComposer($, ctx, status)],
     rows: listRows($, ctx, status),
     offset: offsets[repo.root] ?? 0,
   })
@@ -230,41 +237,6 @@ function syncText(branch: GitPaneBranch): string {
     .join(' ')
 
   return `${counts || '✓ up to date'} · ${branch.upstream}`
-}
-
-/**
- * The one line saying what the last action came to: what failed, or what
- * just worked. A blank line when there's nothing to say, including while an
- * action runs (its control shows that), so it never comes and goes. An error
- * is cut to this line: a long one is also shown whole in a toast. It closes
- * the Commit band, so framed it is the pane's last line.
- */
-function statusLine($: EngineInterface, ctx: Ctx) {
-  const { Box, Text } = $.ui.resolve(ctx.e)
-  const notice = ctx.notice
-  const error = notice?.kind === 'error' ? notice.text : ctx.repo.error
-  const line = error ? (
-    <Text color="error" wrap="truncate-end">
-      {`✗ ${oneLine(error)}`}
-    </Text>
-  ) : notice ? (
-    <Text color="success" wrap="truncate-end">
-      {`✓ ${notice.text}`}
-    </Text>
-  ) : (
-    <Text>{BLANK}</Text>
-  )
-
-  return <Box key={`status:${ctx.repo.root}`}>{line}</Box>
-}
-
-/** A message's lines run together, for a line that can't wrap. */
-function oneLine(text: string): string {
-  return text
-    .split('\n')
-    .map(line => line.trim())
-    .filter(Boolean)
-    .join(' · ')
 }
 
 /**

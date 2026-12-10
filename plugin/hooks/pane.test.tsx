@@ -107,7 +107,6 @@ test('the framed pane draws its zones in a fixed order, for the active repo only
       at(all, el => el.key === 'stage:/w/app:notes/todo.md'),
       at(all, el => el.key === 'fetch:/w/app'),
       at(all, el => el.key === 'message:/w/app'),
-      at(all, el => el.key === 'status:/w/app'),
     ]
 
     expect(order.every(i => i >= 0)).toBe(true)

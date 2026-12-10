@@ -74,8 +74,13 @@ function hold(world: FakeWorld): () => void {
 
 type Ui = Awaited<ReturnType<typeof mount>>
 
+/** What the notice card says, while it shows. */
+async function stillNote(ui: Ui) {
+  return (await ui.find({ key: 'notice-text:/w/app' }))?.text
+}
+
 for (const surface of ['desktop', 'terminal'] as const) {
-  test(`${surface}: pressing a loader is turned away with a toast`, async ($, on) => {
+  test(`${surface}: pressing a loader is turned away with a note card`, async ($, on) => {
     const world = { ...WORLD }
     const fake = await open($, on, world)
     const ui = await mount($, surface)
@@ -85,7 +90,8 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await fake.clock.advance(250)
     await ui.post({ busy: true }, { in: 'busy:stage-all:/w/app' })
 
-    expect(fake.toasts.map(toast => toast.text)).toEqual(['Still staging'])
+    expect(await stillNote(ui)).toBe('Still staging')
+    expect(fake.toasts).toEqual([])
     release()
     await staging
     await ui.unmount()
@@ -137,7 +143,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
       expect(loader?.props.label).toBe('⋯ Pulling')
       expect(loader?.props.plain).toBeUndefined()
       await ui.press({ key: 'busy:pull:/w/app' })
-      expect(fake.toasts.map(toast => toast.text)).toEqual(['Still pulling'])
+      expect(await stillNote(ui)).toBe('Still pulling')
     } else {
       expect(loader?.type).toBe('Client')
     }
@@ -472,7 +478,7 @@ for (const row of REFUSED) {
 
       await row.press(ui)
 
-      expect(fake.toasts.map(toast => toast.text)).toEqual(['Still pulling'])
+      expect(await stillNote(ui)).toBe('Still pulling')
       expect(fake.commands.length).toBe(ran)
       await row.check?.(ui)
       release()
@@ -511,7 +517,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await ui.unmount()
   })
 
-  test(`${surface}: a press while an action runs is turned away with a toast`, async ($, on) => {
+  test(`${surface}: a press while an action runs is turned away with a note card`, async ($, on) => {
     const world = { ...WORLD }
     const fake = await open($, on, world)
     const ui = await mount($, surface)
@@ -521,7 +527,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await fake.clock.settle()
     await ui.press({ key: 'fetch:/w/app' })
 
-    expect(fake.toasts.map(toast => toast.text)).toContain('Still pulling')
+    expect(await stillNote(ui)).toBe('Still pulling')
     release()
     await pulling
     await ui.unmount()

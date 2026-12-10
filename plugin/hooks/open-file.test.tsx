@@ -87,6 +87,20 @@ const ran = (commands: string[][], ...argv: string[]) =>
 const shown = (fake: ReturnType<typeof machine>) =>
   fake.mcp.filter(call => call.tool === 'show_pane').map(call => call.args)
 
+type Ui = Awaited<ReturnType<typeof openPane>>['ui']
+
+/** The notice card's text and border color for the repository at `root`, if it shows. */
+async function notice(ui: Ui, root: string) {
+  const card = await ui.find({ key: `notice:${root}` })
+
+  return (
+    card && {
+      text: (await ui.find({ key: `notice-text:${root}` }))?.text,
+      borderColor: card.props.borderColor,
+    }
+  )
+}
+
 test("on desktop, pressing a file's name opens Changes at that file", async ($, on) => {
   const { fake, ui } = await openPane($, on, { ...WORLD, view: FRONT })
   fake.commands.length = 0
@@ -119,14 +133,16 @@ test("on desktop, pressing a file's check stages or unstages it and opens nothin
   await ui.unmount()
 })
 
-test('when Changes opens in a tab behind the pane, a toast says where it is', async ($, on) => {
+test('when Changes opens in a tab behind the pane, a note card says where it is', async ($, on) => {
   const { fake, ui } = await openPane($, on, { ...WORLD, view: BEHIND })
 
   await ui.press({ key: 'open:/w/app:src/edited.ts' })
 
-  expect(fake.toasts.map(toast => toast.text)).toEqual([
-    'Opened in Changes, in a tab behind this one',
-  ])
+  expect(await notice(ui, '/w/app')).toEqual({
+    text: 'Opened in Changes, in a tab behind this one',
+    borderColor: 'inactive',
+  })
+  expect(fake.toasts).toEqual([])
   await ui.unmount()
 })
 
@@ -137,9 +153,7 @@ test('a file in another repository opens in Files', async ($, on) => {
   await ui.press({ key: 'open:/w/app/lib:x.ts' })
 
   expect(shown(fake)).toEqual([{ pane: 'file', path: '/w/app/lib/x.ts' }])
-  expect(fake.toasts.map(toast => toast.text)).toEqual([
-    'Opened in Files, in a tab behind this one',
-  ])
+  expect((await notice(ui, '/w/app/lib'))?.text).toBe('Opened in Files, in a tab behind this one')
   await ui.unmount()
 })
 
@@ -157,21 +171,25 @@ test("a session in a worktree opens its own files in Changes and a picked worktr
   await ui.unmount()
 })
 
-test("when the app can't open Changes, a toast says so", async ($, on) => {
+test("when the app can't open Changes, an error card says so", async ($, on) => {
   const { fake, ui } = await openPane($, on, { ...WORLD, view: { lands: 'front', fails: 'No.' } })
 
   await ui.press({ key: 'open:/w/app:src/edited.ts' })
 
-  expect(fake.toasts.map(toast => toast.text)).toEqual(["Couldn't open Changes"])
+  expect(await notice(ui, '/w/app')).toEqual({
+    text: "✗ Couldn't open Changes",
+    borderColor: 'error',
+  })
+  expect(fake.toasts).toEqual([])
   await ui.unmount()
 })
 
 test("without the desktop app's panes, pressing a name says Changes can't open", async ($, on) => {
-  const { fake, ui } = await openPane($, on, WORLD)
+  const { ui } = await openPane($, on, WORLD)
 
   await ui.press({ key: 'open:/w/app:src/edited.ts' })
 
-  expect(fake.toasts.map(toast => toast.text)).toEqual(["Couldn't open Changes"])
+  expect((await notice(ui, '/w/app'))?.text).toBe("✗ Couldn't open Changes")
   await ui.unmount()
 })
 

@@ -46,8 +46,6 @@ const LONG_ERROR = [
   ' ! [rejected]        feature -> feature (fetch first)',
   "error: failed to push some refs to 'github.com:o/app.git'",
 ].join('\n')
-/** The Bash tool's `Exit code` line is dropped from what the pane shows. */
-const LONG_ERROR_SHOWN = LONG_ERROR.split('\n').slice(1).join('\n')
 
 /** Where the pane sits and how many rows it gets: what decides its form. */
 type Site = { placement: 'dock' | 'inline'; bodyRows: number }
@@ -58,7 +56,7 @@ const FRAMED: Site = { placement: 'dock', bodyRows: 60 }
 /** The pane's forms: framed, and the two places it is stacked. */
 const FORMS: [string, Site][] = [
   ['framed', FRAMED],
-  ['stacked in a short dock', { placement: 'dock', bodyRows: 18 }],
+  ['stacked in a short dock', { placement: 'dock', bodyRows: 17 }],
   ['stacked above the prompt', { placement: 'inline', bodyRows: 18 }],
 ]
 
@@ -82,7 +80,6 @@ const COMMIT = (root: string) => [
   `actions:${root}`,
   `composer:${root}`,
   `composer-line:${root}`,
-  `status:${root}`,
 ]
 
 /**
@@ -99,7 +96,7 @@ const SKELETON = (root: string, site: Site = FRAMED, columns = 60) => [
 ]
 
 const ZONE =
-  /^(frame|band|rule|branch-row|branch-actions|sync|pr|actions|status|composer|composer-line|section):/
+  /^(frame|band|rule|branch-row|branch-actions|sync|pr|actions|composer|composer-line|section):/
 
 type TestEngine = Parameters<TestBody>[0]
 type Ui = Awaited<ReturnType<typeof mount>>
@@ -148,7 +145,9 @@ async function rowCount(ui: Ui): Promise<number> {
   return (await ui.findAll({})).filter(el => el.key?.startsWith('row:')).length
 }
 
-const isBordered = (el: FoundElement) => el.type === 'Box' && el.props.borderStyle !== undefined
+/** A bordered Box other than the notice card, which floats over the list and moves nothing. */
+const isBordered = (el: FoundElement) =>
+  el.type === 'Box' && el.props.borderStyle !== undefined && !el.key?.startsWith('notice:')
 
 /** How many Selects the branch row holds: those drawn after it and before the sync line. */
 async function rowSelects(ui: Ui): Promise<number> {
@@ -204,11 +203,15 @@ for (const [form, site, columns] of FORMS.flatMap(([form, site]) =>
       await pulling
       await holds()
 
-      // A long error.
+      // A long error, on its card, then the card dismissed.
       world.bashGate = undefined
       await ui.press({ key: 'push:/w/app' })
       expect(await ui.find({ type: 'Text', text: /^✗ / })).toBeDefined()
       await holds()
+      await ui.press({ key: 'dismiss:/w/app' })
+      expect(await ui.find({ key: 'notice:/w/app' })).toBeUndefined()
+      await holds()
+      await ui.press({ key: 'push:/w/app' })
 
       // Each question, then Cancel.
       for (const key of ['discard:/w/app:src/edited.ts', 'stash:/w/app', 'stash-pop:/w/app']) {
@@ -263,10 +266,10 @@ for (const [form, site, columns] of FORMS.flatMap(([form, site]) =>
 }
 
 for (const [columns, commit] of [
-  [66, 7],
-  [45, 7],
+  [66, 5],
+  [45, 5],
   // The sync bar stacks: three rows for its one.
-  [30, 9],
+  [30, 7],
 ] as const) {
   test(`at ${columns} columns the fixed bands are as tall as the layout counts them, in both forms`, async ($, on) => {
     machine(on, WORLD)
@@ -385,55 +388,6 @@ for (const [name, world] of HOLDING) {
     }
   })
 }
-
-test('the status line is one line when idle, blank rather than gone', async ($, on) => {
-  const { ui } = await open($, on, WORLD)
-  const slot = await ui.find({ key: 'status:/w/app' })
-
-  expect(slot?.text).toBe(NBSP)
-  await ui.unmount()
-})
-
-test('a long error fits the status line in one line and shows whole in a toast', async ($, on) => {
-  const { fake, ui } = await open($, on, { ...WORLD, bashFails: { 'git push': LONG_ERROR } })
-
-  await ui.press({ key: 'push:/w/app' })
-
-  const line = await ui.find({ type: 'Text', text: /^✗ / })
-
-  expect(line?.text).not.toContain('\n')
-  expect(line?.text).toContain('failed to push some refs')
-  expect(line?.props).toEqual(expect.objectContaining({ color: 'error', wrap: 'truncate-end' }))
-  expect(line?.props.maxLines).toBeUndefined()
-  expect(fake.toasts).toContainEqual({ text: LONG_ERROR_SHOWN, timeoutMs: 10_000 })
-  await ui.unmount()
-})
-
-test('a short error raises no toast', async ($, on) => {
-  const { fake, ui } = await open($, on, {
-    ...WORLD,
-    bashFails: { 'git pull': 'fatal: no remote' },
-  })
-
-  await ui.press({ key: 'pull:/w/app' })
-
-  expect(await ui.find({ type: 'Text', text: '✗ fatal: no remote' })).toBeDefined()
-  expect(fake.toasts).toEqual([])
-  await ui.unmount()
-})
-
-test('a failed read keeps the last status and reports the error on the status line', async ($, on) => {
-  const world: FakeWorld = { ...WORLD, repos: { '/w/app': { ...WORLD.repos['/w/app']! } } }
-  const { fake, ui } = await open($, on, world)
-
-  world.repos['/w/app']!.statusFails = 'fatal: index file corrupt'
-  await fake.clock.advance(5_000)
-
-  expect(await ui.find({ key: 'stage:/w/app:src/edited.ts' })).toBeDefined()
-  expect((await ui.find({ key: 'status:/w/app' }))?.text).toBe('✗ index file corrupt')
-  expect(await skeleton(ui)).toEqual(SKELETON('/w/app'))
-  await ui.unmount()
-})
 
 test('/git-pane reads the repositories before it opens the pane', async ($, on) => {
   const fake = machine(on, WORLD)

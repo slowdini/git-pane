@@ -13,6 +13,8 @@ import { fileRow } from './file-row'
 import { confirmButtons, confirmCells } from './inline-confirm'
 import type { ListWindow } from './layout'
 import { BLANK, buttonCells, fitParts } from './layout'
+import type { CardShape } from './notice'
+import { noticeCard, stackedCardRows } from './notice'
 import { ask, stageAll, unstageAll } from './ops'
 import { moveList } from './scroll'
 import type { Ctx } from './view'
@@ -151,12 +153,17 @@ export function listRows($: EngineInterface, ctx: Ctx, status: GitPaneStatus): L
  * files below until it ends, each a Button that moves the list a page. The
  * band takes the height the other bands leave and cuts what would spill.
  * With no `view` the pane is stacked, and every row draws.
+ *
+ * The notice card, when there is one, floats last: framed on the band's
+ * bottom edge, in the rows `view` left it, and stacked on its top edge,
+ * stretched to the foot of the last row it covers.
  */
 export function filesBand(
   $: EngineInterface,
   ctx: Ctx,
   rows: readonly ListRow[],
   view: ListWindow | null,
+  card: CardShape | null,
 ) {
   const { Box, Button } = $.ui.resolve(ctx.e)
   const root = ctx.repo.root
@@ -210,6 +217,15 @@ export function filesBand(
             {group}
           </Box>
         ))}
+      {card &&
+        noticeCard(
+          $,
+          ctx,
+          card,
+          view
+            ? { edge: 'bottom', rows: card.rows }
+            : { edge: 'top', rows: stackedCardRows(card, shown, ctx.e.surface) },
+        )}
     </Box>
   )
 }

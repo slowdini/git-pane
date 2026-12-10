@@ -100,7 +100,7 @@ test('the bar opens the Commit band, above the commit field', async ($, on) => {
   const band = await ui.find({ key: `band:commit:${ROOT}` })
   const zones = ((band?.children ?? []) as Drawn[]).map(zone => zone.props?.key)
 
-  expect(zones).toEqual([`actions:${ROOT}`, `composer:${ROOT}`, `status:${ROOT}`])
+  expect(zones).toEqual([`actions:${ROOT}`, `composer:${ROOT}`])
   await ui.unmount()
 })
 

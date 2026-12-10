@@ -246,7 +246,7 @@ test('when no file is out of view that way, the more row says so without a count
 
 for (const [form, dock] of [
   ['above the prompt', { placement: 'inline', bodyRows: 12 }],
-  ['in a dock too short to frame', { placement: 'dock', bodyRows: 19 }],
+  ['in a dock too short to frame', { placement: 'dock', bodyRows: 17 }],
 ] as const) {
   test(`${form} the surface scrolls the whole body`, async ($, on) => {
     const fake = await open($, on, LONG)
@@ -262,7 +262,7 @@ for (const [form, dock] of [
 
 test('a stacked dock draws every row of the list', async ($, on) => {
   await open($, on, LONG)
-  const ui = await mount($, 'terminal', { bodyRows: 19 })
+  const ui = await mount($, 'terminal', { bodyRows: 17 })
 
   expect(await filesShown(ui)).toEqual([...paths(2, 'staged'), ...paths(30, 'src')])
   expect(await ui.find({ key: 'more-below:/w/app' })).toBeUndefined()

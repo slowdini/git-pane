@@ -119,10 +119,18 @@ export type GitPaneBusy = {
   isShown: boolean
 }
 
-/** The status line's message after an action: what it did, or why it failed. */
+/**
+ * What the notice card says: what an action did (`done`), why something failed
+ * (`error`), or a passing word that is neither (`note`), such as a press turned
+ * away while an action runs.
+ */
 export type GitPaneNotice = {
-  kind: 'error' | 'done'
+  kind: 'error' | 'done' | 'note'
   text: string
+  /** When it was raised, in ms: a done or note card leaves `notice-ms` later unless another took its place. */
+  at: number
+  /** Raised by a read of the repository that failed, so the next read that works takes it away. */
+  isRead?: true
 }
 
 declare module 'claude-code' {
@@ -150,7 +158,7 @@ declare module 'claude-code' {
       resets: Shaped<Record<string, number>>
       /** The action running in each repository, by root. */
       busy: Shaped<Record<string, GitPaneBusy>>
-      /** The last action's status line for each repository, by root. */
+      /** What each repository's notice card says, by root. */
       notices: Shaped<Record<string, GitPaneNotice>>
       /** The first row of each repository's file list the framed pane shows, by root. */
       scroll: Shaped<Record<string, number>>
