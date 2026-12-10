@@ -1,0 +1,44 @@
+name: Pages
+
+# Publishes design/ to https://slowdini.github.io/git-pane/ as it stands on
+# dev. The files are served as they are: design/ needs no build step, since
+# tokens.css is committed, and an uploaded artifact skips Jekyll. Run it by
+# hand to republish without a change. The github-pages environment deploys
+# only from dev, so a run on any other branch fails at the deploy step.
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - design/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push waits for a deploy that's under way rather than cancelling it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish the design gallery
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: design
+
+      - id: deploy
+        uses: actions/deploy-pages@v5

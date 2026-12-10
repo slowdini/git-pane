@@ -139,7 +139,7 @@ Typechecking needs the type declarations Claude Code writes to `plugin/.claude-p
 
 To run it from a checkout, start Claude Code with `claude --plugin-dir /path/to/git-pane/plugin`. Adding the repository as a local marketplace doesn't run your checkout: the marketplace entry always installs the plugin from `plugin/` on the `main` branch on GitHub.
 
-The pane's design lives in `design/`: the design system, a guide and a preview for each component, and the screen specs. Start with [design/README.md](design/README.md), and open `design/index.html` in a browser to see the drawings. A change to how the pane looks updates the design in the same pull request.
+The pane's design lives in `design/`: the design system, a guide and a preview for each component, and the screen specs. Start with [design/README.md](design/README.md). The drawings are in the [design gallery](https://slowdini.github.io/git-pane/), which GitHub Pages publishes from `design/` on `dev`. To see a change before it merges, open `design/index.html` in a browser. A change to how the pane looks updates the design in the same pull request.
 
 Open pull requests against `dev`, the default branch. A release merges `dev` into `main`, which is what installers get. [RELEASE.md](RELEASE.md) covers how to cut one.
 
