@@ -5,7 +5,7 @@
 // Files, and the surface scrolls the whole body.
 import type { EngineInterface } from 'claude-code'
 
-import { fileBandRows, fixedRows, listWindow } from './layout'
+import { fileBandRows, fixedRows, listWindow, RULE_ROWS } from './layout'
 import type { DrawnList } from './scroll'
 import type { ListRow } from './sections'
 import { filesBand } from './sections'
@@ -94,7 +94,8 @@ export function paneFrame(
  * The one line between two bands, which stands in for a gap. On the terminal
  * a row of `─`. Desktop's face is proportional, so a run of glyphs doesn't
  * measure to the pane's width there: it draws a hairline in the middle of a
- * one-row Box instead, the pane's one fill.
+ * Box `RULE_ROWS` tall instead, the pane's one fill, with more room each
+ * side than a zone gap.
  */
 function rule($: EngineInterface, ctx: Ctx, index: number) {
   const { Box, Text } = $.ui.resolve(ctx.e)
@@ -102,7 +103,13 @@ function rule($: EngineInterface, ctx: Ctx, index: number) {
 
   if (ctx.e.surface === 'desktop') {
     return (
-      <Box key={key} height={1} flexDirection="column" justifyContent="center" flexShrink={0}>
+      <Box
+        key={key}
+        height={RULE_ROWS}
+        flexDirection="column"
+        justifyContent="center"
+        flexShrink={0}
+      >
         <Box height={0.1} backgroundColor="subtle" />
       </Box>
     )

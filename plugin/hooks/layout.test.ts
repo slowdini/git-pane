@@ -50,16 +50,18 @@ test('on a graphical surface the fixed bands are counted high', () => {
   const rows = (surface: string, columns: number) => fixedRows({ surface, columns })
 
   // A control row counts 2, the commit field 3, and the bar 3: a card button
-  // stands a little over two lines.
-  expect(rows('desktop', 74)).toBe(16)
-  expect(rows('desktop', 48)).toBe(17)
+  // stands a little over two lines. Each Rule is 1.5 rows, so the two count 3;
+  // the header's two space-min gaps count 1, and the one under the field 1.
+  expect(rows('desktop', 74)).toBe(19)
+  expect(rows('desktop', 48)).toBe(20)
   // Stacked, the bar is three of them: 9.
-  expect(rows('desktop', 43)).toBe(23)
-  // At narrow the branch row's actions take a line of their own.
-  expect(rows('desktop', 35)).toBe(24)
-  expect(rows('desktop', 28)).toBe(24)
+  expect(rows('desktop', 43)).toBe(26)
+  // At narrow the branch row's actions take a line of their own, a third
+  // space-min gap above them: the header's three gaps count 2.
+  expect(rows('desktop', 35)).toBe(28)
+  expect(rows('desktop', 28)).toBe(28)
   // A surface nobody measured counts as desktop does, never low.
-  expect(rows('vscode', 74)).toBe(16)
+  expect(rows('vscode', 74)).toBe(19)
 })
 
 test('the repo name keeps a third of the branch row, or what the branch leaves; the branch the rest', () => {

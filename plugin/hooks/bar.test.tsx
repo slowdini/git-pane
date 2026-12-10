@@ -223,7 +223,7 @@ for (const [surface, columns] of [
     const ui = await mount($, surface, columns)
     const bar = await ui.find({ key: `actions:${ROOT}` })
 
-    // `xs`: no row between two buttons on the terminal, a few pixels on desktop.
+    // space-min, `xs`: no row between two buttons on the terminal, a few pixels on desktop.
     expect(bar?.props).toEqual(expect.objectContaining({ flexDirection: 'column', gap: 'xs' }))
     for (const slot of await slots(ui)) {
       expect(slot.props?.width).toBeUndefined()

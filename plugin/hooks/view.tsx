@@ -189,7 +189,8 @@ function header($: EngineInterface, ctx: Ctx, list: GitPaneRepo[], ghHint: GhHin
   const status = repo.status
 
   return (
-    <Box flexDirection="column">
+    // Its parts stand space-min apart: a few pixels on desktop, no row on the terminal.
+    <Box key={`header:${repo.root}`} flexDirection="column" gap="xs">
       {status ? (
         branchControls($, ctx, status.branch, list)
       ) : (
@@ -282,7 +283,8 @@ function commitComposer($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
   const staged = status.staged.length
 
   return (
-    <Box key={`composer:${root}`} flexDirection="column">
+    // space-min between the field's frame and the line under it.
+    <Box key={`composer:${root}`} flexDirection="column" gap="xs">
       <Input
         key={cleared > 0 ? `${field}#${cleared}` : field}
         placeholder="Commit message"

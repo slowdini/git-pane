@@ -149,7 +149,12 @@ body {
   row-gap: 4px;
 }
 .gp-zone {
-  margin-top: 12px;
+  margin-top: var(--space-row);
+}
+/* space-min: an element 8px under the one before it, inside a zone. No row on
+   the terminal. */
+.gp-d .gp-min {
+  margin-top: var(--space-min);
 }
 .gp-grow {
   flex: 1;
@@ -218,10 +223,11 @@ body {
   color: var(--confirm-question);
 }
 /* A Rule between two bands. Desktop: a hairline 0.1 rows tall in the middle of
-   one row. Terminal: rule-glyph across the row, cut at the panel's edge. */
+   a Box rule-rows (1.5 rows) tall, about 14px each side. Terminal: rule-glyph
+   across the row, cut at the panel's edge. */
 .gp-d .gp-rule {
   height: 2px;
-  margin: 9px 0;
+  margin: 14px 0;
   background: var(--rule);
 }
 .gp-t .gp-rule {
@@ -252,14 +258,14 @@ body {
 }
 /* The ActionBar on desktop: three equal slots, each a card Button about 43px
    tall, its label centered and the hotkey badge at its trailing edge. Stacked,
-   a column with space-stack between the cards. */
+   a column with space-min between the cards. */
 .gp-slots {
   display: flex;
   gap: 10px;
 }
 .gp-slots.stack {
   flex-direction: column;
-  gap: var(--space-stack);
+  gap: var(--space-min);
 }
 .gp-slots > .gp-btn {
   flex: 1 1 0;

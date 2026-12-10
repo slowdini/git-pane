@@ -145,6 +145,13 @@ export function nameCells(
 /** The fewest rows the Files band may get in the framed form (`frame-min-file-rows`). */
 const FRAME_MIN_FILE_ROWS = 8
 
+/**
+ * How tall a Rule's Box stands on desktop, in rows (`rule-rows`): its hairline
+ * in the middle, with about 14px each side, more than a zone gap's 10px. On
+ * the terminal a Rule is one row of `─`.
+ */
+export const RULE_ROWS = 1.5
+
 /** What the fixed bands' height depends on. */
 export type FixedInput = {
   /** `e.surface`. */
@@ -158,11 +165,12 @@ export type FixedInput = {
  * `e.props.scroll.bodyRows` counts. The Files band gets the rest.
  *
  * The terminal's are exact. Every other surface draws a control row about 1.4
- * lines tall, the commit field about 2.8 and a sync button, a card, about
- * 2.2, so a control row counts 2, the field 3 and a sync button 3: the count
- * must never fall short, or the Commit band would be pushed past the pane's
- * bottom edge, where a count too high only leaves blank rows under the file
- * list.
+ * lines tall, the commit field about 2.8, a sync button, a card, about 2.2,
+ * a Rule `RULE_ROWS`, and space-min about 8px, which takes no row on the
+ * terminal. So there a control row counts 2, the field 3, a sync button 3,
+ * the two Rules 3, and space-min a row for every two: the count must never
+ * fall short, or the Commit band would be pushed past the pane's bottom edge,
+ * where a count too high only leaves blank rows under the file list.
  */
 export function fixedRows({ surface, columns }: FixedInput): number {
   const isExact = surface === 'terminal'
@@ -171,16 +179,21 @@ export function fixedRows({ surface, columns }: FixedInput): number {
   const pr = tier === 'wide' ? 1 : 2
   // At narrow the branch row's actions take a line of their own, under it.
   const actions = tier === 'narrow' ? 1 : 0
-  // The branch row, its actions, the sync line, the PR slot.
-  const branch = control + actions + 1 + pr
-  // Stacked, the gap between two buttons is `xs`: no row on the terminal, a
-  // few pixels elsewhere, which a sync button's count of 3 already covers.
+  // space-min between the branch row, the sync line and the PR slot, and at
+  // narrow above the actions line too.
+  const headerGaps = isExact ? 0 : Math.ceil((2 + actions) / 2)
+  // The branch row, its actions, the sync line, the PR slot, and the gaps between.
+  const branch = control + actions + 1 + pr + headerGaps
+  // Stacked, the gap between two buttons is space-min: no row on the
+  // terminal, a few pixels elsewhere, which a sync button's count of 3
+  // already covers.
   const button = isExact ? 1 : 3
   const bar = (barSlots(surface, columns).isStacked ? 3 : 1) * button
-  // The bar, a gap, the field, the line under it, a gap, the StatusLine.
-  const commit = bar + 1 + (isExact ? 2 : 3) + 1 + 1 + 1
+  // The bar, a gap, the field, space-min, the line under it, a gap, the StatusLine.
+  const commit = bar + 1 + (isExact ? 2 : 3) + (isExact ? 0 : 1) + 1 + 1 + 1
+  const rules = isExact ? 2 : Math.ceil(2 * RULE_ROWS)
 
-  return branch + 2 + commit
+  return branch + rules + commit
 }
 
 /**

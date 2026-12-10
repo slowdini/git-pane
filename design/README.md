@@ -4,7 +4,7 @@ git-pane is a git panel that sits beside the chat in Claude Code. A mod draws it
 
 The other files in this folder are listed under [_Files_](#files) at the end.
 
-> **Checked on 2026-11-27** with a specimen pane on desktop (Code tab, default dark theme, docked) and in the terminal (fullscreen, Claude dark theme, docked). **2026-11-28**: a height probe on desktop (dock, 92 columns) measured which elements hold exactly one line. Not yet probed: a narrow dock, the light themes, text truncation (nothing was long enough to cut), and the height probe on the terminal. A launcher probe the same day, on desktop, checked a click on a `Client` beside the message box, right-click menu rows, and the side panel's tab for a plugin pane. A close probe the same day checked the **Plugin** tab's X and the plugin-pane strip's X, and on 2026-11-29 a click on a `Client` that closes the pane, or opens one hidden behind another tab. A loader probe on 2026-11-29, on desktop (docked, 86 columns) and in the terminal (inline, 53 columns), checked a `Client` that draws Buttons with ticking frames, and dim filled Buttons. A layout probe on 2026-11-30, in the terminal (docked, 66 columns, 40 rows), checked a body as tall as the pane, a band pinned to its bottom edge, a list the pane scrolls itself, and a Rule. The same probe on desktop on 2026-12-04 (docked, 98 columns, 45 rows) checked those and an `Svg` in the pane, and four more looks that day settled the chip beside the message box. On 2026-12-04 the pane itself was checked in the terminal (Claude Code 2.1.337): docked at 66 and 49 columns in both forms, with the scroll keys and a press on a more row, and inline at 96, 32 and 26 columns. A bar probe on 2026-12-09, on desktop (docked, down to its 28-column minimum, dark and light themes), checked card Buttons filling equal slots, their keycap badges, a 16px `Svg` branch mark, and the bar stacking; the pane itself was then checked in the terminal, docked at 71 and 53 columns and inline at 76, 36, 34 and 26, and on desktop, docked from wide down to 28 columns, idle and while a sync ran. The narrow forms that hold every zone at 28 columns were checked the same day in the terminal, inline at 28 columns; not yet on desktop. See _Verification_ at the end.
+> **Checked on 2026-11-27** with a specimen pane on desktop (Code tab, default dark theme, docked) and in the terminal (fullscreen, Claude dark theme, docked). **2026-11-28**: a height probe on desktop (dock, 92 columns) measured which elements hold exactly one line. Not yet probed: a narrow dock, the light themes, text truncation (nothing was long enough to cut), and the height probe on the terminal. A launcher probe the same day, on desktop, checked a click on a `Client` beside the message box, right-click menu rows, and the side panel's tab for a plugin pane. A close probe the same day checked the **Plugin** tab's X and the plugin-pane strip's X, and on 2026-11-29 a click on a `Client` that closes the pane, or opens one hidden behind another tab. A loader probe on 2026-11-29, on desktop (docked, 86 columns) and in the terminal (inline, 53 columns), checked a `Client` that draws Buttons with ticking frames, and dim filled Buttons. A layout probe on 2026-11-30, in the terminal (docked, 66 columns, 40 rows), checked a body as tall as the pane, a band pinned to its bottom edge, a list the pane scrolls itself, and a Rule. The same probe on desktop on 2026-12-04 (docked, 98 columns, 45 rows) checked those and an `Svg` in the pane, and four more looks that day settled the chip beside the message box. On 2026-12-04 the pane itself was checked in the terminal (Claude Code 2.1.337): docked at 66 and 49 columns in both forms, with the scroll keys and a press on a more row, and inline at 96, 32 and 26 columns. A bar probe on 2026-12-09, on desktop (docked, down to its 28-column minimum, dark and light themes), checked card Buttons filling equal slots, their keycap badges, a 16px `Svg` branch mark, and the bar stacking; the pane itself was then checked in the terminal, docked at 71 and 53 columns and inline at 76, 36, 34 and 26, and on desktop, docked from wide down to 28 columns, idle and while a sync ran. The narrow forms that hold every zone at 28 columns were checked the same day in the terminal, inline at 28 columns; not yet on desktop. A spacing probe the same day, on desktop (docked, 56 columns) and in the terminal, measured each spacing step down the pane and a Rule 1.5 rows tall. See _Verification_ at the end.
 
 ## Principles
 
@@ -60,7 +60,7 @@ The pane body shows the **active repo only**, in three bands with a Rule between
    - **CommitComposer**: the message field, then one line: the hint, the staged count, or the terminal's Commit button.
    - **StatusLine**: what the last action came to, an error or done line, and a blank line when idle and while an action runs. A running action shows in the control that started it (BusyControl).
 
-A band is a column `Box` with `gap={1}` (`space-row`) between its zones and nothing inside a zone. Bands have no gap between them: the Rule is the separator.
+A band is a column `Box` with `gap={1}` (`space-row`) between its zones. Inside a zone, two elements stand `space-min` apart (see _Spacing_). Bands have no gap between them: the Rule is the separator, with more room each side than a zone gap.
 
 The bands fill the pane's height in one of two forms:
 
@@ -122,17 +122,31 @@ Don't use `medium` (it differs by surface), `size="title"` or `size="heading"`, 
 
 ## Spacing
 
-Use numbers. On the terminal they're literal (1 = one cell across, one row down). Desktop draws 1 as about 10px either way. Step names scale differently per surface, so the pane doesn't use them:
+Use numbers, and `xs` for `space-min`. On the terminal numbers are literal (1 = one cell across, one row down), and desktop draws 1 as 10px. Step names scale differently per surface: desktop has a scale of its own, and the terminal draws `xs` and `sm` as no row down. Measured down a column Box:
 
-| Value       | Terminal, across | Terminal, down | Desktop       |
-| ----------- | ---------------- | -------------- | ------------- |
-| `1`         | 1 cell           | 1 row          | ~10px         |
-| `2`         | 2 cells          | 2 rows         | ~20px         |
-| `xs` / `sm` | 1 cell           | 0 rows         | ~6px / ~8px   |
-| `md`        | 2 cells          | 1 row          | ~12px         |
-| `lg` / `xl` | 3 / 4 cells      | —              | ~24px / ~40px |
+| Value       | Terminal, across | Terminal, down | Desktop, down      |
+| ----------- | ---------------- | -------------- | ------------------ |
+| `1`         | 1 cell           | 1 row          | 10px               |
+| `2`         | 2 cells          | 2 rows         | ~20px              |
+| `xs`        | 1 cell           | 0 rows         | 8px                |
+| `sm`        | 1 cell           | 0 rows         | 12px               |
+| `md`        | 2 cells          | 1 row          | 16px               |
+| `lg` / `xl` | 3 / 4 cells      | 1 / 2 rows     | ~28px / not probed |
 
-There are three spacing values: `space-row` (`gap={1}` between zones), `space-col` (`gap={1}` between inline items) and `space-stack` (`gap="xs"` between the stacked ActionBar's buttons: no row on the terminal, a few pixels on desktop). `space-stack` is the one step name the pane uses, as the one place it wants no row on the terminal and some room on desktop. A row of Buttons always gets `gap={1}`, because the terminal's brackets touch without it. Bands take no gap: a Rule separates them, with no blank line beside it. The pane has no bordered element, so no padding.
+Nothing in the pane touches: every two elements stand at least `space-min` apart. Four steps, smallest to largest:
+
+| Token       | Prop                   | Desktop        | Terminal    | Between                                                                   |
+| ----------- | ---------------------- | -------------- | ----------- | ------------------------------------------------------------------------- |
+| `space-0`   | none                   | 0              | 0           | the lines of one element                                                  |
+| `space-min` | `gap="xs"`             | 8px            | no row      | two elements inside a zone, and a control's frame and the line next to it |
+| `space-row` | `gap={1}`              | 10px           | 1 row       | a band's zones, and two file sections                                     |
+| Rule        | a Box `rule-rows` tall | 14px each side | the `─` row | two bands                                                                 |
+
+- **Flush**, as lines of one element: a list's rows (section headers, file rows, placeholders, more rows and the inline `+n more` row), which FileList counts as whole rows; the PrRow's two lines below wide, and the GitHub CLI hint's; a narrow SectionHeader's title and actions lines; the lines of one message (no git, no repositories, a draw failure).
+- **`space-min`**: between BranchControls, the SyncLine and the PrRow; between the narrow branch row and its actions line; between the commit field and the line under it; between the stacked ActionBar's buttons. It's the one step name the pane uses: some room on desktop and no row on the terminal, where each line has a cell row of its own.
+- Don't use `sm`: desktop draws it 12px, more than a zone gap, which would set a zone's own parts further apart than its neighbors.
+- `space-col` (`gap={1}` in a row Box) separates inline items. A row of Buttons always gets it, because the terminal's brackets touch without it.
+- The pane has no bordered element, so no padding.
 
 ## Width tiers
 
@@ -230,6 +244,8 @@ The plugin's icon is the GitChip's branch mark on the chip's fill: `chip-mark` o
 | Text `size` steps                                                                                   | ✓ five distinct                                                                                                                                                             | ignored                                                                                                                                                    |
 | `weight`                                                                                            | medium ≈ semibold                                                                                                                                                           | medium = regular; semibold/bold = bold                                                                                                                     |
 | Numeric `gap` / `padding`                                                                           | ✓ ~10px per unit                                                                                                                                                            | ✓ literal cells / rows                                                                                                                                     |
+| Step names as a column Box's `gap`, down                                                            | ✓ `xs` 8px, `sm` 12px, `md` 16px, `lg` about 28px, against `gap={1}`'s 10px; `xs` and `sm` also under a Select, a `rows={2}` field and a card (2026-12-09 probe)            | ✓ `xs` and `sm` add no row (2026-12-09 probe)                                                                                                              |
+| A Rule Box 1.5 rows tall, its 0.1-row hairline in the middle                                        | ✓ about 14px each side; a one-row Box leaves about 9px (2026-12-09 probe)                                                                                                   | — (the terminal's Rule is a `─` row)                                                                                                                       |
 | `borderStyle="round"` + `borderColor`                                                               | ✓ (single looks the same)                                                                                                                                                   | ✓ box-drawing, rounded                                                                                                                                     |
 | `borderDimColor`, `dashed`                                                                          | ✗ invisible / solid                                                                                                                                                         | bright / dashed: inconsistent, unused                                                                                                                      |
 | Button variants                                                                                     | ✓ gray fill; primary text-color fill                                                                                                                                        | ✓ `[ ]`; primary in `suggestion`                                                                                                                           |

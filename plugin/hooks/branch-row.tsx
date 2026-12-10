@@ -180,7 +180,8 @@ export function branchControls(
 
     if (isSplit(ctx)) {
       return (
-        <Box key={`branch-controls:${root}`} flexDirection="column">
+        // space-min between the row's controls and the actions line under them.
+        <Box key={`branch-controls:${root}`} flexDirection="column" gap="xs">
           <Box key={`branch-row:${root}`} gap={1} alignItems="center">
             {lead}
             {middle}

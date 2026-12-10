@@ -8,7 +8,7 @@ import type { FoundElement, TestBody } from 'claude-code/testing'
 import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
 import { branchRecords, changed, HASH, machine } from './fake-machine'
-import { fixedAt, heights } from './frame-kit'
+import { bandsAt, fixedAt, heights, rulesOn } from './frame-kit'
 import { fixedRows } from './layout'
 
 const NBSP = ' '
@@ -188,8 +188,10 @@ for (const [form, site, columns] of FORMS.flatMap(([form, site]) =>
       expect(await skeleton(ui)).toEqual(expected)
       // The frame is as tall as the pane; stacked, it has no height of its own.
       expect(atRest.frame).toBe(isFramed(site) ? site.bodyRows : undefined)
-      // The bands are as tall as the layout counts them, which is what leaves the files their rows.
-      expect(atRest.branch + atRest.rules + atRest.commit).toBe(fixedAt(columns))
+      // The bands are as tall as the layout counts them, which is what leaves
+      // the files their rows; desktop's Rules stand taller than a row.
+      expect(atRest.branch + atRest.commit).toBe(bandsAt(columns))
+      expect(atRest.rules).toBe(rulesOn(surface))
 
       // Busy, before and after its loader shows, then done.
       const pulling = ui.press({ key: 'pull:/w/app' })
@@ -276,9 +278,9 @@ for (const [columns, commit] of [
         const ui = await mount($, surface, columns, site)
         const drawn = await heights(ui, columns)
 
-        expect(drawn.rules).toBe(2)
+        expect(drawn.rules).toBe(rulesOn(surface))
         expect(drawn.commit).toBe(commit)
-        expect(drawn.branch + drawn.rules + drawn.commit).toBe(fixedAt(columns))
+        expect(drawn.branch + drawn.commit).toBe(bandsAt(columns))
         await ui.unmount()
       }
     }
@@ -377,7 +379,8 @@ for (const [name, world] of HOLDING) {
       const drawn = await heights(ui, 60)
 
       expect(await skeleton(ui)).toEqual(SKELETON('/w/app', site))
-      expect(drawn.branch + drawn.rules + drawn.commit).toBe(fixedAt(60))
+      expect(drawn.branch + drawn.commit).toBe(bandsAt(60))
+      expect(drawn.rules).toBe(rulesOn('desktop'))
       await ui.unmount()
     }
   })
