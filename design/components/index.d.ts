@@ -237,10 +237,16 @@ export interface CommitComposerProps {
   surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
   /** False while an InlineConfirm waits. */
   isPrimary: boolean
-  /** While committing: the terminal's Commit button, or desktop's line under the field, is the loader. */
+  /** While committing: the terminal's Commit button, or desktop's line under the field, is the loader. While generating: Generate's place is. */
   busy?: Busy
+  /** The configured model's family, for Generate's label: `Haiku` in `Generate with Haiku`. */
+  modelLabel: string
+  /** e.props.bodyColumns: picks the longest form of each part of the line under the field that fits. */
+  bodyColumns: number
   onInput(text: string): void
   onCommit(message: string): void
+  /** Drafts a message from the staged changes and fills the field with it. Never commits. */
+  onGenerate(): void
 }
 
 export interface SectionHeaderProps {

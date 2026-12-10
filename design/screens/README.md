@@ -47,7 +47,7 @@ The boards draw the pane at rest. While an action runs, the control that started
 
 - Terminal: every loader's frame ticks, `[ ⠋ Pulling ]`, `⠋ Stashing`, `⠋ view.tsx`.
 - Desktop: Fetch, Pull and Push keep their card and slot, with a still frame, `⋯ Pulling`. On the terminal their loaders fill the same slots, `[     ⠋ Pulling     ]`. Plain actions, file rows and line loaders tick.
-- Switching and creating a branch show on the SyncLine, and on desktop committing shows on the line under the commit field.
+- Switching and creating a branch show on the SyncLine, and on desktop committing shows on the line under the commit field. Generating shows in Generate's own place at the end of that line, `⠋ Generating`, or the frame alone at narrow.
 - An action takes away the Notice card as it starts. While it runs, a press on another action control raises a note card, `Still pulling`; when it ends, a card shows what it came to.
 
 ## Terminal, inline placement
