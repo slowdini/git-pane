@@ -8,7 +8,7 @@ import type { FoundElement, TestBody } from 'claude-code/testing'
 import { expect, test } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
 import { branchRecords, changed, HASH, machine } from './fake-machine'
-import { ACTION_CELLS, fixedAt, heights } from './frame-kit'
+import { fixedAt, heights } from './frame-kit'
 import { fixedRows } from './layout'
 
 const NBSP = ' '
@@ -69,7 +69,6 @@ const BRANCH = (root: string) => [
   `branch-row:${root}`,
   `sync:${root}`,
   `pr:${root}`,
-  `actions:${root}`,
 ]
 const FILES = (root: string) => [
   `band:files:${root}`,
@@ -78,6 +77,7 @@ const FILES = (root: string) => [
 ]
 const COMMIT = (root: string) => [
   `band:commit:${root}`,
+  `actions:${root}`,
   `composer:${root}`,
   `composer-line:${root}`,
   `status:${root}`,
@@ -254,7 +254,12 @@ for (const [form, site] of FORMS) {
   })
 }
 
-for (const columns of [66, 45, 30]) {
+for (const [columns, commit] of [
+  [66, 7],
+  [45, 7],
+  // The sync bar stacks: three rows for its one.
+  [30, 9],
+] as const) {
   test(`at ${columns} columns the fixed bands are as tall as the layout counts them, in both forms`, async ($, on) => {
     machine(on, WORLD)
     await $.session.start(START)
@@ -266,7 +271,7 @@ for (const columns of [66, 45, 30]) {
         const drawn = await heights(ui, columns)
 
         expect(drawn.rules).toBe(2)
-        expect(drawn.commit).toBe(5)
+        expect(drawn.commit).toBe(commit)
         expect(drawn.branch + drawn.rules + drawn.commit).toBe(fixedAt(columns))
         await ui.unmount()
       }
@@ -288,10 +293,7 @@ test('the framed Files band never draws more rows than the pane leaves it', asyn
 
   for (const [surface, fixed] of [
     ['terminal', fixedAt(60)],
-    [
-      'desktop',
-      fixedRows({ surface: 'desktop', columns: 60, hasPicker: false, actionCells: ACTION_CELLS }),
-    ],
+    ['desktop', fixedRows({ surface: 'desktop', columns: 60 })],
   ] as const) {
     const ui = await mount($, surface)
     const drawn = await heights(ui, 60)
@@ -672,16 +674,5 @@ test('a stash question takes the Changes header in place', async ($, on) => {
   expect((await ui.find({ key: 'cancel:/w/app' }))?.props).toEqual(
     expect.objectContaining({ label: 'Cancel', plain: true }),
   )
-  await ui.unmount()
-})
-
-test('Pull keeps room for a count, so Push stays put when one appears', async ($, on) => {
-  const { ui } = await open($, on, WORLD)
-  const holds = (key: string) => (box: FoundElement) =>
-    box.children.some(child => (child as { props?: { key?: string } }).props?.key === key)
-  const room = (await ui.findAll({ type: 'Box' })).find(holds('pull:/w/app'))
-
-  // `[ Pull ↓9 ]` on the terminal, and desktop's hotkey badge besides.
-  expect(room?.props.minWidth).toBe(13)
   await ui.unmount()
 })

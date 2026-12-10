@@ -6,7 +6,7 @@ import type { On, RenderSurface } from 'claude-code'
 import type { FoundElement, TestBody } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
 import { branchRecords, changed, machine } from './fake-machine'
-import { fixedRows, wrappedLines } from './layout'
+import { fixedRows } from './layout'
 
 export const RUN = {
   command: 'git-pane',
@@ -49,7 +49,7 @@ export type TestEngine = Parameters<TestBody>[0]
 export type Ui = Awaited<ReturnType<typeof mount>>
 export type Placement = 'dock' | 'inline' | 'widget'
 
-/** A wide pane: on the terminal its fixed bands take 13 rows, so 40 rows leave the files 27. */
+/** A wide pane: on the terminal its fixed bands take 12 rows, so 40 rows leave the files 28. */
 export function mount(
   $: TestEngine,
   surface: RenderSurface,
@@ -130,14 +130,11 @@ export async function filesShown(ui: Ui): Promise<string[]> {
 
 export const label = (el: FoundElement | undefined) => el?.props.label
 
-/** The room each sync button keeps, which decides how the ActionBar wraps. */
-export const ACTION_CELLS = [14, 13, 16]
-
 /**
  * Rows an element takes on the terminal, in a pane `columns` wide. Every
  * Text, Button, Select and loader in the pane is one row, an Input its
- * `rows`; a column Box is its children and the gaps between them, a row Box
- * its tallest child, and a wrapping one its lines and the gaps between those.
+ * `rows`; a column Box is its children and the gaps between them, and a row
+ * Box its tallest child.
  */
 export function rowsOf(node: unknown, columns: number): number {
   if (typeof node !== 'object' || node === null) return 0
@@ -156,16 +153,6 @@ export function rowsOf(node: unknown, columns: number): number {
   if (props.flexDirection === 'column') {
     return rows.reduce((sum, r) => sum + r, 0) + gap * (rows.length - 1)
   }
-  if (props.flexWrap === 'wrap') {
-    const lines = wrappedLines(
-      kids.map(kid => Number(kid.props?.minWidth ?? 0)),
-      columns,
-      gap,
-    )
-
-    return lines + gap * (lines - 1)
-  }
-
   return Math.max(...rows)
 }
 
@@ -183,5 +170,4 @@ export async function heights(ui: Ui, columns: number) {
 }
 
 /** The rows the fixed bands and the Rules take on the terminal, at this width. */
-export const fixedAt = (columns: number) =>
-  fixedRows({ surface: 'terminal', columns, hasPicker: false, actionCells: ACTION_CELLS })
+export const fixedAt = (columns: number) => fixedRows({ surface: 'terminal', columns })

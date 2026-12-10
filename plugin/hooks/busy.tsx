@@ -6,7 +6,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { GitPaneBusy } from '../types'
-import { buttonCells } from './layout'
+import { barChrome, buttonCells, cells, centered, fitLabel } from './layout'
 import { stillDoing } from './ops'
 import type { SpinnerProps } from './spinner'
 import type { Ctx } from './view'
@@ -92,6 +92,14 @@ export type ActionButtonProps = {
    * right-aligned group.
    */
   reserve?: { doing: string; widest?: string; align?: 'end' }
+  /**
+   * A sync bar button's slot, `cells` wide, which it fills in every state: a
+   * card Button on desktop, brackets around a padded label on the terminal.
+   * The label is the longest of its forms that fits: `label`, then `short`
+   * (`↓12`). So are the loader's words: what it's doing, then `verb`
+   * (`Publish`), then none, the frame alone.
+   */
+  slot?: { cells: number; verb: string; short?: string }
 }
 
 /**
@@ -100,9 +108,12 @@ export type ActionButtonProps = {
  */
 export function actionButton($: EngineInterface, ctx: Ctx, props: ActionButtonProps) {
   const { Box, Button } = $.ui.resolve(ctx.e)
-  const { key, label, plain, dimColor, variant, hotkey, onPress, isMark, reserve } = props
+  const { key, label, plain, dimColor, variant, hotkey, onPress, isMark, reserve, slot } = props
   const running = busyFor(ctx, key)
   const isDim = dimColor === true || isOtherBusy(ctx, key)
+
+  if (slot) return slotButton($, ctx, props, slot, isDim)
+
   const control = running ? (
     loader($, ctx, key, {
       kind: 'button',
@@ -137,11 +148,72 @@ export function actionButton($: EngineInterface, ctx: Ctx, props: ActionButtonPr
   )
 }
 
+/** A still frame and a space: what a loader's words follow. */
+const FRAME_CELLS = 2
+
+/**
+ * A sync bar button, filling its slot at rest and while it loads. Desktop's
+ * card can't come from the spinner, which draws a Button without its fill, so
+ * there the loader is a card of the pane's own with a still frame; on the
+ * terminal the spinner ticks, padded to the slot.
+ */
+function slotButton(
+  $: EngineInterface,
+  ctx: Ctx,
+  props: ActionButtonProps,
+  slot: NonNullable<ActionButtonProps['slot']>,
+  isDim: boolean,
+) {
+  const { Box, Button, Text } = $.ui.resolve(ctx.e)
+  const { key, label, hotkey, onPress } = props
+  const surface = ctx.e.surface
+  const isTerminal = surface === 'terminal'
+  const running = busyFor(ctx, key)
+  /** The label in its slot: padded on the terminal, a card that fills it elsewhere. */
+  const filled = (
+    text: string,
+    buttonProps: { key: string; onPress: () => void; hotkey?: string; dimColor?: true },
+  ) =>
+    isTerminal ? (
+      <Button {...buttonProps} label={centered(text, slot.cells - barChrome(surface, false))} />
+    ) : (
+      <Button {...buttonProps} label={text}>
+        <Box flexGrow={1} justifyContent="center">
+          <Text>{text}</Text>
+        </Box>
+      </Button>
+    )
+
+  if (running) {
+    const room = slot.cells - barChrome(surface, false)
+    const words = [running.doing, slot.verb].find(form => cells(form) + FRAME_CELLS <= room) ?? ''
+
+    if (isTerminal) {
+      return loader($, ctx, key, { kind: 'button', label: words, cells: room })
+    }
+
+    return filled(words ? `${STILL} ${words}` : STILL, {
+      key: `${LOADER}${key}`,
+      onPress: () => $.ui.toast(stillDoing(running.doing)),
+    })
+  }
+
+  const room = slot.cells - barChrome(surface, hotkey !== undefined)
+  const text = fitLabel(slot.short ? [label, slot.short] : [label], room)
+
+  return filled(text, {
+    key,
+    ...(hotkey ? { hotkey } : {}),
+    ...(isDim ? { dimColor: true } : {}),
+    onPress,
+  })
+}
+
 /**
  * Cells of room a control with a `reserve` keeps: its widest label, or its
  * loader if that is wider. 0 for a control that keeps none.
  */
-export function reservedCells({ label, plain, hotkey, reserve }: ActionButtonProps): number {
+function reservedCells({ label, plain, hotkey, reserve }: ActionButtonProps): number {
   if (!reserve) return 0
 
   // Desktop draws a hotkey's keycap badge beside the label: about two cells.

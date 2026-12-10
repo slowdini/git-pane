@@ -176,9 +176,6 @@ for (const surface of ['desktop', 'terminal'] as const) {
       }
 
       expect(atRest.map(([key]) => key)).toEqual([
-        'room:fetch:/w/app',
-        'room:pull:/w/app',
-        'room:push:/w/app',
         'room:unstage-all:/w/app',
         'room:stash-pop:/w/app',
         'room:stash:/w/app',
@@ -240,13 +237,14 @@ const LOADERS: Loader[] = [
     name: 'Fetch',
     start: ui => ui.press({ key: 'fetch:/w/app' }),
     loader: 'busy:fetch:/w/app',
-    props: { kind: 'button', label: 'Fetching' },
+    // At 60 columns the slots are 19, 19 and 20 cells; less `[ ` and ` ]`.
+    props: { kind: 'button', label: 'Fetching', cells: 15 },
   },
   {
     name: 'Push',
     start: ui => ui.press({ key: 'push:/w/app' }),
     loader: 'busy:push:/w/app',
-    props: { kind: 'button', label: 'Pushing' },
+    props: { kind: 'button', label: 'Pushing', cells: 16 },
   },
   {
     name: 'staging a file',
@@ -453,13 +451,13 @@ for (const surface of ['desktop', 'terminal'] as const) {
     const pulling = ui.press({ key: 'pull:/w/app' })
     await fake.clock.settle()
 
-    expect(await ui.find({ type: 'Text', text: /Pulling/ })).toBeUndefined()
+    expect(JSON.stringify(await ui.find({ key: 'status:/w/app' }))).not.toContain('Pulling')
     expect((await ui.find({ key: 'fetch:/w/app' }))?.props.dimColor).toBeFalsy()
     expect((await ui.find({ key: 'push:/w/app' }))?.props.dimColor).toBeFalsy()
 
     await fake.clock.advance(250)
 
-    expect(await ui.find({ type: 'Text', text: /Pulling/ })).toBeUndefined()
+    expect(JSON.stringify(await ui.find({ key: 'status:/w/app' }))).not.toContain('Pulling')
     expect((await ui.find({ key: 'fetch:/w/app' }))?.props.dimColor).toBe(true)
     expect((await ui.find({ key: 'push:/w/app' }))?.props.dimColor).toBe(true)
 

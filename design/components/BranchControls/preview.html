@@ -3,27 +3,32 @@
 <head><meta charset="utf-8">
 <link rel="stylesheet" href="../../tokens.css">
 <link rel="stylesheet" href="../bundle.css">
-<script src="../../preview.js"></script><title>BranchControls preview</title></head>
+<script src="../../preview.js"></script><title>BranchControls preview</title>
+<style>
+.gp-d .gp-field > *, .gp-d .gp-between > .gp-row > * { white-space: nowrap; }
+.gp-t .gp-between { gap: 1ch; }
+</style>
+</head>
 <body>
 <div class="gp-pair">
 <section class="gp-panel"><p class="gp-tag">Desktop</p><div class="gp-d">
-<div class="gp-row gp-between"><div class="gp-field"><span class="gp-label">Branch</span><span class="gp-box">feature-x <span class="gp-meta">⌄</span></span></div><span class="gp-plain">+ New · Delete</span></div>
-<div class="gp-zone gp-row"><div class="gp-field gp-grow"><span class="gp-label">New branch</span><span class="gp-input">branch name</span><span class="gp-btn">Create</span></div><span class="gp-plain">Cancel</span></div>
-<div class="gp-zone gp-row gp-between"><div class="gp-field"><span class="gp-label">Delete</span><span class="gp-box">feature-x · current · merged <span class="gp-meta">⌄</span></span></div><span class="gp-row"><span class="gp-plain full">Delete</span><span class="gp-plain">Cancel</span></span></div>
-<div class="gp-zone gp-row gp-between"><div class="gp-field"><span class="gp-label">Delete</span><span class="gp-box">old-spike <span class="gp-meta">⌄</span></span></div><span class="gp-row"><span class="gp-warn">Not merged into dev</span><span class="gp-plain full">Delete</span><span class="gp-plain">Cancel</span></span></div>
-</div><p class="gp-note">Rows: normal, + New, delete mode, the question for an unmerged pick. Same height.</p></section>
+<div class="gp-row gp-between"><div class="gp-field"><svg class="gp-mark" viewBox="-30 0 540 540" fill="currentColor" role="img" aria-label="Branch"><rect x="50" y="0" width="60" height="380"/><rect x="0" y="380" width="160" height="160"/><rect x="320" y="15" width="160" height="160"/><rect x="370" y="175" width="60" height="147"/><rect x="110" y="262" width="320" height="60"/></svg><span class="gp-b">git-pane</span><span class="gp-meta">/</span><span class="gp-box">feature-x <span class="gp-meta">⌄</span></span></div><span class="gp-plain">+ New · Delete</span></div>
+<div class="gp-zone gp-row"><div class="gp-field gp-grow"><svg class="gp-mark" viewBox="-30 0 540 540" fill="currentColor" role="img" aria-label="Branch"><rect x="50" y="0" width="60" height="380"/><rect x="0" y="380" width="160" height="160"/><rect x="320" y="15" width="160" height="160"/><rect x="370" y="175" width="60" height="147"/><rect x="110" y="262" width="320" height="60"/></svg><span class="gp-b">git-pane</span><span class="gp-meta">/</span><span class="gp-label">New branch</span><span class="gp-input">branch name</span><span class="gp-btn">Create</span></div><span class="gp-plain">Cancel</span></div>
+<div class="gp-zone gp-row gp-between"><div class="gp-field"><svg class="gp-mark" viewBox="-30 0 540 540" fill="currentColor" role="img" aria-label="Branch"><rect x="50" y="0" width="60" height="380"/><rect x="0" y="380" width="160" height="160"/><rect x="320" y="15" width="160" height="160"/><rect x="370" y="175" width="60" height="147"/><rect x="110" y="262" width="320" height="60"/></svg><span class="gp-b">git-pane</span><span class="gp-meta">/</span><span class="gp-label">Delete</span><span class="gp-box">feature-x · merged <span class="gp-meta">⌄</span></span></div><span class="gp-row"><span class="gp-plain full">Delete</span><span class="gp-plain">Cancel</span></span></div>
+<div class="gp-zone gp-row gp-between"><div class="gp-field"><svg class="gp-mark" viewBox="-30 0 540 540" fill="currentColor" role="img" aria-label="Branch"><rect x="50" y="0" width="60" height="380"/><rect x="0" y="380" width="160" height="160"/><rect x="320" y="15" width="160" height="160"/><rect x="370" y="175" width="60" height="147"/><rect x="110" y="262" width="320" height="60"/></svg><span class="gp-b">git-pane</span><span class="gp-meta">/</span><span class="gp-label">Delete</span><span class="gp-box">old-spike <span class="gp-meta">⌄</span></span></div><span class="gp-row"><span class="gp-warn">Not merged into dev</span><span class="gp-plain full">Delete</span><span class="gp-plain">Cancel</span></span></div>
+</div><p class="gp-note">Rows: normal, + New, delete mode, the question for an unmerged pick. Same height; the mark, repo and slash hold their place.</p></section>
 <section class="gp-panel"><p class="gp-tag">Terminal</p><div class="gp-t">
-<div class="gp-row gp-between"><span>Branch: feature-x ▾</span><span class="gp-meta">+ New · Delete</span></div>
+<div class="gp-row gp-between"><span><span class="gp-b">git-pane</span> <span class="gp-meta">/</span> feature-x ▾</span><span class="gp-meta">+ New · Delete</span></div>
 <span> </span>
-<div class="gp-row gp-between"><span>New branch: <span class="gp-meta">branch name</span></span><span class="gp-meta">Cancel</span></div>
+<div class="gp-row gp-between"><span><span class="gp-b">git-pane</span> <span class="gp-meta">/</span> New branch: <span class="gp-meta">branch name</span></span><span class="gp-meta">Cancel</span></div>
 <span> </span>
-<div class="gp-row gp-between"><span>Delete: feature-x · current · merged ▾</span><span>Delete <span class="gp-meta">Cancel</span></span></div>
+<div class="gp-row gp-between"><span><span class="gp-b">git-pane</span> <span class="gp-meta">/</span> Delete: feature-x · merged ▾</span><span>Delete <span class="gp-meta">Cancel</span></span></div>
 <span> </span>
-<div class="gp-row gp-between"><span>Delete: old-spike ▾</span><span><span class="gp-warn">Not merged into dev</span> Delete <span class="gp-meta">Cancel</span></span></div>
+<div class="gp-row gp-between"><span><span class="gp-b">git-pane</span> <span class="gp-meta">/</span> Delete: old-spike ▾</span><span><span class="gp-warn">Not merged</span> Delete <span class="gp-meta">Cancel</span></span></div>
 <span> </span>
-<span class="gp-meta">Narrow:</span>
+<span class="gp-meta">Narrow, the question takes the whole row:</span>
 <div class="gp-row gp-between"><span>old-spike ▾</span><span><span class="gp-warn">Unmerged</span> Delete <span class="gp-meta">Cancel</span></span></div>
-</div><p class="gp-note">Delete mode's options, in order: Merged, not on remote (2); feature-x · current · merged; old-spike.</p></section>
+</div><p class="gp-note">No mark on the terminal. The question's words are cut to the room the row has (`Not merged into dev`). Delete mode's options, in order: Merged, not on remote (2); feature-x · merged; old-spike.</p></section>
 </div>
 </body>
 </html>

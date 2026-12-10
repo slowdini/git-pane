@@ -5,8 +5,6 @@
 // Files, and the surface scrolls the whole body.
 import type { EngineInterface } from 'claude-code'
 
-import type { ActionButtonProps } from './busy'
-import { reservedCells } from './busy'
 import { fileBandRows, fixedRows, listWindow } from './layout'
 import type { DrawnList } from './scroll'
 import type { ListRow } from './sections'
@@ -17,35 +15,26 @@ import type { Ctx } from './view'
 const RULE = '─'
 
 export type FrameProps = {
-  /** The Branch band's zones: the header, then the action bar. */
+  /** The Branch band's zones: the header. */
   branch: JSX.Element[]
-  /** The Commit band's zones: the commit field, then the status line. */
+  /** The Commit band's zones: the sync bar, the commit field, then the status line. */
   commit: JSX.Element[]
   /** The file list, a row to each entry. */
   rows: ListRow[]
   /** The first row of the list a framed pane shows, before it is clamped. */
   offset: number
-  /** Whether the header leads with the repo picker, not the heading. */
-  hasPicker: boolean
-  /** The sync buttons, whose rooms decide how the action bar wraps. */
-  actions: ActionButtonProps[]
 }
 
 /** The bands in their frame, and the list a framed pane scrolls itself: null when stacked. */
 export function paneFrame(
   $: EngineInterface,
   ctx: Ctx,
-  { branch, commit, rows, offset, hasPicker, actions }: FrameProps,
+  { branch, commit, rows, offset }: FrameProps,
 ): { tree: JSX.Element; list: DrawnList | null } {
   const { e, repo } = ctx
   const { Box } = $.ui.resolve(e)
   const root = repo.root
-  const fixed = fixedRows({
-    surface: e.surface,
-    columns: ctx.columns,
-    hasPicker,
-    actionCells: actions.map(reservedCells),
-  })
+  const fixed = fixedRows({ surface: e.surface, columns: ctx.columns })
   const bodyRows = e.props.scroll.bodyRows
   const bandRows = fileBandRows(e.props.placement, bodyRows, fixed)
   const view =

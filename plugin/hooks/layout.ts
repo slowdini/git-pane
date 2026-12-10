@@ -1,8 +1,8 @@
-// How the pane fits the room it is given. Across: narrow drops Select labels,
-// wraps rows of controls and hides file directories; wide keeps the PR summary
-// on the link's row. Down: a dock with room pins the Branch band to its top
-// and the Commit band to its bottom edge, and cuts the file list to the rows
-// between them.
+// How the pane fits the room it is given. Across: the sync bar splits its row
+// into three slots, or stacks where a third can't hold a button; narrow hides
+// file directories; wide keeps the PR summary on the link's row. Down: a dock
+// with room pins the Branch band to its top and the Commit band to its bottom
+// edge, and cuts the file list to the rows between them.
 
 /**
  * What a line holds when its zone has nothing to say, so the line keeps its
@@ -16,16 +16,6 @@ export type Tier = 'narrow' | 'regular' | 'wide'
 /** narrow below 36 columns, regular to 59, wide from 60. */
 export function widthTier(columns: number): Tier {
   return columns < 36 ? 'narrow' : columns < 60 ? 'regular' : 'wide'
-}
-
-/** A Select's label, dropped at narrow so the value keeps the room. */
-export function labelled(tier: Tier, label: string) {
-  return tier === 'narrow' ? {} : { label }
-}
-
-/** Wrapping for a row of controls, at narrow only. */
-export function wrapping(tier: Tier) {
-  return tier === 'narrow' ? { flexWrap: 'wrap' as const } : {}
 }
 
 /**
@@ -66,28 +56,94 @@ export function selectCells(label: string | undefined, value: string): number {
   return (label ? [...label].length + 2 : 0) + [...value].length + 2
 }
 
-/** The fewest rows the Files band may get in the framed form (`frame-min-file-rows`). */
-const FRAME_MIN_FILE_ROWS = 8
+/** Cells a string takes on the terminal: one a character. */
+export function cells(text: string): number {
+  return [...text].length
+}
 
 /**
- * Lines a wrapping row of controls takes: each control `cells` wide, `gap`
- * cells between two on a line, in a row `columns` wide.
+ * `text` centered in `cells` with no-break spaces, which the terminal keeps:
+ * a sync bar button's label, so its brackets span its slot. (The spinner, a
+ * surface module of its own, pads its loader the same way.)
  */
-export function wrappedLines(cells: readonly number[], columns: number, gap = 1): number {
-  let lines = 1
-  let used = 0
+export function centered(text: string, width: number): string {
+  const room = width - cells(text)
 
-  for (const width of cells) {
-    if (used > 0 && used + gap + width > columns) {
-      lines += 1
-      used = width
-    } else {
-      used += (used > 0 ? gap : 0) + width
-    }
-  }
+  if (room <= 0) return text
 
-  return lines
+  const left = Math.floor(room / 2)
+
+  return BLANK.repeat(left) + text + BLANK.repeat(room - left)
 }
+
+/** The first of a label's `forms` that fits `room` cells, longest first; else the last. */
+export function fitLabel(forms: readonly string[], room: number): string {
+  return forms.find(form => cells(form) <= room) ?? forms.at(-1) ?? ''
+}
+
+/**
+ * Cells a sync bar button takes beyond its label. The terminal's `[ ` and
+ * ` ]`. Elsewhere, an estimate of the button's padding, and of the keycap
+ * badge desktop draws for a `hotkey`.
+ */
+export function barChrome(surface: string, hasBadge: boolean): number {
+  return surface === 'terminal' ? 4 : 4 + (hasBadge ? 3 : 0)
+}
+
+/** The narrowest a sync button's label gets at rest: `Publish` has no shorter form. */
+const BAR_LABEL_CELLS = cells('Publish')
+
+/** The sync bar across `columns`: three slots in a row, or a column of three. */
+export type BarSlots = {
+  /** A column of full-width buttons, where a third can't hold one. */
+  isStacked: boolean
+  /** Each button's slot, in cells: on the terminal they add up to the row, less its two gaps. */
+  slots: [number, number, number]
+}
+
+/**
+ * The sync bar's slots: thirds of the row, less the two gaps between them,
+ * while a third holds a button's narrowest label with its chrome; else a
+ * column, each button as wide as the pane. On the terminal the thirds are
+ * exact, the spare cells going to the last slots; elsewhere each is an
+ * estimate, and the surface shares out the row.
+ */
+export function barSlots(surface: string, columns: number): BarSlots {
+  const room = columns - 2
+  const third = Math.floor(room / 3)
+
+  if (third < BAR_LABEL_CELLS + barChrome(surface, true)) {
+    return { isStacked: true, slots: [columns, columns, columns] }
+  }
+  if (surface !== 'terminal') return { isStacked: false, slots: [third, third, third] }
+
+  const spare = room - third * 3
+
+  return {
+    isStacked: false,
+    slots: [third, third + (spare === 2 ? 1 : 0), third + (spare > 0 ? 1 : 0)],
+  }
+}
+
+/**
+ * How many cells the repo name and the branch name may take in the branch
+ * row's `room`: the repo its own length, up to a third or what the branch
+ * leaves if that is more, and the branch the rest. Each keeps a cell however
+ * little room there is.
+ */
+export function nameCells(
+  room: number,
+  repo: string,
+  branch: string,
+): { repo: number; branch: number } {
+  const share = Math.max(Math.floor(room / 3), room - cells(branch))
+  const repoCells = Math.max(Math.min(cells(repo), share), 1)
+
+  return { repo: repoCells, branch: Math.max(room - repoCells, 1) }
+}
+
+/** The fewest rows the Files band may get in the framed form (`frame-min-file-rows`). */
+const FRAME_MIN_FILE_ROWS = 8
 
 /** What the fixed bands' height depends on. */
 export type FixedInput = {
@@ -95,10 +151,6 @@ export type FixedInput = {
   surface: string
   /** `e.props.bodyColumns`. */
   columns: number
-  /** Whether the repo picker stands where one repository's name does: a control row for a line. */
-  hasPicker: boolean
-  /** The room each ActionBar button keeps, in cells, in order. */
-  actionCells: readonly number[]
 }
 
 /**
@@ -106,25 +158,24 @@ export type FixedInput = {
  * `e.props.scroll.bodyRows` counts. The Files band gets the rest.
  *
  * The terminal's are exact. Every other surface draws a control row about 1.4
- * lines tall and the commit field about 2.8, so a control row counts 2 and
- * the field 3: the count must never fall short, or the Commit band would be
- * pushed past the pane's bottom edge, where a count too high only leaves
- * blank rows under the file list.
+ * lines tall, the commit field about 2.8 and a sync button, a card, about
+ * 2.2, so a control row counts 2, the field 3 and a sync button 3: the count
+ * must never fall short, or the Commit band would be pushed past the pane's
+ * bottom edge, where a count too high only leaves blank rows under the file
+ * list.
  */
-export function fixedRows({ surface, columns, hasPicker, actionCells }: FixedInput): number {
-  const tier = widthTier(columns)
+export function fixedRows({ surface, columns }: FixedInput): number {
   const isExact = surface === 'terminal'
   const control = isExact ? 1 : 2
-  // The ActionBar wraps at narrow, its gap a blank row between two lines.
-  // Where widths aren't cells, every button may take a line of its own.
-  const lines =
-    tier !== 'narrow' ? 1 : isExact ? wrappedLines(actionCells, columns) : actionCells.length
-  const actions = lines * control + (lines - 1)
-  const pr = tier === 'wide' ? 1 : 2
-  // The picker or heading, the branch row, the sync line, the PR slot, a gap, the ActionBar.
-  const branch = (hasPicker ? control : 1) + control + 1 + pr + 1 + actions
-  // The field, the line under it, a gap, the StatusLine.
-  const commit = (isExact ? 2 : 3) + 1 + 1 + 1
+  const pr = widthTier(columns) === 'wide' ? 1 : 2
+  // The branch row, the sync line, the PR slot.
+  const branch = control + 1 + pr
+  // Stacked, the gap between two buttons is `xs`: no row on the terminal, a
+  // few pixels elsewhere, which a sync button's count of 3 already covers.
+  const button = isExact ? 1 : 3
+  const bar = (barSlots(surface, columns).isStacked ? 3 : 1) * button
+  // The bar, a gap, the field, the line under it, a gap, the StatusLine.
+  const commit = bar + 1 + (isExact ? 2 : 3) + 1 + 1 + 1
 
   return branch + 2 + commit
 }
