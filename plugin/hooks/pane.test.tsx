@@ -197,11 +197,12 @@ test('file rows put the name first, then the directory, both styled parts outsid
   await $.command.run(RUN)
   const ui = await mount($, 'desktop')
 
-  // Desktop drops color and dim inside a Button, so the button holds the
-  // check and the name, and the dim directory follows it.
+  // Desktop drops color and dim inside a Button, so the buttons hold the check
+  // and the name, one each, and the dim directory follows them.
   expect((await ui.find({ key: 'file:/w/app:src/edited.ts' }))?.text).toBe('☐ edited.ts  src/')
-  expect((await ui.find({ key: 'stage:/w/app:src/edited.ts' }))?.text).toBe('☐ edited.ts')
-  expect((await ui.find({ key: 'unstage:/w/app:src/staged.ts' }))?.text).toBe('☑ staged.ts')
+  expect((await ui.find({ key: 'stage:/w/app:src/edited.ts' }))?.text).toBe('☐')
+  expect((await ui.find({ key: 'open:/w/app:src/edited.ts' }))?.text).toBe(' edited.ts')
+  expect((await ui.find({ key: 'unstage:/w/app:src/staged.ts' }))?.text).toBe('☑')
   expect((await ui.find({ type: 'Text', text: /^ {2}src\/$/ }))?.props.dimColor).toBe(true)
   expect((await ui.find({ type: 'Text', text: /^M$/ }))?.props.color).toBe('warning')
   expect((await ui.find({ type: 'Text', text: /^\?$/ }))?.props.color).toBe('success')

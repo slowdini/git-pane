@@ -57,6 +57,19 @@ export type FakeWorld = {
   /** When set, every `git status` waits for it: a test looks at the pane while a repository is read. */
   statusGate?: Promise<void>
   store?: Record<string, unknown>
+  /**
+   * The desktop app's pane controls, its `ccd_view` server. Absent, as on the
+   * terminal, `$.mcp.call` to it fails.
+   */
+  view?: FakeView
+}
+
+/** How the desktop app answers `show_pane` and `get_layout`. */
+export type FakeView = {
+  /** Where a pane `show_pane` opens lands: in front, or in a tab behind the git pane. */
+  lands: 'front' | 'behind'
+  /** When set, `show_pane` reports a failure with this text. */
+  fails?: string
 }
 
 export type Machine = {
@@ -80,6 +93,8 @@ export type Machine = {
   toasts: { text: string; timeoutMs?: number }[]
   /** Every move the mod left to the surface's own window, in rows, in order. */
   scrolls: number[]
+  /** Every `$.mcp.call` the mod made, in order. */
+  mcp: { server: string; tool: string; args: Record<string, unknown> }[]
 }
 
 const ok = (stdout: string) => ({
@@ -240,6 +255,7 @@ export function machine(on: On, world: FakeWorld): Machine {
   const toasts: { text: string; timeoutMs?: number }[] = []
   const commandsAtOpen: number[] = []
   const scrolls: number[] = []
+  const mcp: Machine['mcp'] = []
 
   const clock = mock.clock(on)
   const store = new Map(Object.entries(world.store ?? {}))
@@ -315,7 +331,59 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
   })
 
-  return { commands, bash, opened, closed, titles, commandsAtOpen, store, clock, toasts, scrolls }
+  on('mcp.call', (_, e) => {
+    mcp.push({ server: e.server, tool: e.tool, args: e.args })
+
+    return { value: answerView(world.view, e.server, e.tool, mcp) }
+  })
+
+  return {
+    commands,
+    bash,
+    opened,
+    closed,
+    titles,
+    commandsAtOpen,
+    store,
+    clock,
+    toasts,
+    scrolls,
+    mcp,
+  }
+}
+
+/**
+ * Answers a call to the desktop app's `ccd_view` as the app does: `get_layout`
+ * lists the git pane's tab and the tab of the last pane shown, and only one of
+ * them is in front.
+ */
+function answerView(
+  view: FakeView | undefined,
+  server: string,
+  tool: string,
+  calls: Machine['mcp'],
+) {
+  if (!view || server !== 'ccd_view') {
+    throw new Error(`$.mcp.call: no connected MCP tool "${tool}" on a server named "${server}"`)
+  }
+
+  const text = (value: string) => ({ content: [{ type: 'text', text: value }], isError: false })
+
+  if (tool === 'show_pane') {
+    if (view.fails) return { ...text(view.fails), isError: true }
+
+    return text(view.lands === 'front' ? 'Showing the pane.' : 'Open as a tab behind another.')
+  }
+
+  const last = calls.findLast(call => call.tool === 'show_pane')
+  const pane = last?.args.pane
+  const isFront = view.lands === 'front'
+  const tabs = [
+    { pane: 'other', shown: !(pane && isFront) },
+    ...(pane ? [{ pane, shown: isFront }] : []),
+  ]
+
+  return text(JSON.stringify({ views: [{ placement: 'primary' }], tabs }))
 }
 
 export const HASH = 'a'.repeat(40)

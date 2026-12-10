@@ -10,6 +10,7 @@ import type { EngineInterface, SelectOption } from 'claude-code'
 import type { GitPaneBranch, GitPaneRepo } from '../types'
 import { deleteOptions } from './branches'
 import { actionButton, loaderCells } from './busy'
+import { confirmButtons, confirmCells } from './inline-confirm'
 import { buttonCells, cells, fitLabel, fitParts, nameCells } from './layout'
 import {
   closeDeleteBranch,
@@ -23,7 +24,6 @@ import {
   switchBranch,
 } from './ops'
 import { basename } from './repos'
-import { confirmButtons, confirmCells } from './sections'
 import { getDraft, setDraft } from './state'
 import type { Ctx } from './view'
 
