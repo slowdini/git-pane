@@ -6,8 +6,8 @@
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --space-0: 0;
   --space-col: 9px;
-  --space-row: 12px;
-  --space-stack: 6px;
+  --space-row: 10px;
+  --space-min: 8px;
   --spinner-interval: 80ms;
   --busy-delay: 250ms;
   --ref-surface: #181818;

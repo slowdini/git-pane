@@ -59,14 +59,14 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
-test('the terminal is framed from 20 rows at wide, and desktop from 24', async ($, on) => {
+test('the terminal is framed from 20 rows at wide, and desktop from 27', async ($, on) => {
   await open($, on, SHORT)
 
   for (const [surface, bodyRows, isFramed] of [
     ['terminal', 20, true],
     ['terminal', 19, false],
-    ['desktop', 24, true],
-    ['desktop', 23, false],
+    ['desktop', 27, true],
+    ['desktop', 26, false],
   ] as const) {
     const ui = await mount($, surface, { bodyRows })
     const height = (await ui.find({ key: 'frame:/w/app' }))?.props.height
@@ -132,7 +132,7 @@ test('on the terminal a Rule is one row of ─ across the pane, in subtle', asyn
   await ui.unmount()
 })
 
-test('on desktop a Rule is a hairline in the middle of a one-row Box', async ($, on) => {
+test('on desktop a Rule is a hairline in the middle of a Box 1.5 rows tall', async ($, on) => {
   await open($, on, SHORT)
   const ui = await mount($, 'desktop')
 
@@ -142,7 +142,7 @@ test('on desktop a Rule is a hairline in the middle of a one-row Box', async ($,
 
     expect(rule?.props).toEqual(
       expect.objectContaining({
-        height: 1,
+        height: 1.5,
         flexDirection: 'column',
         justifyContent: 'center',
         flexShrink: 0,

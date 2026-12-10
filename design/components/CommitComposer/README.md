@@ -5,7 +5,7 @@ The commit message field and the one line under it. The commit is the pane's mai
 **Provide**: the message draft (from `$.state`, so a redraw keeps the typing), the staged count, the surface, whether a question waits, and the commit handler.
 
 - Every surface: `<Input key="message:<root>" placeholder="Commit message" rows={2} submitLabel="Commit" />` with no label. Enter commits.
-- Under it, always one line:
+- Under it, `space-min` away (`gap="xs"` on `composer:<root>`), always one line:
   - **Nothing staged**: dim `Stage files to commit`, on both surfaces.
   - **Desktop, something staged**: dim `3 files staged`. The Input draws its own visible **Commit** button beside the field, so a second button would duplicate it.
   - **Terminal and any other surface, something staged**: `<Button variant="primary" hotkey="c" label="Commit 3 files" />`. The field is one dim line with no frame and shows its submit hint only while focused, so the button is how you see the action. On the terminal it's one row, the same as the hint it replaces.

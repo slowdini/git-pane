@@ -6,7 +6,7 @@ import type { On, RenderSurface } from 'claude-code'
 import type { FoundElement, TestBody } from 'claude-code/testing'
 import type { FakeWorld } from './fake-machine'
 import { branchRecords, changed, machine } from './fake-machine'
-import { fixedRows } from './layout'
+import { fixedRows, RULE_ROWS } from './layout'
 
 export const RUN = {
   command: 'git-pane',
@@ -171,3 +171,9 @@ export async function heights(ui: Ui, columns: number) {
 
 /** The rows the fixed bands and the Rules take on the terminal, at this width. */
 export const fixedAt = (columns: number) => fixedRows({ surface: 'terminal', columns })
+
+/** The rows the Branch and Commit bands take on the terminal, at this width: `fixedAt` less the Rules. */
+export const bandsAt = (columns: number) => fixedAt(columns) - 2
+
+/** How tall the two Rules stand: `RULE_ROWS` each on desktop, a row each elsewhere. */
+export const rulesOn = (surface: RenderSurface) => (surface === 'desktop' ? 2 * RULE_ROWS : 2)

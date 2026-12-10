@@ -26,7 +26,7 @@ export function syncBar($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
   return (
     <Box
       key={`actions:${root}`}
-      // `xs`: no row between two stacked buttons on the terminal, a few pixels elsewhere.
+      // space-min, `xs`: no row between two stacked buttons on the terminal, a few pixels elsewhere.
       {...(isStacked ? { flexDirection: 'column' as const, gap: 'xs' as const } : { gap: 1 })}
     >
       {actions.map(action => (

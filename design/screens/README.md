@@ -36,7 +36,7 @@ When the sections hold more rows than the Files band has, the list scrolls insid
 
 Probed on the terminal on 2026-12-09, with the ActionBar in the Commit band: stacked at 19 rows, framed at 20. Not probed on desktop.
 
-A dock without room for 8 rows of files under the two fixed bands draws the stacked form: Branch, Commit, Files, in that order, with the same Rules. Nothing is pinned, and the surface's own window scrolls the whole body. The commit field sits above the files there, so a long list never pushes it out of reach. At wide on the terminal that's a dock under 20 rows, and on desktop one under 24.
+A dock without room for 8 rows of files under the two fixed bands draws the stacked form: Branch, Commit, Files, in that order, with the same Rules. Nothing is pinned, and the surface's own window scrolls the whole body. The commit field sits above the files there, so a long list never pushes it out of reach. At wide on the terminal that's a dock under 20 rows, and on desktop one under 27.
 
 ## Loading
 

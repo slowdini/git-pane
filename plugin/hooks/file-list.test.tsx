@@ -66,9 +66,10 @@ test('desktop counts its fixed bands high, so it draws fewer rows in the same do
   await open($, on, LONG)
   const ui = await mount($, 'desktop')
 
-  // 40 rows less 16: 24, where the terminal has 28.
-  expect(await listRows(ui)).toHaveLength(23)
-  expect(label(await ui.find({ key: 'more-below:/w/app' }))).toBe('+12 more below')
+  // 40 rows less 19: 21, where the terminal has 28. The gap between the
+  // sections is a row of the band, drawn by its own gap.
+  expect(await listRows(ui)).toHaveLength(20)
+  expect(label(await ui.find({ key: 'more-below:/w/app' }))).toBe('+15 more below')
   await ui.unmount()
 })
 
