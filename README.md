@@ -18,7 +18,8 @@ In a docked pane with enough height, the branch stays at the top and the commit 
 
 And from the pane you can:
 
-- Stage or unstage a file by pressing its row, or use **Stage all** / **Unstage all**
+- Stage or unstage a file by pressing its check (in the terminal, its name too), or use **Stage all** / **Unstage all**
+- In the desktop app, open a file by pressing its name: a file in the session's own folder opens in **Changes**, scrolled to its changes, and a file in another repository or worktree opens in **Files**
 - Write a message and commit
 - Switch to another branch, or create one with **+ New**
 - Delete a branch with **Delete** beside **+ New**: pick the branch, then press **Delete**. A branch merged into the default branch goes at once; any other asks first. Deleting the branch you're on switches to the default branch first, and isn't allowed while you have uncommitted changes. **Merged, not on remote** deletes every merged branch whose remote branch is gone or that was never pushed.
@@ -69,6 +70,8 @@ Run `/git-pane` to open the pane. In the desktop app you can also click **git** 
 If you leave the pane open, it opens again in your next session. Close it to stop that. In the desktop app, close it with **git**: the X on the side panel's **Plugin** tab doesn't close plugin panes, and the pane comes back at the end of the tabs.
 
 The desktop app labels the pane's tab **Plugin**, with its generic plugin icon, as it does for every plugin pane.
+
+In the desktop app, move the pane out of the side panel where **Changes** and **Files** open. The app opens those panes behind the tab you're using, so while the git pane shares that panel, a file you open lands in a tab behind it, and a toast says so. With the pane elsewhere, **Changes** comes forward beside it.
 
 The pane refreshes every few seconds while it's open, after Claude edits files or runs commands, and after each action you take in it. Pull request details refresh once a minute and after each push.
 

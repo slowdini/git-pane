@@ -260,7 +260,10 @@ export interface FileRowProps {
   /** Its own stage, unstage or discard shows the frame in the check's or `✕`'s cell; any other dims the row. */
   busy?: Busy
   tier: Tier
+  /** The check's press: stage or unstage. On the terminal, the whole left Button's. */
   onPress(): void
+  /** Desktop only: the name's press, which opens the file in the app's Changes or Files pane. */
+  onOpen?(): void
   onDiscard?(): void
 }
 

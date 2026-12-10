@@ -26,7 +26,7 @@ Read the design system before changing how the pane looks or is laid out. That i
 
 - zones, controls, colors, spacing, glyphs and width tiers in `plugin/hooks/view.tsx`
 - the bands, the Rules and the framed and stacked forms in `plugin/hooks/frame.tsx`
-- file sections in `plugin/hooks/sections.tsx`
+- file sections in `plugin/hooks/sections.tsx`, and the file row in `plugin/hooks/file-row.tsx`
 - the branch row in `plugin/hooks/branch-row.tsx`
 - the PR slot in `plugin/hooks/pr-row.tsx`
 - the sync bar in `plugin/hooks/sync-bar.tsx`
