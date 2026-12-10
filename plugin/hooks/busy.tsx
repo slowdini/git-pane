@@ -7,6 +7,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { GitPaneBusy } from '../types'
 import { barChrome, buttonCells, cells, centered, fitLabel } from './layout'
+import { raiseNotice } from './notice'
 import { stillDoing } from './ops'
 import type { SpinnerProps } from './spinner'
 import type { Ctx } from './view'
@@ -43,7 +44,11 @@ export function loader($: EngineInterface, ctx: Ctx, control: string, props: Spi
   }
 
   const { Button, Text } = elements
-  const onPress = () => $.ui.toast(stillDoing(ctx.busy?.doing ?? props.label))
+  const onPress = () =>
+    raiseNotice($, ctx.repo.root, {
+      kind: 'note',
+      text: stillDoing(ctx.busy?.doing ?? props.label),
+    })
 
   if (props.kind === 'line') return <Text color="suggestion">{`${STILL} ${props.label}`}</Text>
   if (props.kind === 'row') {
@@ -196,7 +201,8 @@ function slotButton(
 
     return filled(words ? `${STILL} ${words}` : STILL, {
       key: `${LOADER}${key}`,
-      onPress: () => $.ui.toast(stillDoing(running.doing)),
+      onPress: () =>
+        raiseNotice($, ctx.repo.root, { kind: 'note', text: stillDoing(running.doing) }),
     })
   }
 

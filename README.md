@@ -11,8 +11,8 @@ The pane shows one repository at a time. When the session has more than one, or 
 It has three parts, with a line between each two:
 
 1. **The branch.** The repository, its branch, how far it is ahead of or behind its upstream, and the branch's pull request with its state, CI checks and review, or a **+ Create PR** button. Under those, **Fetch**, **Pull** and **Push** (or **Publish** for a branch with no upstream yet).
-2. **The files.** Conflicts, staged files and changed files, each file with its status letter.
-3. **The commit.** The commit message field, then one status line: what just worked, or what failed.
+2. **The files.** Conflicts, staged files and changed files, each file with its status letter. A card over the end of the list says what an action did: a success leaves after a few seconds, and an error stays until you press its **✕**.
+3. **The commit.** The commit message field.
 
 In a docked pane with enough height, the branch stays at the top and the commit at the bottom edge, and the file list scrolls between them. When the list is longer than its space, **+n more below** and **+n more above** rows say how many files are out of view; press one to move a page, or use the wheel. Above the terminal's prompt, and in a dock too short for that, the commit comes before the files and the whole pane scrolls.
 
@@ -71,7 +71,7 @@ If you leave the pane open, it opens again in your next session. Close it to sto
 
 The desktop app labels the pane's tab **Plugin**, with its generic plugin icon, as it does for every plugin pane.
 
-In the desktop app, move the pane out of the side panel where **Changes** and **Files** open. The app opens those panes behind the tab you're using, so while the git pane shares that panel, a file you open lands in a tab behind it, and a toast says so. With the pane elsewhere, **Changes** comes forward beside it.
+In the desktop app, move the pane out of the side panel where **Changes** and **Files** open. The app opens those panes behind the tab you're using, so while the git pane shares that panel, a file you open lands in a tab behind it, and a card in the pane says so. With the pane elsewhere, **Changes** comes forward beside it.
 
 The pane refreshes every few seconds while it's open, after Claude edits files or runs commands, and after each action you take in it. Pull request details refresh once a minute and after each push.
 

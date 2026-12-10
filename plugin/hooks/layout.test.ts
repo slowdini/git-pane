@@ -35,15 +35,15 @@ test('on a graphical surface a slot also keeps room for the keycap badge', () =>
 test('on the terminal the fixed bands take whole rows, by width', () => {
   const rows = (columns: number) => fixedRows({ surface: 'terminal', columns })
 
-  // Branch 3, the two Rules, and Commit 7: the bar, a gap, the field's two
-  // rows, the line under it, a gap and the StatusLine.
-  expect(rows(66)).toBe(12)
+  // Branch 3, the two Rules, and Commit 5: the bar, a gap, the field's two
+  // rows and the line under it.
+  expect(rows(66)).toBe(10)
   // The PR slot is two lines below wide.
-  expect(rows(48)).toBe(13)
+  expect(rows(48)).toBe(11)
   // At narrow the branch row's actions take a line of their own.
-  expect(rows(35)).toBe(14)
+  expect(rows(35)).toBe(12)
   // The bar stacks: three rows.
-  expect(rows(34)).toBe(16)
+  expect(rows(34)).toBe(14)
 })
 
 test('on a graphical surface the fixed bands are counted high', () => {
@@ -52,16 +52,16 @@ test('on a graphical surface the fixed bands are counted high', () => {
   // A control row counts 2, the commit field 3, and the bar 3: a card button
   // stands a little over two lines. Each Rule is 1.5 rows, so the two count 3;
   // the header's two space-min gaps count 1, and the one under the field 1.
-  expect(rows('desktop', 74)).toBe(19)
-  expect(rows('desktop', 48)).toBe(20)
+  expect(rows('desktop', 74)).toBe(17)
+  expect(rows('desktop', 48)).toBe(18)
   // Stacked, the bar is three of them: 9.
-  expect(rows('desktop', 43)).toBe(26)
+  expect(rows('desktop', 43)).toBe(24)
   // At narrow the branch row's actions take a line of their own, a third
   // space-min gap above them: the header's three gaps count 2.
-  expect(rows('desktop', 35)).toBe(28)
-  expect(rows('desktop', 28)).toBe(28)
+  expect(rows('desktop', 35)).toBe(26)
+  expect(rows('desktop', 28)).toBe(26)
   // A surface nobody measured counts as desktop does, never low.
-  expect(rows('vscode', 74)).toBe(19)
+  expect(rows('vscode', 74)).toBe(17)
 })
 
 test('the repo name keeps a third of the branch row, or what the branch leaves; the branch the rest', () => {

@@ -49,11 +49,11 @@ export type TestEngine = Parameters<TestBody>[0]
 export type Ui = Awaited<ReturnType<typeof mount>>
 export type Placement = 'dock' | 'inline' | 'widget'
 
-/** A wide pane: on the terminal its fixed bands take 12 rows, so 40 rows leave the files 28. */
+/** A wide pane: on the terminal its fixed bands take 10 rows, so 38 rows leave the files 28. */
 export function mount(
   $: TestEngine,
   surface: RenderSurface,
-  { placement = 'dock', bodyRows = 40, bodyColumns = 66 }: Partial<Dock> = {},
+  { placement = 'dock', bodyRows = 38, bodyColumns = 66 }: Partial<Dock> = {},
 ) {
   return $.ui.mount({
     plugin: 'git-pane',
@@ -82,7 +82,7 @@ export async function open($: TestEngine, on: On, world: FakeWorld) {
 }
 
 /** A wheel tick over the pane, or a key that scrolls it: `by` rows. */
-export function wheel($: TestEngine, by: number, bodyRows = 40) {
+export function wheel($: TestEngine, by: number, bodyRows = 38) {
   return $.ui.scroll({
     component: 'Pane',
     requestId: 'git-pane',
@@ -134,7 +134,7 @@ export const label = (el: FoundElement | undefined) => el?.props.label
  * Rows an element takes on the terminal, in a pane `columns` wide. Every
  * Text, Button, Select and loader in the pane is one row, an Input its
  * `rows`; a column Box is its children and the gaps between them, and a row
- * Box its tallest child.
+ * Box its tallest child. A floating Box takes none.
  */
 export function rowsOf(node: unknown, columns: number): number {
   if (typeof node !== 'object' || node === null) return 0
@@ -145,7 +145,10 @@ export function rowsOf(node: unknown, columns: number): number {
   if (type !== 'Box') return 1
   if (typeof props.height === 'number') return props.height
 
-  const kids = children.filter(child => typeof child === 'object' && child !== null) as Drawn[]
+  // A Box drawn `position: "absolute"`, the notice card, takes no room among its siblings.
+  const kids = (
+    children.filter(child => typeof child === 'object' && child !== null) as Drawn[]
+  ).filter(kid => kid.props?.position !== 'absolute')
   const rows = kids.map(kid => rowsOf(kid, columns))
   const gap = typeof props.gap === 'number' ? props.gap : 0
 

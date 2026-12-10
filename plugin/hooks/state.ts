@@ -52,7 +52,7 @@ const notices = atom(
   { plugin: 'git-pane', key: 'notices' } as const,
   {},
   {
-    shape: 'notices-2',
+    shape: 'notices-3',
   },
 )
 const scroll = atom({ plugin: 'git-pane', key: 'scroll' } as const, {}, { shape: 'scroll-1' })
@@ -206,6 +206,14 @@ export function showBusy($: EngineInterface, root: string, control: string) {
 
 export function getNotices($: EngineInterface) {
   return read($, notices)
+}
+
+/** Rewrites every repository's notice at once, by root. */
+export function updateNotices(
+  $: EngineInterface,
+  change: (all: Record<string, GitPaneNotice>) => Record<string, GitPaneNotice>,
+) {
+  return update($, notices, change)
 }
 
 export function setNotice($: EngineInterface, root: string, notice: GitPaneNotice | null) {

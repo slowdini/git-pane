@@ -3,7 +3,7 @@
 // never redraws for them. It holds still while the window is in the
 // background, and draws a still `⋯` when the viewer asked for less motion.
 // Pressing it posts `{ busy: true }`, which the hooks module answers with a
-// `Still pulling` toast.
+// `Still pulling` note card.
 import type { ClientModule } from 'claude-code'
 
 /**

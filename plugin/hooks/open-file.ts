@@ -5,6 +5,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { GitPaneFile, GitPaneRepo } from '../types'
 import { toplevel } from './git'
+import { raiseNotice } from './notice'
 
 const VIEW = 'ccd_view'
 
@@ -18,7 +19,7 @@ const PANE_NAMES: Record<Pane, string> = { diff: 'Changes', file: 'Files' }
  * own working tree, the only one that pane shows; else in Files.
  *
  * The app opens a pane behind the tab in use, so while this pane shares the
- * side panel the file lands out of sight, and a toast says where it went.
+ * side panel the file lands out of sight, and a note card says where it went.
  */
 export async function openFile($: EngineInterface, repo: GitPaneRepo, file: GitPaneFile) {
   const path = `${repo.root}/${file.path}`
@@ -29,9 +30,12 @@ export async function openFile($: EngineInterface, repo: GitPaneRepo, file: GitP
   const result = await $.mcp.call(VIEW, 'show_pane', args).catch(() => null)
 
   if (!result || result.isError) {
-    $.ui.toast(`Couldn't open ${name}`)
+    await raiseNotice($, repo.root, { kind: 'error', text: `Couldn't open ${name}` })
   } else if (await isBehind($, pane)) {
-    $.ui.toast(`Opened in ${name}, in a tab behind this one`)
+    await raiseNotice($, repo.root, {
+      kind: 'note',
+      text: `Opened in ${name}, in a tab behind this one`,
+    })
   }
 }
 
