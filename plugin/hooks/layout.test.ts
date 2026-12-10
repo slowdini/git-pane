@@ -40,9 +40,10 @@ test('on the terminal the fixed bands take whole rows, by width', () => {
   expect(rows(66)).toBe(12)
   // The PR slot is two lines below wide.
   expect(rows(48)).toBe(13)
-  expect(rows(35)).toBe(13)
+  // At narrow the branch row's actions take a line of their own.
+  expect(rows(35)).toBe(14)
   // The bar stacks: three rows.
-  expect(rows(34)).toBe(15)
+  expect(rows(34)).toBe(16)
 })
 
 test('on a graphical surface the fixed bands are counted high', () => {
@@ -54,7 +55,9 @@ test('on a graphical surface the fixed bands are counted high', () => {
   expect(rows('desktop', 48)).toBe(17)
   // Stacked, the bar is three of them: 9.
   expect(rows('desktop', 43)).toBe(23)
-  expect(rows('desktop', 30)).toBe(23)
+  // At narrow the branch row's actions take a line of their own.
+  expect(rows('desktop', 35)).toBe(24)
+  expect(rows('desktop', 28)).toBe(24)
   // A surface nobody measured counts as desktop does, never low.
   expect(rows('vscode', 74)).toBe(16)
 })

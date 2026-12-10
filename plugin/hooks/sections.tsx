@@ -7,7 +7,7 @@
 import type { EngineInterface, ThemeKey } from 'claude-code'
 
 import type { GitPaneConfirm, GitPaneFile, GitPaneRepo, GitPaneStatus } from '../types'
-import { actionButton, busyFor, isOtherBusy, loader } from './busy'
+import { actionButton, busyFor, isOtherBusy, loader, loaderCells } from './busy'
 import { splitPath } from './git'
 import type { ListWindow } from './layout'
 import { BLANK, buttonCells, fitParts } from './layout'
@@ -54,6 +54,9 @@ const CODE_COLORS: Record<string, ThemeKey> = {
   R: 'suggestion',
   C: 'suggestion',
 }
+
+/** Cells the ` · ` between two of a section's actions takes. */
+const SEPARATOR_CELLS = 3
 
 /** What a discard costs, said beside its buttons where the row has room. */
 const DISCARD_COST = "Can't be undone"
@@ -295,6 +298,19 @@ function sectionHeader(
       </Box>
     )
   } else {
+    // At narrow the actions have a line, and where it can't hold room for
+    // each one's loader as well as its label, they keep their labels' room
+    // and a loader too long for it shows its frame alone.
+    const isTight =
+      isNarrow &&
+      actions.reduce(
+        (sum, action, i) =>
+          sum +
+          (i === 0 ? 0 : SEPARATOR_CELLS) +
+          Math.max(buttonCells(action.label, true), loaderCells(action.doing, true)),
+        0,
+      ) > ctx.columns
+
     left = (
       <Text>
         <Text weight="semibold">{title}</Text> <Text dimColor>{String(count)}</Text>
@@ -312,7 +328,11 @@ function sectionHeader(
               dimColor: true,
               label: action.label,
               onPress: action.onPress,
-              reserve: { doing: action.doing, ...(isNarrow ? {} : { align: 'end' as const }) },
+              reserve: {
+                doing: action.doing,
+                ...(isNarrow ? {} : { align: 'end' as const }),
+                ...(isTight ? { isTight: true as const } : {}),
+              },
             })
 
             return i === 0 ? [button] : [<Text dimColor> · </Text>, button]

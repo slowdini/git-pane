@@ -111,7 +111,10 @@ export interface BranchControlsProps {
   active: string
   /** The branch mark leads the row on desktop alone. */
   surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
-  /** e.props.bodyColumns: the room the repo and branch names share (`nameCells`). */
+  /**
+   * e.props.bodyColumns: the room the repo and branch names share
+   * (`nameCells`), and the delete pick's label is cut to.
+   */
   bodyColumns: number
   /** Local branch names. Empty before the first commit: offer `head` alone. */
   branches: string[]
@@ -135,6 +138,11 @@ export interface BranchControlsProps {
   question?: InlineConfirmProps
   /** A delete shows its loader in the mode's Delete; a switch or a new branch, on the SyncLine. */
   busy?: Busy
+  /**
+   * At narrow the row is two: the control row, with the names (or the field,
+   * or the picker) across all of it, then a line of the actions, keyed
+   * `branch-actions:<root>`.
+   */
   tier: Tier
   onSwitch(name: string): void
   onCreate(name: string): void
@@ -179,6 +187,8 @@ export interface PrRowProps {
   gh: 'ok' | 'missing' | 'signed-out'
   /** One line at wide, two below it, in every state. */
   tier: Tier
+  /** e.props.bodyColumns: below wide the summary takes the longest of its forms that fits. */
+  bodyColumns: number
   /** While it opens GitHub, `+ Create PR` is its loader: `⠋ Opening GitHub`. */
   busy?: Busy
   onCreate(): void
@@ -227,7 +237,8 @@ export interface SectionHeaderProps {
   /**
    * Right-aligned plain actions, in order, optional ones first. `doing` is what
    * the action's loader says (`Stashing`); each keeps room for the wider of it
-   * and its label.
+   * and its label, except at narrow where those don't all fit the line: then
+   * its label's room, and a loader too long for it is the frame alone.
    */
   actions: { key: string; label: string; doing: string; onPress(): void }[]
   /** The running action's loader takes its action's place. */
@@ -238,6 +249,8 @@ export interface SectionHeaderProps {
   question?: InlineConfirmProps
   /** At narrow the actions take a second line, blank when there are none. */
   tier: Tier
+  /** e.props.bodyColumns: whether the narrow actions line has room for every loader. */
+  bodyColumns: number
 }
 
 export interface FileRowProps {

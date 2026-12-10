@@ -64,9 +64,11 @@ const FORMS: [string, Site][] = [
 
 const isFramed = (site: Site) => site === FRAMED
 
-const BRANCH = (root: string) => [
+/** At narrow the branch row's actions take a line of their own, under it. */
+const BRANCH = (root: string, columns: number) => [
   `band:branch:${root}`,
   `branch-row:${root}`,
+  ...(columns < 36 ? [`branch-actions:${root}`] : []),
   `sync:${root}`,
   `pr:${root}`,
 ]
@@ -87,16 +89,17 @@ const COMMIT = (root: string) => [
  * The bands, Rules and zones every state draws, in order. Framed: Branch,
  * Files, Commit. Stacked: Branch, Commit, Files.
  */
-const SKELETON = (root: string, site: Site = FRAMED) => [
+const SKELETON = (root: string, site: Site = FRAMED, columns = 60) => [
   `frame:${root}`,
-  ...BRANCH(root),
+  ...BRANCH(root, columns),
   `rule:${root}:0`,
   ...(isFramed(site) ? FILES(root) : COMMIT(root)),
   `rule:${root}:1`,
   ...(isFramed(site) ? COMMIT(root) : FILES(root)),
 ]
 
-const ZONE = /^(frame|band|rule|branch-row|sync|pr|actions|status|composer|composer-line|section):/
+const ZONE =
+  /^(frame|band|rule|branch-row|branch-actions|sync|pr|actions|status|composer|composer-line|section):/
 
 type TestEngine = Parameters<TestBody>[0]
 type Ui = Awaited<ReturnType<typeof mount>>
@@ -156,8 +159,11 @@ async function rowSelects(ui: Ui): Promise<number> {
   return all.slice(start, end).filter(el => el.type === 'Select').length
 }
 
-for (const [form, site] of FORMS) {
-  test(`every zone keeps its place and height in every state, ${form}, on both surfaces`, async ($, on) => {
+// Wide, and as narrow as desktop's side pane goes.
+for (const [form, site, columns] of FORMS.flatMap(([form, site]) =>
+  [60, 28].map(columns => [form, site, columns] as const),
+)) {
+  test(`every zone keeps its place and height in every state, ${form}, at ${columns} columns, on both surfaces`, async ($, on) => {
     const world: FakeWorld = {
       ...WORLD,
       repos: { '/w/app': { ...WORLD.repos['/w/app']! } },
@@ -170,20 +176,20 @@ for (const [form, site] of FORMS) {
     for (const surface of ['desktop', 'terminal'] as const) {
       let release = () => {}
       world.bashGate = new Promise(resolve => (release = resolve))
-      const ui = await mount($, surface, 60, site)
-      const expected = SKELETON('/w/app', site)
-      const atRest = await heights(ui, 60)
+      const ui = await mount($, surface, columns, site)
+      const expected = SKELETON('/w/app', site, columns)
+      const atRest = await heights(ui, columns)
       /** Every zone is where it was, and every band as tall as it was. */
       const holds = async () => {
         expect(await skeleton(ui)).toEqual(expected)
-        expect(await heights(ui, 60)).toEqual(atRest)
+        expect(await heights(ui, columns)).toEqual(atRest)
       }
 
       expect(await skeleton(ui)).toEqual(expected)
       // The frame is as tall as the pane; stacked, it has no height of its own.
       expect(atRest.frame).toBe(isFramed(site) ? site.bodyRows : undefined)
       // The bands are as tall as the layout counts them, which is what leaves the files their rows.
-      expect(atRest.branch + atRest.rules + atRest.commit).toBe(fixedAt(60))
+      expect(atRest.branch + atRest.rules + atRest.commit).toBe(fixedAt(columns))
 
       // Busy, before and after its loader shows, then done.
       const pulling = ui.press({ key: 'pull:/w/app' })
@@ -314,7 +320,7 @@ test('at a narrow width the delete question keeps the branch row to one Select a
   await ui.select({ key: 'delete-pick:/w/app', value: 'spike' })
   await ui.press({ key: 'delete-branch:/w/app' })
 
-  expect(await skeleton(ui)).toEqual(SKELETON('/w/app'))
+  expect(await skeleton(ui)).toEqual(SKELETON('/w/app', FRAMED, 30))
   expect(await rowSelects(ui)).toBe(1)
   expect(await ui.find({ key: 'confirm:/w/app' })).toBeDefined()
   expect(await ui.find({ key: 'cancel:/w/app' })).toBeDefined()

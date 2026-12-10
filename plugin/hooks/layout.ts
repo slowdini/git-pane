@@ -167,9 +167,12 @@ export type FixedInput = {
 export function fixedRows({ surface, columns }: FixedInput): number {
   const isExact = surface === 'terminal'
   const control = isExact ? 1 : 2
-  const pr = widthTier(columns) === 'wide' ? 1 : 2
-  // The branch row, the sync line, the PR slot.
-  const branch = control + 1 + pr
+  const tier = widthTier(columns)
+  const pr = tier === 'wide' ? 1 : 2
+  // At narrow the branch row's actions take a line of their own, under it.
+  const actions = tier === 'narrow' ? 1 : 0
+  // The branch row, its actions, the sync line, the PR slot.
+  const branch = control + actions + 1 + pr
   // Stacked, the gap between two buttons is `xs`: no row on the terminal, a
   // few pixels elsewhere, which a sync button's count of 3 already covers.
   const button = isExact ? 1 : 3

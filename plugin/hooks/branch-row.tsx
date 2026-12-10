@@ -2,14 +2,15 @@
 // `+ New` and `Delete` at its end; or, after the same repo and slash, the
 // new-branch field or the delete picker. Every state holds one control of a
 // Select's height, so the row never changes height, and the repo keeps its
-// place. At narrow the field and the picker take the whole row, as there is
-// no room beside the repo for them.
+// place. At narrow the actions take a line of their own under the row, so
+// the names, the field and the picker have the whole row; the field and the
+// picker take it without the repo, as there is no room beside it for them.
 import type { EngineInterface, SelectOption } from 'claude-code'
 
 import type { GitPaneBranch, GitPaneRepo } from '../types'
 import { deleteOptions } from './branches'
-import { actionButton } from './busy'
-import { buttonCells, fitParts, nameCells, selectCells } from './layout'
+import { actionButton, loaderCells } from './busy'
+import { buttonCells, cells, fitLabel, fitParts, nameCells } from './layout'
 import {
   closeDeleteBranch,
   closeNewBranch,
@@ -54,6 +55,14 @@ const SLASH_CELLS = 3
 /** Cells a Select draws beside its value: ` ▾`. */
 const SELECT_CELLS = 2
 
+/** Cells the delete mode's `Delete` and `Cancel` take, with room for `⠋ Deleting`. */
+const DELETE_END_CELLS = loaderCells('Deleting', true) + 1 + buttonCells('Cancel', true)
+
+/** Whether the header's actions take a line of their own, under the row: at narrow. */
+function isSplit(ctx: Ctx): boolean {
+  return ctx.tier === 'narrow'
+}
+
 /** `name` cut to `width` cells, ending in `…` where it was cut. */
 function cut(name: string, width: number): string {
   return fitParts([name], width)[0] ?? name
@@ -90,8 +99,8 @@ function names(ctx: Ctx, list: GitPaneRepo[], branch: string) {
   const { label, isPicker } = repoChoice(ctx, list)
   const room =
     ctx.columns -
-    BRANCH_ACTION_CELLS -
-    1 -
+    // At narrow the actions are on the line under the row; elsewhere at its end, a gap away.
+    (isSplit(ctx) ? 0 : BRANCH_ACTION_CELLS + 1) -
     SLASH_CELLS -
     SELECT_CELLS -
     (isPicker ? SELECT_CELLS : 0) -
@@ -162,24 +171,44 @@ export function branchControls(
   // The repo's share is measured against the current branch in every mode, so it holds still.
   const head = branch.head
   const headName = head ?? ''
-  /** The row: the repo part, the slash and `middle`, with `end` pushed right. */
-  const row = (middle: JSX.Element | null, end: JSX.Element, hasLead = true) => (
-    <Box key={`branch-row:${root}`} justifyContent="space-between" alignItems="center" gap={1}>
-      <Box gap={1} alignItems="center" flexShrink={1}>
-        {hasLead && repoPart($, ctx, list, headName)}
-        {hasLead && <Text dimColor>/</Text>}
-        {middle}
+  /**
+   * The row: the repo part, the slash and `middle`, with `end` pushed right;
+   * at narrow, `end` on a line of its own under the row.
+   */
+  const row = (middle: JSX.Element | null, end: JSX.Element, hasLead = true) => {
+    const lead = hasLead ? [...repoPart($, ctx, list, headName), <Text dimColor>/</Text>] : []
+
+    if (isSplit(ctx)) {
+      return (
+        <Box key={`branch-controls:${root}`} flexDirection="column">
+          <Box key={`branch-row:${root}`} gap={1} alignItems="center">
+            {lead}
+            {middle}
+          </Box>
+          <Box key={`branch-actions:${root}`}>{end}</Box>
+        </Box>
+      )
+    }
+
+    return (
+      <Box key={`branch-row:${root}`} justifyContent="space-between" alignItems="center" gap={1}>
+        <Box gap={1} alignItems="center" flexShrink={1}>
+          {lead}
+          {middle}
+        </Box>
+        {end}
       </Box>
-      {end}
-    </Box>
-  )
+    )
+  }
 
   if (ctx.isCreating) {
     return row(
       <Input
         key={field}
-        label="New branch"
-        placeholder="branch name"
+        // At narrow the field has no room for a label: its placeholder says what it's for.
+        {...(isSplit(ctx)
+          ? { placeholder: 'New branch name' }
+          : { label: 'New branch', placeholder: 'branch name' })}
         submitLabel="Create"
         value={getDraft(field)}
         onInput={text => void setDraft($, field, text)}
@@ -192,7 +221,7 @@ export function branchControls(
         label="Cancel"
         onPress={() => closeNewBranch($, root)}
       />,
-      ctx.tier !== 'narrow',
+      !isSplit(ctx),
     )
   }
 
@@ -249,7 +278,8 @@ export function branchControls(
  * The branch row while it deletes: a picker of what can go, then Delete and
  * Cancel. An unmerged pick asks in place: the picker stays and the row's end
  * gives way to what it costs and the confirm buttons, so the row keeps its
- * one Select and its height.
+ * one Select and its height. The picked option is cut to the room the row
+ * leaves it.
  */
 function deleteControls(
   $: EngineInterface,
@@ -259,36 +289,45 @@ function deleteControls(
   lead: number,
   row: (middle: JSX.Element, end: JSX.Element, hasLead?: boolean) => JSX.Element,
 ) {
-  const { e, repo, tier, pending } = ctx
+  const { e, repo, pending } = ctx
   const { Box, Button, Select, Text } = $.ui.resolve(e)
   const root = repo.root
-  const hasLead = tier !== 'narrow'
+  const isAlone = isSplit(ctx)
   const picked = options.find(option => option.value === pick) ?? options[0]
   const value = picked?.value ?? pick
-  const label = tier === 'narrow' ? undefined : 'Delete'
+  const label = isAlone ? undefined : 'Delete'
+  // At narrow the picker has the row to itself. Elsewhere it shares it with
+  // the repo part and the slash, its label, and the row's end a gap away.
+  const labelCells = label ? cells(label) + 2 : 0
+  const room = isAlone
+    ? ctx.columns - SELECT_CELLS
+    : ctx.columns - lead - labelCells - SELECT_CELLS - 1 - DELETE_END_CELLS
+  const pickedLabel = cut(picked?.label ?? value, room)
   const select = (
     <Select
       key={`delete-pick:${root}`}
       {...(label ? { label } : {})}
-      options={options}
+      options={options.map(option =>
+        option === picked && pickedLabel !== option.label
+          ? { ...option, label: pickedLabel }
+          : option,
+      )}
       value={value}
       onSelect={next => void pickDeleteBranch($, root, next)}
     />
   )
 
   if (pending?.action === 'delete-branch') {
-    const words = !repo.defaultBranch
-      ? "Can't tell if merged"
-      : tier === 'narrow'
-        ? 'Unmerged'
-        : `Not merged into ${repo.defaultBranch}`
-    const room =
-      ctx.columns -
-      (hasLead ? lead : 0) -
-      selectCells(label, picked?.label ?? value) -
-      confirmCells('Delete') -
-      2
-    const [shown] = fitParts([words], room)
+    const forms = repo.defaultBranch
+      ? [`Not merged into ${repo.defaultBranch}`, 'Unmerged']
+      : ["Can't tell if merged", 'Unmerged?']
+    // The words have the line under the row at narrow, else what the picker
+    // leaves of the row; less the buttons, and a gap before them.
+    const free = isAlone
+      ? ctx.columns
+      : ctx.columns - lead - labelCells - cells(pickedLabel) - SELECT_CELLS - 1
+    const room = free - confirmCells('Delete') - 1
+    const [shown] = fitParts([fitLabel(forms, room)], room)
 
     return row(
       select,
@@ -296,18 +335,21 @@ function deleteControls(
         {shown && <Text color="warning">{shown}</Text>}
         {confirmButtons($, ctx, 'Delete')}
       </Box>,
-      hasLead,
+      !isAlone,
     )
   }
 
   return row(
     select,
     <Box gap={1} flexShrink={0}>
-      {/* Its loader grows into the room between the picker and Cancel, so nothing moves. */}
+      {/* Its loader grows into the room between the picker and Cancel, so
+          nothing moves; at narrow, where the two have a line of their own,
+          into room it keeps. */}
       {actionButton($, ctx, {
         key: `delete-branch:${root}`,
         plain: true,
         label: 'Delete',
+        ...(isAlone ? { reserve: { doing: 'Deleting' } } : {}),
         onPress: () => deleteBranch($, root),
       })}
       <Button
@@ -318,6 +360,6 @@ function deleteControls(
         onPress={() => closeDeleteBranch($, root)}
       />
     </Box>,
-    hasLead,
+    !isAlone,
   )
 }
