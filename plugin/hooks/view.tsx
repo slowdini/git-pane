@@ -1,6 +1,6 @@
 // The pane: one repository at a time, in three bands (frame.tsx). Branch is
-// the header and the sync buttons, Files the file sections (sections.tsx),
-// Commit the commit field and the status line.
+// the header, Files the file sections (sections.tsx), Commit the sync bar,
+// the commit field and the status line.
 //
 // Every zone draws in every state, at a fixed height for its width tier: a
 // change of state swaps what a zone shows, never adds or drops a line, so
@@ -18,14 +18,13 @@ import type {
   GitPaneRepo,
   GitPaneStatus,
 } from '../types'
-import { branchControls } from './branch-row'
-import type { ActionButtonProps } from './busy'
+import { branchControls, repoPart } from './branch-row'
 import { actionButton, busyLine } from './busy'
 import { paneFrame } from './frame'
 import { plural } from './git'
 import type { Tier } from './layout'
-import { BLANK, labelled, widthTier, wrapping } from './layout'
-import { commit, commitDraft, createPr, fetch, pickRepo, pull, push } from './ops'
+import { BLANK, widthTier } from './layout'
+import { commit, commitDraft, createPr } from './ops'
 import type { DrawnList } from './scroll'
 import { noteList } from './scroll'
 import { drawnQuestion, listRows } from './sections'
@@ -45,6 +44,7 @@ import {
   getScroll,
   setDraft,
 } from './state'
+import { syncBar } from './sync-bar'
 
 type PaneInput = RenderInput<'Pane'>
 
@@ -160,14 +160,11 @@ async function drawPane($: EngineInterface, e: PaneInput, framed: { list: DrawnL
     )
   }
 
-  const actions = syncActions($, ctx, status.branch)
   const { tree, list: drawn } = paneFrame($, ctx, {
-    branch: [header($, ctx, list, ghHint), actionBar($, ctx, actions)],
-    commit: [commitComposer($, ctx, status), statusLine($, ctx)],
+    branch: [header($, ctx, list, ghHint)],
+    commit: [syncBar($, ctx, status.branch), commitComposer($, ctx, status), statusLine($, ctx)],
     rows: listRows($, ctx, status),
     offset: offsets[repo.root] ?? 0,
-    hasPicker: list.length > 1,
-    actions,
   })
 
   framed.list = drawn
@@ -178,28 +175,25 @@ async function drawPane($: EngineInterface, e: PaneInput, framed: { list: DrawnL
 /** Why the pane can't show pull requests, as the PR slot's two lines. */
 type GhHint = readonly [string, string]
 
-/** The repository, its branch, where it stands against its upstream, and its PR. */
+/**
+ * The branch row (`repo / branch`, and its actions), where the branch stands
+ * against its upstream, and its PR. A repository that can't be read shows
+ * the row's repo part alone.
+ */
 function header($: EngineInterface, ctx: Ctx, list: GitPaneRepo[], ghHint: GhHint | null) {
-  const { e, repo, tier } = ctx
-  const { Box, Select, Text } = $.ui.resolve(e)
+  const { e, repo } = ctx
+  const { Box, Text } = $.ui.resolve(e)
   const status = repo.status
 
   return (
     <Box flexDirection="column">
-      {list.length > 1 ? (
-        <Select
-          key="repo"
-          {...labelled(tier, 'Repo')}
-          options={list.map(r => ({ value: r.root, label: r.name }))}
-          value={repo.root}
-          onSelect={root => void pickRepo($, root)}
-        />
+      {status ? (
+        branchControls($, ctx, status.branch, list)
       ) : (
-        <Text size="heading" weight="semibold">
-          {repo.name}
-        </Text>
+        <Box key={`branch-row:${repo.root}`} gap={1} alignItems="center">
+          {repoPart($, ctx, list)}
+        </Box>
       )}
-      {status && branchControls($, ctx, status.branch)}
       {status && (
         // A switch or a new branch starts from the row above, whose Select and
         // Input can't show a loader, so it shows here.
@@ -343,58 +337,6 @@ function prSummary($: EngineInterface, ctx: Ctx, pr: GitPanePr, isAfterLink: boo
       {isAfterLink && <Text dimColor>· </Text>}
       {parts.flatMap((part, i) => (i === 0 ? [part] : [<Text dimColor> · </Text>, part]))}
     </Text>
-  )
-}
-
-/**
- * Fetch, Pull and Push, with the counts in the labels. None is primary. Each
- * keeps room for its widest label (`Pull ↓9`, `⠋ Publishing`), so nothing
- * slides when a count or a loader comes, and at narrow the row wraps the same
- * way in every state.
- */
-function syncActions($: EngineInterface, ctx: Ctx, branch: GitPaneBranch): ActionButtonProps[] {
-  const { repo } = ctx
-  const root = repo.root
-  const pushLabel = !branch.upstream
-    ? 'Publish'
-    : branch.ahead > 0
-      ? `Push ↑${branch.ahead}`
-      : 'Push'
-  const pullLabel = branch.behind > 0 ? `Pull ↓${branch.behind}` : 'Pull'
-
-  return [
-    {
-      key: `fetch:${root}`,
-      hotkey: 'f',
-      label: 'Fetch',
-      onPress: () => fetch($, root),
-      reserve: { doing: 'Fetching' },
-    },
-    {
-      key: `pull:${root}`,
-      hotkey: 'p',
-      label: pullLabel,
-      onPress: () => pull($, root),
-      reserve: { doing: 'Pulling', widest: 'Pull ↓9' },
-    },
-    {
-      key: `push:${root}`,
-      hotkey: 'u',
-      label: pushLabel,
-      onPress: () => push($, repo),
-      reserve: { doing: 'Publishing', widest: 'Push ↑9' },
-    },
-  ]
-}
-
-/** The sync buttons in a row, which wraps at narrow. */
-function actionBar($: EngineInterface, ctx: Ctx, actions: ActionButtonProps[]) {
-  const { Box } = $.ui.resolve(ctx.e)
-
-  return (
-    <Box key={`actions:${ctx.repo.root}`} gap={1} {...wrapping(ctx.tier)}>
-      {actions.map(action => actionButton($, ctx, action))}
-    </Box>
   )
 }
 

@@ -4,12 +4,12 @@ git-pane is a git panel that sits beside the chat in Claude Code. A mod draws it
 
 The other files in this folder are listed under [_Files_](#files) at the end.
 
-> **Checked on 2026-11-27** with a specimen pane on desktop (Code tab, default dark theme, docked) and in the terminal (fullscreen, Claude dark theme, docked). **2026-11-28**: a height probe on desktop (dock, 92 columns) measured which elements hold exactly one line. Not yet probed: a narrow dock, the light themes, text truncation (nothing was long enough to cut), and the height probe on the terminal. A launcher probe the same day, on desktop, checked a click on a `Client` beside the message box, right-click menu rows, and the side panel's tab for a plugin pane. A close probe the same day checked the **Plugin** tab's X and the plugin-pane strip's X, and on 2026-11-29 a click on a `Client` that closes the pane, or opens one hidden behind another tab. A loader probe on 2026-11-29, on desktop (docked, 86 columns) and in the terminal (inline, 53 columns), checked a `Client` that draws Buttons with ticking frames, and dim filled Buttons. A layout probe on 2026-11-30, in the terminal (docked, 66 columns, 40 rows), checked a body as tall as the pane, a band pinned to its bottom edge, a list the pane scrolls itself, and a Rule. The same probe on desktop on 2026-12-04 (docked, 98 columns, 45 rows) checked those and an `Svg` in the pane, and four more looks that day settled the chip beside the message box. On 2026-12-04 the pane itself was checked in the terminal (Claude Code 2.1.337): docked at 66 and 49 columns in both forms, with the scroll keys and a press on a more row, and inline at 96, 32 and 26 columns. See _Verification_ at the end.
+> **Checked on 2026-11-27** with a specimen pane on desktop (Code tab, default dark theme, docked) and in the terminal (fullscreen, Claude dark theme, docked). **2026-11-28**: a height probe on desktop (dock, 92 columns) measured which elements hold exactly one line. Not yet probed: a narrow dock, the light themes, text truncation (nothing was long enough to cut), and the height probe on the terminal. A launcher probe the same day, on desktop, checked a click on a `Client` beside the message box, right-click menu rows, and the side panel's tab for a plugin pane. A close probe the same day checked the **Plugin** tab's X and the plugin-pane strip's X, and on 2026-11-29 a click on a `Client` that closes the pane, or opens one hidden behind another tab. A loader probe on 2026-11-29, on desktop (docked, 86 columns) and in the terminal (inline, 53 columns), checked a `Client` that draws Buttons with ticking frames, and dim filled Buttons. A layout probe on 2026-11-30, in the terminal (docked, 66 columns, 40 rows), checked a body as tall as the pane, a band pinned to its bottom edge, a list the pane scrolls itself, and a Rule. The same probe on desktop on 2026-12-04 (docked, 98 columns, 45 rows) checked those and an `Svg` in the pane, and four more looks that day settled the chip beside the message box. On 2026-12-04 the pane itself was checked in the terminal (Claude Code 2.1.337): docked at 66 and 49 columns in both forms, with the scroll keys and a press on a more row, and inline at 96, 32 and 26 columns. A bar probe on 2026-12-09, on desktop (docked, down to its 28-column minimum, dark and light themes), checked card Buttons filling equal slots, their keycap badges, a 16px `Svg` branch mark, and the bar stacking; the pane itself was then checked in the terminal, docked at 71 and 53 columns and inline at 76, 36, 34 and 26, and on desktop, docked from wide down to 28 columns, idle and while a sync ran. See _Verification_ at the end.
 
 ## Principles
 
 1. **Inherit, never paint.** Pass ThemeKey names (`success`, `warning`, …) to `color` and `borderColor`. Never pass a hex value, and never give the pane or a zone a `backgroundColor`. Two things are filled, each with a ThemeKey like any color: the desktop Rule's hairline, and the GitChip, which sits outside the pane. Each surface draws the keys from its own palette (the desktop's hues differ from the terminal's, as the color tokens' themes show), and the meaning holds on both.
-2. **One tree, two surfaces.** Write each component once. Branch on `e.surface` only where the surfaces differ in kind. There are five such places: the terminal needs a visible Commit button (see CommitComposer), only the desktop draws GitChip and the menu row (see _Opening the pane_), a filled button's loader on desktop is a still Button of the pane's own (see BusyControl), a Rule is a row of `─` on the terminal and a hairline Box on desktop, and the fixed bands' rows are counted exactly on the terminal and high everywhere else (see PaneFrame for both). Desktop-only props (`size`, `weight`) are polish on top.
+2. **One tree, two surfaces.** Write each component once. Branch on `e.surface` only where the surfaces differ in kind. There are seven such places: the terminal needs a visible Commit button (see CommitComposer), only the desktop draws GitChip and the menu row (see _Opening the pane_), a filled button's loader on desktop is a still Button of the pane's own (see BusyControl), the ActionBar's buttons fill their slots as cards on desktop and with padded labels on the terminal (see ActionBar), only the desktop draws the branch mark (see BranchControls), a Rule is a row of `─` on the terminal and a hairline Box on desktop, and the fixed bands' rows are counted exactly on the terminal and high everywhere else (see PaneFrame for both). Desktop-only props (`size`, `weight`) are polish on top.
 3. **Never color alone.** Every status also carries a letter (`M`, `A`, `D`) or a glyph (`✓` `✗` `⋯`).
 4. **Color outside Buttons.** Desktop ignores a colored Text inside a Button; it draws the Button's own label color. Put status letters and other colored marks beside the Button, never inside it.
 5. **One primary.** At most one `variant="primary"` Button shows at a time.
@@ -19,16 +19,16 @@ The other files in this folder are listed under [_Files_](#files) at the end.
    - Idle zones draw a placeholder: a blank line (a no-break space), a dim `Nothing staged`, `⋯ Checking for a pull request`.
    - Swap in place: a question takes the row or header that asked it, the new-branch field and delete mode take the branch row.
    - Rows that change state use one-line elements only. On desktop a filled Button, a Select and an Input stand about 1.4 lines tall, so a row that sometimes holds one and sometimes doesn't would change height. Use `plain` Buttons there.
-   - Horizontal space too: a control whose label grows (`Pull` → `Pull ↓1`, `Stash` → `⠋ Stashing`) sits in a `minWidth` Box sized for its widest label when growing would move something else in its row.
+   - Horizontal space too: a control whose label grows (`Stash` → `⠋ Stashing`) sits in a `minWidth` Box sized for its widest label when growing would move something else in its row. The ActionBar's buttons each fill a slot of their own instead, a third of the row, whatever they say.
    - One animation: a loader's frames (BusyControl), which tick inside a `Client` and never change its size. Mods have no layout transitions (a Box has no transition props), so don't plan on easing a shift. Avoid the shift.
    - The Files band is one such space. Framed, it keeps its height whatever it holds, so the Commit band under it never moves.
-   - Exceptions, which are content or a change of mode rather than state: the file rows themselves (framed, they change inside the Files band; stacked, they sit last, with nothing below them), whole-pane states (reading, no git, no repos, a repo that can't be read on first look), the Conflicts section during a merge, the heading becoming the RepoPicker after `/add-dir`, a change of width tier, and a change of form (framed or stacked).
+   - Exceptions, which are content or a change of mode rather than state: the file rows themselves (framed, they change inside the Files band; stacked, they sit last, with nothing below them), whole-pane states (reading, no git, no repos, a repo that can't be read on first look), the Conflicts section during a merge, the repo's name becoming the RepoPicker after `/add-dir`, a change of width tier, and a change of form (framed or stacked).
 
 ## Surfaces and placements
 
 | `e.props.placement` | Where                                                           | Measured                                                                                     | Draw                                                                       |
 | ------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `dock`              | Desktop side pane                                               | 74 bodyColumns                                                                               | The full pane, framed when it has the height                               |
+| `dock`              | Desktop side pane                                               | 74 bodyColumns; 28 at its narrowest (2026-12-09)                                             | The full pane, framed when it has the height                               |
 | `dock`              | Terminal, fullscreen                                            | 89 bodyColumns in a 112-column terminal on 2026-11-27; 66 in 150 and 49 in 112 on 2026-12-04 | The full pane, framed when it has the height                               |
 | `inline`            | Terminal, not fullscreen or under 110 columns, above the prompt | 96 bodyColumns in a 100-column terminal                                                      | The full pane, stacked, each section capped at 5 rows plus a `+n more` row |
 | `widget`            | Desktop, pane minimized                                         | not probed                                                                                   | Glance only, with no controls                                              |
@@ -51,11 +51,12 @@ The desktop's side panel labels every plugin pane's tab **Plugin**, with its gen
 
 The pane body shows the **active repo only**, in three bands with a Rule between each two (PaneFrame). Every zone draws in every state, at its fixed height (principle 8).
 
-1. **Branch**: the header, then the ActionBar.
-   - **Header**: RepoPicker (only with 2+ repos; one repo shows its name as `heading`), BranchControls, SyncLine, PrRow. PrRow also carries the GitHub CLI hint when `gh` is missing or signed out.
-   - **ActionBar**: Fetch, Pull, Push.
+1. **Branch**: the header.
+   - **BranchControls**: one row, `repo / branch`, like `git-pane / main ▾ … + New · Delete`. It leads with the branch mark on desktop, then the RepoPicker (only with 2+ repos; one repo shows its name in semibold), a dim `/` and the branch Select, with no labels.
+   - **SyncLine**, then **PrRow**. PrRow also carries the GitHub CLI hint when `gh` is missing or signed out.
 2. **Files**: the FileList. Conflicts (only during a merge), then Staged and Changes, always: each a SectionHeader over its FileRows, or over a dim placeholder row when it has none.
-3. **Commit**: the composer, then the status line.
+3. **Commit**: the sync buttons, the composer, then the status line.
+   - **ActionBar**: Fetch, Pull and Push, each filling a third of the row in every state.
    - **CommitComposer**: the message field, then one line: the hint, the staged count, or the terminal's Commit button.
    - **StatusLine**: what the last action came to, an error or done line, and a blank line when idle and while an action runs. A running action shows in the control that started it (BusyControl).
 
@@ -73,13 +74,13 @@ Before the first read the body is one dim line, `Reading repositories…` (Empty
 | BranchControls | 1 control row  | 1 control row  | 1 control row            |
 | SyncLine       | 1 line         | 1 line         | 1 line                   |
 | PrRow          | 1 line         | 2 lines        | 2 lines                  |
-| ActionBar      | 1 control row  | 1 control row  | 2–3 control rows (wraps) |
+| ActionBar      | 1 card row     | 1 card row     | 1 card row, or 3 stacked |
 | StatusLine     | 1 line         | 1 line         | 1 line                   |
 | CommitComposer | field + 1 line | field + 1 line | field + 1 line           |
 | SectionHeader  | 1 line         | 1 line         | 2 lines (title, actions) |
 | Rule           | 1 line         | 1 line         | 1 line                   |
 
-A control row is as tall as a Select or a filled Button (about 1.4 lines on desktop, one row on the terminal); BranchControls holds one in every state: the branch Select, the new-branch Input or the delete mode's Select, which stand the same height.
+A control row is as tall as a Select or a filled Button (about 1.4 lines on desktop, one row on the terminal); BranchControls holds one in every state: the branch Select, the new-branch Input or the delete mode's Select, which stand the same height. A card row is the ActionBar's: one row on the terminal, about 43px (2.2 lines) on desktop. The ActionBar stacks into three where a third of the row can't hold a button: under 35 columns on the terminal and 44 on desktop, whatever the tier.
 
 Right-align trailing parts with a row `Box` and `justifyContent="space-between"`. It works on both surfaces; never pad with spaces.
 
@@ -112,13 +113,12 @@ Don't use:
 
 ## Type
 
-Desktop draws five `size` steps and four weights. The terminal ignores `size` and draws `semibold` and `bold` as bold, `medium` as regular. Use three levels:
+Desktop draws five `size` steps and four weights. The terminal ignores `size` and draws `semibold` and `bold` as bold, `medium` as regular. Use two levels:
 
-- **Heading**: the repo name with one repo. Desktop `heading` (`size="heading" weight="semibold"`); terminal `cell-bold`.
-- **Label**: section titles. Desktop `label` (`weight="semibold"`); terminal `cell-bold`.
+- **Label**: section titles, and the repo's name in the branch row when the session has one repo. Desktop `label` (`weight="semibold"`); terminal `cell-bold`.
 - **Body**: everything else. Desktop `body`, or `meta` for metadata (`size="footnote" dimColor`); terminal `cell`, with `dimColor` for metadata.
 
-Don't use `medium` (it differs by surface), `size="title"`, `italic`, `underline` or `inverse`. Desktop draws `inverse` as a full-width band.
+Don't use `medium` (it differs by surface), `size="title"` or `size="heading"`, `italic`, `underline` or `inverse`. Desktop draws `inverse` as a full-width band.
 
 ## Spacing
 
@@ -132,32 +132,35 @@ Use numbers. On the terminal they're literal (1 = one cell across, one row down)
 | `md`        | 2 cells          | 1 row          | ~12px         |
 | `lg` / `xl` | 3 / 4 cells      | —              | ~24px / ~40px |
 
-There are only two spacing values: `space-row` (`gap={1}` between zones) and `space-col` (`gap={1}` between inline items). A row of Buttons always gets `gap={1}`, because the terminal's brackets touch without it. Bands take no gap: a Rule separates them, with no blank line beside it. The pane has no bordered element, so no padding.
+There are three spacing values: `space-row` (`gap={1}` between zones), `space-col` (`gap={1}` between inline items) and `space-stack` (`gap="xs"` between the stacked ActionBar's buttons: no row on the terminal, a few pixels on desktop). `space-stack` is the one step name the pane uses, as the one place it wants no row on the terminal and some room on desktop. A row of Buttons always gets `gap={1}`, because the terminal's brackets touch without it. Bands take no gap: a Rule separates them, with no blank line beside it. The pane has no bordered element, so no padding.
 
 ## Width tiers
 
-Read `e.props.bodyColumns` once per render and pick a tier (`widthTier` tokens). Both measured docks are **wide**.
+Read `e.props.bodyColumns` once per render and pick a tier (`widthTier` tokens). Both measured docks are **wide** at their usual size. Desktop's side pane narrows to 28 columns and no further, so 28 is the narrowest the pane draws in a dock.
 
-- **narrow** (< 36): Select fields drop their `label`; the ActionBar wraps (`flexWrap="wrap"`); FileRow hides the directory; each SectionHeader puts its actions on a line of their own, blank when there are none; InlineConfirm leaves out a file row's cost and shortens the branch row's words to `Unmerged`.
+- **narrow** (< 36): the new-branch field and the delete mode take the whole branch row, without the repo, and the delete Select drops its `label`; FileRow hides the directory; each SectionHeader puts its actions on a line of their own, blank when there are none; InlineConfirm leaves out a file row's cost and shortens the branch row's words to `Unmerged`.
 - **regular** (36–59): PrRow takes two lines in every state; a PR's summary goes on the second.
 - **wide** (60+): PrRow is one line; a PR's summary sits on the link's row.
+
+Two things follow the width without tiers. The ActionBar sizes its slots from `bodyColumns`, shortens labels that don't fit one, and stacks where a slot can't hold a button (see ActionBar). The branch row shares its room between the repo and branch names, cutting the longer one (see BranchControls).
 
 ## Controls
 
 - **Button**: labels are sentence-case verbs ("Stage all", "Pull ↓1"); counts go after an arrow.
   - Desktop draws default and `secondary` alike (a gray fill), and primary as a fill in the text color. The terminal draws `[ label ]`, with primary in the `suggestion` hue.
   - Height: on desktop a filled Button (default, `secondary`, primary) stands about 1.4 lines; a `plain` one is exactly a line. Rows that change state use `plain` (principle 8).
+  - Width: a Button with only a `label` is as wide as its words on desktop, whatever Box holds it. A card, a Button holding a `Box` with `flexGrow={1}`, grows to fill its Box and stands about 43px. The ActionBar's buttons are cards.
   - Row and section actions are `plain dimColor`.
   - Key every Button `<action>:<repo root>[:<path>]`.
 - **Select**:
   - Desktop draws the label to the left and a pill as wide as its value. The terminal draws `Label: value ▾`.
-  - `label` is a noun ("Repo", "Branch"). Never draw a Select with no options.
+  - The repo and branch Selects take no `label`: the branch row reads `repo / branch`. Others take a noun (`Delete`). Never draw a Select with no options.
 - **Input**:
   - Desktop draws a framed field with a **visible submit button** labeled with `submitLabel`.
   - The terminal draws `Label: placeholder`, with no frame. It shows the submit hint only while the field is focused, and a `rows={2}` field looks like one dim line until then.
   - `placeholder` says what to type; `submitLabel` is the verb.
 - **Hotkeys**:
-  - Desktop shows a keycap badge on every Button with a `hotkey`. The terminal shows it only on a `plain` Button (`p: Pull`), though it still works on the others while the pane is focused.
+  - Desktop shows a keycap badge on every Button with a `hotkey`, at the Button's trailing edge; nothing moves or hides it. The terminal shows it only on a `plain` Button (`p: Pull`), though it still works on the others while the pane is focused.
   - The pane uses `f` Fetch, `p` Pull, `u` Push and `c` Commit.
 - **Link**: desktop draws it in its link color; the terminal draws plain text (still clickable where the terminal supports links).
 - **Progress**: without a `value` both surfaces draw only text ("… Running…"), so the pane never uses it. Git gives no fraction to show.
@@ -178,6 +181,7 @@ All of these are one cell on the terminal. Desktop's face is proportional, so no
 | `✕`     | discard                                               | FileRow                                        | `x`              |
 | `+`     | create                                                | New branch, Create PR                          | (ASCII already)  |
 | `·`     | separator                                             | SyncLine, PrRow, SectionHeader, BranchControls | `-`              |
+| `/`     | repo / branch                                         | BranchControls                                 | (ASCII already)  |
 | `←`     | renamed from                                          | FileRow                                        | `<-`             |
 | `─`     | a Rule: the line between two bands                    | PaneFrame                                      | `-`              |
 
@@ -211,7 +215,7 @@ The plugin's icon is the GitChip's branch mark on the chip's fill: `chip-mark` o
 
 - **Inline diffs** (issue 1): a FileRow will expand in place below itself. That pushes the rows below, so it must be something the person asks for and expects, and the design has to say how it meets principle 8. `diffAdded` / `diffRemoved` need probing first.
 - **Generated commit messages** (issue 2): an action beside the commit control.
-- **A drawn branch mark in the pane**: desktop's `Svg`, beside the branch Select. A 16px `Svg` with `stroke="currentColor"` draws in the text color on a dark theme (2026-12-04 probe); probe a light theme before using one (principle 1). The terminal has no `Svg`, so the row has to hold its place without the mark there.
+- **Every zone at 28 columns**: desktop's side pane goes down to 28 columns, and some zones don't fit there (2026-12-09). Each needs a form that holds at 28 on desktop.
 
 ## Verification
 
@@ -242,7 +246,12 @@ The plugin's icon is the GitChip's branch mark on the chip's fill: `chip-mark` o
 | Row with filled confirm buttons                                                                     | ✗ grows the row by about 8px                                                                                                                                                | —                                                                                                                            |
 | `minWidth` on a Box around a Button                                                                 | ✓ holds; a cell is about the width of a "0"                                                                                                                                 | not probed                                                                                                                   |
 | Inline placement                                                                                    | —                                                                                                                                                                           | ✓ stacked, each section capped at 5 rows; narrow at 32 and 26 columns (2026-12-04)                                           |
-| A narrow dock, light themes                                                                         | —                                                                                                                                                                           | not probed                                                                                                                   |
+| Light themes                                                                                        | ✓ the bar probe's cards, mark and text (2026-12-09)                                                                                                                         | not probed                                                                                                                   |
+| A narrow dock                                                                                       | ✓ the side pane goes down to 28 `bodyColumns`, which follows it as it's dragged (2026-12-09)                                                                                | not probed                                                                                                                   |
+| A card Button (a Button holding a `Box` with `flexGrow={1}`) in a `flexGrow={1} width={0}` Box      | ✓ fills the Box, about 43px tall; three in a row stay equal whatever their labels (2026-12-09)                                                                              | `[ label ]`, one row                                                                                                         |
+| A Button with only a `label` in a `flexGrow={1}` or `width="33%"` Box                               | ✗ stays as wide as its label (2026-12-09)                                                                                                                                   | —                                                                                                                            |
+| Where a card's keycap badge sits                                                                    | at the card's trailing edge, the label centered in the rest; no prop moves or hides it (2026-12-09)                                                                         | —                                                                                                                            |
+| A Button label padded with no-break spaces                                                          | not probed (the bar uses cards)                                                                                                                                             | ✓ kept, so `[ ]` spans the padded width (2026-12-09)                                                                         |
 | `BesidePrompt` cell with a `Client`: a click posts, and `ui.open` from `ui.message` places the pane | ✓ placed; nothing beside the message box moves (2026-11-28 probe)                                                                                                           | not used                                                                                                                     |
 | `ContextMenu` rows (a `Button`, dim `Text` as its second line)                                      | ✓ on empty conversation space and on assistant text                                                                                                                         | — (desktop only)                                                                                                             |
 | Pane `title` in the side panel's tab                                                                | ✗ always **Plugin**                                                                                                                                                         | —                                                                                                                            |
@@ -267,7 +276,8 @@ The plugin's icon is the GitChip's branch mark on the chip's fill: `chip-mark` o
 | `ui.scroll` from the scroll keys, on a body that fits its window                                    | not probed                                                                                                                                                                  | ✓ Page Down, Page Up, End and Home raise it with `by` ±`bodyRows`; the arrows raise nothing (2026-12-04)                     |
 | `ui.scroll` under wheel ticks close together                                                        | not probed                                                                                                                                                                  | ten ticks in one write raise two events, `by` 1 then 18; the first tick after the wheel turns round raises none (2026-12-04) |
 | A press on a FileList more row                                                                      | not probed                                                                                                                                                                  | ✓ a click pages the list, and so does Enter with the ring on it (2026-12-04)                                                 |
-| A dock too short to frame                                                                           | not probed                                                                                                                                                                  | ✓ stacked at 20 body rows, framed at 21, wide tier (2026-12-04)                                                              |
+| A dock too short to frame                                                                           | not probed                                                                                                                                                                  | ✓ stacked at 19 body rows, framed at 20, wide tier (2026-12-09)                                                              |
+| The framed Commit band, with the bar in a row or stacked                                            | ✓ inside the pane, docked from wide down to 28 columns, idle and while a sync ran (2026-12-09)                                                                              | ✓ counted exactly, docked at 71 and 53 columns (2026-12-09)                                                                  |
 | `ui.scroll` under the wheel, on a stacked body longer than its window                               | not probed                                                                                                                                                                  | ✓ raised with `contentRows` past `bodyRows`; `next(e)` scrolls the window (2026-12-04)                                       |
 | A Select opened in a framed pane                                                                    | not probed                                                                                                                                                                  | ✓ opens in place; the top band grows, the `flexGrow` band gives the rows, the last band holds (2026-12-04)                   |
 | A `flexWrap="wrap"` row Box with `gap={1}`, wrapped                                                 | not probed                                                                                                                                                                  | a blank row between its lines (2026-12-04, inline at 32 and 26 columns)                                                      |
@@ -276,7 +286,7 @@ The plugin's icon is the GitChip's branch mark on the chip's fill: `chip-mark` o
 | A Box 0.1 rows tall with a `backgroundColor`                                                        | ✓ a 2px hairline, edge to edge, 0.1 rows tall; 0.05 rows draws 1px                                                                                                          | draws nothing, and takes no row                                                                                              |
 | A one-row Box filled with `subtle` or `inverseText`                                                 | ✓ a band across the pane behind its text                                                                                                                                    | a band across the pane behind its text                                                                                       |
 | A Box 0.1 rows tall in the middle of a one-row Box                                                  | ✓ the hairline, with half a row above and below                                                                                                                             | a blank row                                                                                                                  |
-| An `Svg` in the pane with `stroke="currentColor"`, 16px                                             | ✓ drawn in the text color, level with the Text beside it (dark theme, 2026-12-04)                                                                                           | — (the terminal has no `Svg`)                                                                                                |
+| An `Svg` in the pane with `stroke` or `fill` `"currentColor"`, 16px                                 | ✓ drawn in the text color, level with the Text beside it (dark theme, 2026-12-04; dark and light, filled, 2026-12-09)                                                       | ✗ not drawn, but leaves a blank cell before what follows (2026-12-09)                                                        |
 | `⑂` and `ᚠ` in a `mono` Box                                                                         | `⑂` half a letter tall, too small to read; `ᚠ` letter height                                                                                                                | —                                                                                                                            |
 | `BesidePrompt` `maxColumns`                                                                         | 3 given to a hook in one probe; in a screenshot two mods' cells drew side by side, 3 cells each, `maxColumns` not measured (both 2026-12-04)                                | 50                                                                                                                           |
 | A `BesidePrompt` cell while a question is open                                                      | ✗ no cell, by the API's rule: none drew with a question open, one drew without (2026-12-04)                                                                                 | not probed                                                                                                                   |

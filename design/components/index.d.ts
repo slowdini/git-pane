@@ -2,7 +2,7 @@
  * git-pane components, as the mod's render helpers would take them.
  * Documentation only: each is a function in plugin/hooks/view.tsx,
  * plugin/hooks/sections.tsx or plugin/hooks/branch-row.tsx (PaneFrame:
- * plugin/hooks/frame.tsx; FileList: sections.tsx, and plugin/hooks/scroll.ts
+ * plugin/hooks/frame.tsx; ActionBar: plugin/hooks/sync-bar.tsx; FileList: sections.tsx, and plugin/hooks/scroll.ts
  * for its `ui.scroll` hook; GitChip: a hook in
  * plugin/hooks/register.tsx and its surface module plugin/hooks/chip.tsx;
  * BusyControl: plugin/hooks/busy.tsx and its surface module spinner.tsx) that
@@ -80,18 +80,28 @@ export interface BusyControlProps {
   plain?: true
   dimColor?: true
   variant?: 'primary'
+  /** An ActionBar loader on the terminal: the cells its label is centered to, so it fills its slot. */
+  cells?: number
 }
 
 export interface RepoPickerProps {
-  /** Every repo in the session, in discovery order. Two or more; with one, draw a heading instead. */
+  /** Every repo in the session, in discovery order. Two or more; with one, draw its name as semibold Text instead. */
   repos: { root: string; name: string }[]
   /** The active repo's root. Default: the session's own repo. */
   active: string
-  tier: Tier
+  /** Cells the active repo's name may take in the branch row; its option label is cut to them. */
+  cells: number
   onSelect(root: string): void
 }
 
 export interface BranchControlsProps {
+  /** The row's repo part: the RepoPicker with two or more repos, else the one repo's name. */
+  repos: { root: string; name: string }[]
+  active: string
+  /** The branch mark leads the row on desktop alone. */
+  surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
+  /** e.props.bodyColumns: the room the repo and branch names share (`nameCells`). */
+  bodyColumns: number
   /** Local branch names. Empty before the first commit: offer `head` alone. */
   branches: string[]
   /** Current branch, or null when detached (the SyncLine says where it points). */
@@ -167,9 +177,12 @@ export interface ActionBarProps {
   upstream?: string
   ahead: number
   behind: number
-  /** The pressed button is its loader; the other two draw dim. */
+  /** The pressed button is its loader, in its slot; the other two draw dim. */
   busy?: Busy
-  tier: Tier
+  /** Desktop's buttons are cards that grow to their slots; the terminal's are padded to theirs. */
+  surface: 'desktop' | 'terminal' | 'vscode' | 'mobile'
+  /** e.props.bodyColumns: each slot is a third of it less the gaps; the bar stacks where a third can't hold `Publish`. */
+  bodyColumns: number
   onFetch(): void
   onPull(): void
   onPush(): void

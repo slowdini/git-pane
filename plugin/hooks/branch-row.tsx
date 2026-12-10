@@ -1,12 +1,15 @@
-// The branch row: the branch picker with `+ New` and `Delete`, or in the same
-// row the new-branch field or the delete picker. Every state holds one control
-// of a Select's height, so the row never changes height.
+// The branch row: `repo / branch`, led on desktop by a branch mark, with
+// `+ New` and `Delete` at its end; or, after the same repo and slash, the
+// new-branch field or the delete picker. Every state holds one control of a
+// Select's height, so the row never changes height, and the repo keeps its
+// place. At narrow the field and the picker take the whole row, as there is
+// no room beside the repo for them.
 import type { EngineInterface, SelectOption } from 'claude-code'
 
-import type { GitPaneBranch } from '../types'
+import type { GitPaneBranch, GitPaneRepo } from '../types'
 import { deleteOptions } from './branches'
 import { actionButton } from './busy'
-import { buttonCells, fitParts, labelled, selectCells } from './layout'
+import { buttonCells, fitParts, nameCells, selectCells } from './layout'
 import {
   closeDeleteBranch,
   closeNewBranch,
@@ -15,6 +18,7 @@ import {
   openDeleteBranch,
   openNewBranch,
   pickDeleteBranch,
+  pickRepo,
   switchBranch,
 } from './ops'
 import { confirmButtons, confirmCells } from './sections'
@@ -22,89 +26,196 @@ import { getDraft, setDraft } from './state'
 import type { Ctx } from './view'
 
 /**
- * The branch picker with `+ New` and `Delete`; in the same row, the new-branch
- * field or the delete picker while one is open.
+ * The GitChip's branch mark, `design/icon.svg`'s five boxes, in the text
+ * color: desktop draws it before the repo, 16px square.
  */
-export function branchControls($: EngineInterface, ctx: Ctx, branch: GitPaneBranch) {
-  const { e, repo, tier } = ctx
+const BRANCH_MARK =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 540 540" fill="currentColor">' +
+  '<rect x="50" y="0" width="60" height="380"/>' +
+  '<rect x="0" y="380" width="160" height="160"/>' +
+  '<rect x="320" y="15" width="160" height="160"/>' +
+  '<rect x="370" y="175" width="60" height="147"/>' +
+  '<rect x="110" y="262" width="320" height="60"/>' +
+  '</svg>'
+
+/** The mark's size, in pixels (`branch-mark-size`). */
+const MARK_PX = 16
+
+/** Cells the mark takes on desktop, about two at 16px, and the gap after it. */
+const MARK_CELLS = 3
+
+/** Cells `+ New · Delete` takes. */
+const BRANCH_ACTION_CELLS = buttonCells('+ New', true) + 3 + buttonCells('Delete', true)
+
+/** Cells ` / ` takes: the slash and a gap on each side. */
+const SLASH_CELLS = 3
+
+/** Cells a Select draws beside its value: ` ▾`. */
+const SELECT_CELLS = 2
+
+/** `name` cut to `width` cells, ending in `…` where it was cut. */
+function cut(name: string, width: number): string {
+  return fitParts([name], width)[0] ?? name
+}
+
+/** How many cells the repo name and the `branch` name each may take. */
+function names(ctx: Ctx, list: GitPaneRepo[], branch: string) {
+  const room =
+    ctx.columns -
+    BRANCH_ACTION_CELLS -
+    1 -
+    SLASH_CELLS -
+    SELECT_CELLS -
+    (list.length > 1 ? SELECT_CELLS : 0) -
+    (ctx.e.surface === 'desktop' ? MARK_CELLS : 0)
+
+  return nameCells(room, ctx.repo.name, branch)
+}
+
+/**
+ * The row's repo part: on desktop the branch mark, then the repo picker with
+ * two or more repositories, or the one repository's name. The active repo's
+ * name is cut to its share of the row, beside `branch`; the others show whole
+ * in the list.
+ */
+export function repoPart($: EngineInterface, ctx: Ctx, list: GitPaneRepo[], branch = '') {
+  const elements = $.ui.resolve(ctx.e)
+  const { Select, Text } = elements
+  const { repo } = ctx
+  const width = names(ctx, list, branch).repo
+  // Only desktop is known to draw an Svg in the pane; the terminal has none.
+  const mark =
+    ctx.e.surface === 'desktop' && 'Svg' in elements ? (
+      <elements.Svg source={BRANCH_MARK} alt="Branch" width={MARK_PX} height={MARK_PX} />
+    ) : null
+
+  if (list.length > 1) {
+    return [
+      mark,
+      <Select
+        key="repo"
+        options={list.map(r => ({
+          value: r.root,
+          label: r.root === repo.root ? cut(r.name, width) : r.name,
+        }))}
+        value={repo.root}
+        onSelect={root => void pickRepo($, root)}
+      />,
+    ]
+  }
+
+  return [mark, <Text weight="semibold">{cut(repo.name, width)}</Text>]
+}
+
+/** Cells the repo part and the slash after it take, at most, beside `branch`. */
+function leadCells(ctx: Ctx, list: GitPaneRepo[], branch: string): number {
+  return (
+    (ctx.e.surface === 'desktop' ? MARK_CELLS : 0) +
+    names(ctx, list, branch).repo +
+    (list.length > 1 ? SELECT_CELLS : 0) +
+    SLASH_CELLS
+  )
+}
+
+/**
+ * The branch row: `repo / branch` with `+ New` and `Delete`; after the same
+ * repo and slash, the new-branch field or the delete picker while one is open.
+ */
+export function branchControls(
+  $: EngineInterface,
+  ctx: Ctx,
+  branch: GitPaneBranch,
+  list: GitPaneRepo[],
+) {
+  const { e, repo } = ctx
   const { Box, Button, Input, Select, Text } = $.ui.resolve(e)
   const root = repo.root
   const field = `new-branch:${root}`
-  const row = `branch-row:${root}`
+  // The repo's share is measured against the current branch in every mode, so it holds still.
+  const head = branch.head
+  const headName = head ?? ''
+  /** The row: the repo part, the slash and `middle`, with `end` pushed right. */
+  const row = (middle: JSX.Element | null, end: JSX.Element, hasLead = true) => (
+    <Box key={`branch-row:${root}`} justifyContent="space-between" alignItems="center" gap={1}>
+      <Box gap={1} alignItems="center" flexShrink={1}>
+        {hasLead && repoPart($, ctx, list, headName)}
+        {hasLead && <Text dimColor>/</Text>}
+        {middle}
+      </Box>
+      {end}
+    </Box>
+  )
 
   if (ctx.isCreating) {
-    return (
-      <Box key={row} justifyContent="space-between" gap={1}>
-        <Input
-          key={field}
-          label="New branch"
-          placeholder="branch name"
-          submitLabel="Create"
-          value={getDraft(field)}
-          onInput={text => void setDraft($, field, text)}
-          onSubmit={name => void createBranch($, root, name)}
-        />
-        <Button
-          key={`cancel-branch:${root}`}
-          plain
-          dimColor
-          label="Cancel"
-          onPress={() => closeNewBranch($, root)}
-        />
-      </Box>
+    return row(
+      <Input
+        key={field}
+        label="New branch"
+        placeholder="branch name"
+        submitLabel="Create"
+        value={getDraft(field)}
+        onInput={text => void setDraft($, field, text)}
+        onSubmit={name => void createBranch($, root, name)}
+      />,
+      <Button
+        key={`cancel-branch:${root}`}
+        plain
+        dimColor
+        label="Cancel"
+        onPress={() => closeNewBranch($, root)}
+      />,
+      ctx.tier !== 'narrow',
     )
   }
 
   const options = deleteOptions(repo)
 
   if (ctx.deletePick !== undefined && options.length > 0) {
-    return deleteControls($, ctx, options, ctx.deletePick)
+    return deleteControls($, ctx, options, ctx.deletePick, leadCells(ctx, list, headName), row)
   }
 
-  const head = branch.head
   // Before its first commit a repository lists no branches, but HEAD names one.
-  const names = repo.branches.length > 0 ? repo.branches : head ? [head] : []
+  const listed = repo.branches.length > 0 ? repo.branches : head ? [head] : []
+  const width = names(ctx, list, headName).branch
 
-  return (
-    <Box key={row} justifyContent="space-between" gap={1}>
-      {names.length > 0 && (
-        // Select refuses an empty list.
-        <Select
-          key={`branch:${root}`}
-          {...labelled(tier, 'Branch')}
-          options={names.map(name => ({ value: name }))}
-          {...(head ? { value: head } : {})}
-          onSelect={name => {
-            if (name !== head) void switchBranch($, root, name)
-          }}
-        />
-      )}
-      {/* Room kept for Delete, so + New stays put when it comes and goes. */}
-      <Box minWidth={BRANCH_ACTION_CELLS} flexShrink={0}>
+  return row(
+    listed.length > 0 ? (
+      // Select refuses an empty list.
+      <Select
+        key={`branch:${root}`}
+        options={listed.map(name =>
+          name === head && cut(name, width) !== name
+            ? { value: name, label: cut(name, width) }
+            : { value: name },
+        )}
+        {...(head ? { value: head } : {})}
+        onSelect={name => {
+          if (name !== head) void switchBranch($, root, name)
+        }}
+      />
+    ) : null,
+    // Room kept for Delete, so + New stays put when it comes and goes.
+    <Box minWidth={BRANCH_ACTION_CELLS} flexShrink={0}>
+      <Button
+        key={`create-branch:${root}`}
+        plain
+        dimColor
+        label="+ New"
+        onPress={() => openNewBranch($, root)}
+      />
+      {options.length > 0 && <Text dimColor> · </Text>}
+      {options.length > 0 && (
         <Button
-          key={`create-branch:${root}`}
+          key={`delete-branch-open:${root}`}
           plain
           dimColor
-          label="+ New"
-          onPress={() => openNewBranch($, root)}
+          label="Delete"
+          onPress={() => openDeleteBranch($, root)}
         />
-        {options.length > 0 && <Text dimColor> · </Text>}
-        {options.length > 0 && (
-          <Button
-            key={`delete-branch-open:${root}`}
-            plain
-            dimColor
-            label="Delete"
-            onPress={() => openDeleteBranch($, root)}
-          />
-        )}
-      </Box>
-    </Box>
+      )}
+    </Box>,
   )
 }
-
-/** Cells `+ New · Delete` takes. */
-const BRANCH_ACTION_CELLS = buttonCells('+ New', true) + 3 + buttonCells('Delete', true)
 
 /**
  * The branch row while it deletes: a picker of what can go, then Delete and
@@ -112,10 +223,18 @@ const BRANCH_ACTION_CELLS = buttonCells('+ New', true) + 3 + buttonCells('Delete
  * gives way to what it costs and the confirm buttons, so the row keeps its
  * one Select and its height.
  */
-function deleteControls($: EngineInterface, ctx: Ctx, options: SelectOption[], pick: string) {
+function deleteControls(
+  $: EngineInterface,
+  ctx: Ctx,
+  options: SelectOption[],
+  pick: string,
+  lead: number,
+  row: (middle: JSX.Element, end: JSX.Element, hasLead?: boolean) => JSX.Element,
+) {
   const { e, repo, tier, pending } = ctx
   const { Box, Button, Select, Text } = $.ui.resolve(e)
   const root = repo.root
+  const hasLead = tier !== 'narrow'
   const picked = options.find(option => option.value === pick) ?? options[0]
   const value = picked?.value ?? pick
   const label = tier === 'narrow' ? undefined : 'Delete'
@@ -136,39 +255,41 @@ function deleteControls($: EngineInterface, ctx: Ctx, options: SelectOption[], p
         ? 'Unmerged'
         : `Not merged into ${repo.defaultBranch}`
     const room =
-      ctx.columns - selectCells(label, picked?.label ?? value) - confirmCells('Delete') - 2
-    const [cut] = fitParts([words], room)
+      ctx.columns -
+      (hasLead ? lead : 0) -
+      selectCells(label, picked?.label ?? value) -
+      confirmCells('Delete') -
+      2
+    const [shown] = fitParts([words], room)
 
-    return (
-      <Box key={`branch-row:${root}`} justifyContent="space-between" gap={1}>
-        {select}
-        <Box gap={1} flexShrink={0}>
-          {cut && <Text color="warning">{cut}</Text>}
-          {confirmButtons($, ctx, 'Delete')}
-        </Box>
-      </Box>
+    return row(
+      select,
+      <Box gap={1} flexShrink={0}>
+        {shown && <Text color="warning">{shown}</Text>}
+        {confirmButtons($, ctx, 'Delete')}
+      </Box>,
+      hasLead,
     )
   }
 
-  return (
-    <Box key={`branch-row:${root}`} justifyContent="space-between" gap={1}>
-      {select}
-      <Box gap={1} flexShrink={0}>
-        {/* Its loader grows into the room between the picker and Cancel, so nothing moves. */}
-        {actionButton($, ctx, {
-          key: `delete-branch:${root}`,
-          plain: true,
-          label: 'Delete',
-          onPress: () => deleteBranch($, root),
-        })}
-        <Button
-          key={`cancel-delete:${root}`}
-          plain
-          dimColor
-          label="Cancel"
-          onPress={() => closeDeleteBranch($, root)}
-        />
-      </Box>
-    </Box>
+  return row(
+    select,
+    <Box gap={1} flexShrink={0}>
+      {/* Its loader grows into the room between the picker and Cancel, so nothing moves. */}
+      {actionButton($, ctx, {
+        key: `delete-branch:${root}`,
+        plain: true,
+        label: 'Delete',
+        onPress: () => deleteBranch($, root),
+      })}
+      <Button
+        key={`cancel-delete:${root}`}
+        plain
+        dimColor
+        label="Cancel"
+        onPress={() => closeDeleteBranch($, root)}
+      />
+    </Box>,
+    hasLead,
   )
 }

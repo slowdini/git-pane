@@ -296,7 +296,8 @@ test('while an action runs, its button shows the loader, never a Progress', asyn
   await pulling
 
   expect(loader?.type).toBe('Client')
-  expect(loader?.props.props).toEqual({ kind: 'button', label: 'Pulling' })
+  // Padded to Pull's slot: 19 of 60 columns, less `[ ` and ` ]`.
+  expect(loader?.props.props).toEqual({ kind: 'button', label: 'Pulling', cells: 15 })
   expect(progress).toBeUndefined()
   expect(await ui.find({ key: 'busy:pull:/w/app' })).toBeUndefined()
   expect(await ui.find({ key: 'pull:/w/app' })).toBeDefined()

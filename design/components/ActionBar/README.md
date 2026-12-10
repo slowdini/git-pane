@@ -1,14 +1,16 @@
 # ActionBar
 
-The sync buttons: Fetch, Pull and Push, in that order, always present.
+The sync buttons, Fetch, Pull and Push, in a bar of their own at the top of the Commit band: each fills a third of the row, and none changes its size or place, whatever it says.
 
-**Provide**: the branch's upstream, ahead and behind counts, the repo's running action, the width tier, and the three handlers.
+**Provide**: the branch's upstream, ahead and behind counts, the repo's running action, the surface, `e.props.bodyColumns`, and the three handlers.
 
-- It closes the Branch band (PaneFrame), one gap under the header, so the Rule comes right after it.
-- A row Box with `gap={1}` (the terminal's brackets touch without it) and default Buttons: **Fetch**, **Pull** (`Pull ↓1` when behind), **Push** (`Push ↑2` when ahead, **Publish** with no upstream). Key the row `actions:<root>`.
-- **Busy** (BusyControl): the pressed button becomes its loader, `⠋ Fetching`, `⠋ Pulling`, `⠋ Pushing` or `⠋ Publishing`, and the other two draw dim. On desktop the loader is a filled Button with a still frame, `⋯ Pulling`.
-- **Room**: each button sits in a `minWidth` Box (`room:<key>`) sized for its widest label, the label with a count and desktop's hotkey badge, or its loader: Fetch 14 cells (`[ ⠋ Fetching ]`), Pull 13 (`[ Pull ↓9 ]` and the badge, or `[ ⠋ Pulling ]`), Push 16 (`[ ⠋ Publishing ]`). So nothing slides when a count or a loader comes, and at narrow the row wraps the same way in every state. A two-digit count still widens Pull.
+- It opens the Commit band (PaneFrame), right under the Rule, one gap above the CommitComposer. Key it `actions:<root>`.
+- **Buttons**, in this order: **Fetch**, **Pull** (`Pull ↓1` when behind), **Push** (`Push ↑2` when ahead, **Publish** with no upstream). Default Buttons, none primary: the commit action is. Don't recolor Pull or Push when there's work; the count in the label is the signal.
+- **Slots**: each button sits in a column Box of its own, keyed `slot:<button key>` (`slot:pull:<root>`), and fills it. The row is a row Box with `gap={1}` (the terminal's brackets touch without it), and a slot is a third of `bodyColumns` less the two gaps (`barSlots` in `plugin/hooks/layout.ts`).
+  - **Desktop**: each slot takes `flexGrow={1} width={0}`, so the three are equal whatever their labels say. The button is a card: a Button holding `<Box flexGrow={1} justifyContent="center">` with the label as its Text, which desktop stretches across the slot and stands about 43px tall. A Button with only a `label` stays as wide as its words, whatever Box holds it. Desktop draws the hotkey's keycap badge at the card's trailing edge and centers the label in the rest; no prop moves or hides the badge.
+  - **Terminal**: each slot takes an exact `width` in cells, with the odd cells going to the last slots (`21 21 22` at 66 columns). The label is centered with no-break spaces to fill the slot less the brackets' 4 cells, so each button's `[ ]` spans its slot: `[       Fetch       ]`. The terminal keeps a no-break space where it would trim a plain one.
+- **Shorter forms**: a label that doesn't fit its slot takes the first of its shorter forms that does (`fitLabel`). A count label drops its verb (`Pull ↓12` → `↓12`), and a loader drops its words to the verb, then to the frame alone (`⠋ Publishing` → `⠋ Publish` → `⠋`). A slot's room depends only on `bodyColumns`, so a given width always draws the same forms. On desktop the badge takes 3 more cells of the slot.
+- **Stacked**: where a third of the row can't hold `Publish` with its brackets or padding and badge (under 35 columns on the terminal, under 44 on desktop), the bar is a column, `flexDirection="column"` with `gap="xs"` (`space-stack`): three buttons, each the pane's width, with no row between them on the terminal and a few pixels on desktop. PaneFrame counts the extra rows.
+- **Busy** (BusyControl): the pressed button becomes its loader, in the same slot at the same width: `⠋ Fetching`, `⠋ Pulling`, `⠋ Pushing` or `⠋ Publishing`, and the other two draw dim. On desktop the loader is a card of the pane's own with a still frame and no badge, `⋯ Pulling`. On the terminal it's the spinner's `Client`, its label centered to the slot (`cells`).
 - Hotkeys `f`, `p`, `u`. Desktop shows them as keycap badges. The terminal doesn't show them on bracketed Buttons, but they work while the pane is focused.
-- None is primary: the commit action is. Don't recolor Pull or Push when there's work; the count in the label is the signal.
-- At **narrow**, set `flexWrap="wrap"`. The rooms and their gaps come to 45 cells, so the row always wraps there: onto two lines from 28 columns, and three under. On the terminal the row's `gap={1}` also puts a blank row between two lines, so the bar stands 3 or 5 rows (probed inline at 32 and 26 columns, 2026-12-04). PaneFrame counts those rows.
 - Stash and Pop live in the Changes SectionHeader, not here.

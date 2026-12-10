@@ -17,13 +17,11 @@ a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
     <div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 12px;">
       <div style="position: relative; display: flex; flex-direction: column; gap: 4px;">
         <span aria-hidden="true" style="position: absolute; left: -46px; top: 2px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">1</span>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="color: #9b9b9b;">Repo</span>
-          <button type="button" aria-haspopup="listbox" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #242424; color: #efefef; font: inherit;">git-pane <span aria-hidden="true" style="color: #9b9b9b; font-size: 11px;">⌄</span></button>
-        </div>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="color: #9b9b9b;">Branch</span>
+            <svg aria-label="Branch" role="img" viewBox="-30 0 540 540" fill="currentColor" style="width: 16px; height: 16px; flex-shrink: 0;"><rect x="50" y="0" width="60" height="380"/><rect x="0" y="380" width="160" height="160"/><rect x="320" y="15" width="160" height="160"/><rect x="370" y="175" width="60" height="147"/><rect x="110" y="262" width="320" height="60"/></svg>
+            <button type="button" aria-haspopup="listbox" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #242424; color: #efefef; font: inherit;">git-pane <span aria-hidden="true" style="color: #9b9b9b; font-size: 11px;">⌄</span></button>
+            <span style="color: #9b9b9b;">/</span>
             <button type="button" aria-haspopup="listbox" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #242424; color: #efefef; font: inherit;">test-branch <span aria-hidden="true" style="color: #9b9b9b; font-size: 11px;">⌄</span></button>
           </div>
           <span style="color: #9b9b9b;"><button type="button" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">+ New</button> · <button type="button" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">Delete</button></span>
@@ -34,13 +32,6 @@ a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
           <span style="font-size: 12px; color: #9b9b9b;">· <span style="color: #68ba54;">Open</span> · <span style="color: #68ba54;">✓ 3</span> <span style="color: #e57e77;">✗ 1</span> <span style="color: #d39629;">⋯ 1</span> · Review required</span>
         </div>
       </div>
-
-      <div style="position: relative; display: flex; gap: 10px;">
-        <span aria-hidden="true" style="position: absolute; left: -46px; top: 4px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">2</span>
-        <button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Fetch <span style="padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">F</span></button>
-        <button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Pull ↓1 <span style="padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">P</span></button>
-        <button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Push ↑2 <span style="padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">U</span></button>
-      </div>
     </div>
 
     <div aria-hidden="true" style="flex-shrink: 0; height: 2px; margin: 9px 0; background: #9b9b9b;"></div>
@@ -48,7 +39,7 @@ a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
     <!-- Files band: takes the height the other two leave -->
     <div style="position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px;">
       <div style="display: flex; flex-direction: column;">
-        <span aria-hidden="true" style="position: absolute; left: -46px; top: 0; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">3</span>
+        <span aria-hidden="true" style="position: absolute; left: -46px; top: 0; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">2</span>
         <div style="display: flex; justify-content: space-between; align-items: baseline;">
           <span><span style="font-weight: 600;">Staged</span> <span style="color: #9b9b9b;">2</span></span>
           <button type="button" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">Unstage all</button>
@@ -87,6 +78,12 @@ a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
 
     <!-- Commit band: its last line sits on the pane's bottom edge -->
     <div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 12px;">
+      <div style="position: relative; display: flex; gap: 10px;">
+        <span aria-hidden="true" style="position: absolute; left: -46px; top: 12px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">3</span>
+        <button type="button" style="position: relative; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; padding: 12px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Fetch <span style="position: absolute; right: 10px; padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">F</span></button>
+        <button type="button" style="position: relative; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; padding: 12px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Pull ↓1 <span style="position: absolute; right: 10px; padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">P</span></button>
+        <button type="button" style="position: relative; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; padding: 12px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Push ↑2 <span style="position: absolute; right: 10px; padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">U</span></button>
+      </div>
       <div style="position: relative; display: flex; flex-direction: column; gap: 6px;"><div style="display: flex; align-items: flex-start; gap: 8px;">
         <span aria-hidden="true" style="position: absolute; left: -46px; top: 8px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">4</span>
         <label style="flex: 1; min-width: 0; display: flex;"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">Commit message</span><textarea rows="2" placeholder="Commit message" style="flex: 1; min-width: 0; height: 56px; box-sizing: border-box; padding: 8px 12px; border: 1px solid #464646; border-radius: 8px; background: #242424; color: #efefef; font: inherit; resize: none;"></textarea></label>
@@ -108,13 +105,13 @@ a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
       <p style="margin: 0; color: #9a9a9a;">74 bodyColumns, wide tier · framed · sampled default dark theme</p>
     </div>
     <p style="margin: 0;"><b style="color: #f2f2f2;">The frame</b>: three bands. The body is exactly as tall as the pane (<code>height={bodyRows}</code>): the Branch band holds the top, the Commit band the bottom edge, and the Files band takes what's left. A Rule separates each two bands, with no gap, border or fill beside it. Zones inside a band keep <code>gap={1}</code>.</p>
-    <p style="margin: 0;"><b style="color: #f2f2f2;">1 Header</b>: RepoPicker (Select, only with 2+ repos), BranchControls (Select + plain “+ New · Delete”), SyncLine (<code>size="footnote" dimColor</code>), PrRow (Link, then its summary on the same row at wide; always drawn). No gaps inside the zone.</p>
-    <p style="margin: 0;"><b style="color: #f2f2f2;">2 ActionBar</b>: closes the Branch band, under the branch it acts on. Default Buttons, hotkeys f · p · u as badges, counts in the labels, nothing primary. Each sits in a <code>minWidth</code> Box sized for its widest label.</p>
-    <p style="margin: 0;"><b style="color: #f2f2f2;">3 Files band</b>: Staged and Changes, always drawn, over a dim “Nothing staged” or “No changes” row when empty; blank under the last row. A list too long for the band scrolls inside it: the other bands stay put, and a plain dim “+12 more below” takes the band's last row.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">1 Header</b>: the branch row, <code>repo / branch</code>: the branch mark (a 16px <code>Svg</code> in the text color), the RepoPicker (a Select with 2+ repos, else the name in semibold), a dim <code>/</code>, the branch Select, and plain “+ New · Delete”. No labels on the Selects. Then the SyncLine (<code>size="footnote" dimColor</code>) and PrRow (Link, then its summary on the same row at wide; always drawn). No gaps inside the zone.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">2 Files band</b>: Staged and Changes, always drawn, over a dim “Nothing staged” or “No changes” row when empty; blank under the last row. A list too long for the band scrolls inside it: the other bands stay put, and a plain dim “+12 more below” takes the band's last row.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">3 ActionBar</b>: opens the Commit band, beside the commit it publishes. Three equal slots, each a card Button (a Button holding a Box) that desktop stretches to fill it, about 43px tall. Hotkeys f · p · u as badges at each card's trailing edge, counts in the labels, nothing primary. A loader takes its button's card and slot: <code>⋯ Pulling</code>.</p>
     <p style="margin: 0;"><b style="color: #f2f2f2;">4 CommitComposer</b>: <code>Input rows={2} submitLabel="Commit"</code>; desktop draws the Commit button itself. Under it, always one dim line: “2 files staged”, or “Stage files to commit”.</p>
     <p style="margin: 0;"><b style="color: #f2f2f2;">5 StatusLine</b>: the pane's last line. <code>✓</code> plus the message in <code>success</code>, an error in <code>error</code> cut to one line, and a blank line when idle and while an action runs.</p>
-    <p style="margin: 0; color: #9a9a9a;">A dock too short to give the Files band 8 rows draws the stacked form: Branch, Commit, Files, with the same rules, scrolled by the app. Narrower panes: at regular, PrRow takes two lines; at narrow, Select labels drop, the ActionBar wraps, directories hide, and each SectionHeader keeps a second line for its actions.</p>
-    <p style="margin: 0; color: #9a9a9a;">Probed here on 2026-12-04: the framed height, the pinned Commit band, the list scrolling itself, and the Rule's hairline. Still to probe: the pane itself in this layout, with its "more" rows, the scroll keys, and a short dock.</p>
+    <p style="margin: 0; color: #9a9a9a;">A dock too short to give the Files band 8 rows draws the stacked form: Branch, Commit, Files, with the same rules, scrolled by the app. Narrower panes, down to the side pane's 28 columns: at regular, PrRow takes two lines; under 44 columns the ActionBar is a column of three; at narrow, directories hide, each SectionHeader keeps a second line for its actions, and the new-branch field and delete mode take the whole branch row.</p>
+    <p style="margin: 0; color: #9a9a9a;">Probed here on 2026-12-04: the framed height, the pinned Commit band, the list scrolling itself, and the Rule's hairline. On 2026-12-09, in a probe down to 28 columns on dark and light themes: the card buttons in their slots, their badges, the stacked bar, and the branch mark. Still to probe: the pane itself in this layout, with its "more" rows, the scroll keys, and a short dock.</p>
   </div>
 </div>
 </body>

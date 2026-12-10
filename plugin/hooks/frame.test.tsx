@@ -38,8 +38,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
   test(`a dock too short for 8 rows of files is stacked on ${surface}: Branch, Commit, Files`, async ($, on) => {
     await open($, on, SHORT)
-    // 20 rows is one short of framed on the terminal, where the count is lowest.
-    const ui = await mount($, surface, { bodyRows: 20 })
+    // 19 rows is one short of framed on the terminal, where the count is lowest.
+    const ui = await mount($, surface, { bodyRows: 19 })
 
     expect(await bands(ui)).toEqual([
       'frame:/w/app',
@@ -59,12 +59,12 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
-test('the terminal is framed from 21 rows at wide, and desktop from 24', async ($, on) => {
+test('the terminal is framed from 20 rows at wide, and desktop from 24', async ($, on) => {
   await open($, on, SHORT)
 
   for (const [surface, bodyRows, isFramed] of [
-    ['terminal', 21, true],
-    ['terminal', 20, false],
+    ['terminal', 20, true],
+    ['terminal', 19, false],
     ['desktop', 24, true],
     ['desktop', 23, false],
   ] as const) {
@@ -92,27 +92,27 @@ test('above the prompt the pane is stacked, however tall', async ($, on) => {
   await ui.unmount()
 })
 
-test('the status line is the last thing in the Commit band', async ($, on) => {
+test('the Commit band is the sync bar, the composer, then the status line', async ($, on) => {
   await open($, on, SHORT)
   const ui = await mount($, 'terminal')
   const band = await ui.find({ key: 'band:commit:/w/app' })
   const zones = ((band?.children ?? []) as Drawn[]).map(zone => zone.props?.key)
 
-  expect(zones).toEqual(['composer:/w/app', 'status:/w/app'])
+  expect(zones).toEqual(['actions:/w/app', 'composer:/w/app', 'status:/w/app'])
   // Framed, that makes it the pane's last line.
   expect((await bands(ui)).at(-1)).toBe('band:commit:/w/app')
   await ui.unmount()
 })
 
-test('the Branch band is the header, a gap, then the action bar', async ($, on) => {
+test('the Branch band is the header alone', async ($, on) => {
   await open($, on, SHORT)
   const ui = await mount($, 'terminal')
   const band = await ui.find({ key: 'band:branch:/w/app' })
-  const [header, actions] = (band?.children ?? []) as Drawn[]
+  const [header] = (band?.children ?? []) as Drawn[]
 
-  expect(band?.children).toHaveLength(2)
+  expect(band?.children).toHaveLength(1)
   expect(JSON.stringify(header)).toContain('branch-row:/w/app')
-  expect(actions?.props?.key).toBe('actions:/w/app')
+  expect(JSON.stringify(header)).not.toContain('actions:/w/app')
   await ui.unmount()
 })
 
