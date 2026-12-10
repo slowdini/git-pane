@@ -24,6 +24,8 @@ export type FakeRepo = {
 export type FakeWorld = {
   root: string
   repos: Record<string, FakeRepo>
+  /** Each main working tree's linked worktrees, by its root: their roots, each one of `repos` too. */
+  linked?: Record<string, string[]>
   /** Child folders of a folder, as absolute paths. */
   dirs?: Record<string, string[]>
   /** False when git is not installed. */
@@ -52,6 +54,8 @@ export type FakeWorld = {
    * holds the Bash tool's.
    */
   writeGate?: Promise<void>
+  /** When set, every `git status` waits for it: a test looks at the pane while a repository is read. */
+  statusGate?: Promise<void>
   store?: Record<string, unknown>
 }
 
@@ -105,7 +109,7 @@ function answer(world: FakeWorld, argv: readonly string[], cwd: string | undefin
   if (rest[0] === 'status' && repo.statusFails) return fail(repo.statusFails)
   if (rest[0] === 'status') return ok(repo.status.map(r => `${r}\0`).join(''))
   if (rest[0] === 'for-each-ref') return answerRefs(world, repo, rest)
-  if (rest[0] === 'worktree' && rest[1] === 'list') return answerWorktrees(repo, path)
+  if (rest[0] === 'worktree' && rest[1] === 'list') return answerWorktrees(world, path)
   if (rest[0] === 'ls-remote') {
     const head = world.remoteHead === undefined ? (world.defaultBranch ?? 'main') : world.remoteHead
 
@@ -169,15 +173,28 @@ function answerRefs(world: FakeWorld, repo: FakeRepo, args: readonly string[]) {
   return ok(names.map(b => `${b}\n`).join(''))
 }
 
-/** `worktree list --porcelain`: this one on its branch, then one per branch checked out elsewhere. */
-function answerWorktrees(repo: FakeRepo, root: string) {
-  const head = repo.status.find(r => r.startsWith('# branch.head '))?.slice('# branch.head '.length)
+/**
+ * `worktree list --porcelain`: the main working tree and its linked ones, each
+ * on its branch, then one per branch the main one's `worktrees` checks out
+ * elsewhere.
+ */
+function answerWorktrees(world: FakeWorld, path: string) {
+  const [main, linked] = Object.entries(world.linked ?? {}).find(
+    ([main, linked]) => main === path || linked.includes(path),
+  ) ?? [path, []]
+  const headOf = (root: string) => {
+    const head = world.repos[root]?.status
+      .find(r => r.startsWith('# branch.head '))
+      ?.slice('# branch.head '.length)
+
+    return head === '(detached)' ? undefined : head
+  }
   const entry = (path: string, branch: string | undefined) =>
     `worktree ${path}\nHEAD ${HASH}\n${branch ? `branch refs/heads/${branch}` : 'detached'}\n\n`
 
   return ok(
-    entry(root, head === '(detached)' ? undefined : head) +
-      (repo.worktrees ?? []).map(b => entry(`${root}-${b}`, b)).join(''),
+    [main, ...linked].map(root => entry(root, headOf(root))).join('') +
+      (world.repos[main]?.worktrees ?? []).map(b => entry(`${main}-${b}`, b)).join(''),
   )
 }
 
@@ -276,6 +293,7 @@ export function machine(on: On, world: FakeWorld): Machine {
 
     if (e.argv[0] === 'gh' && e.argv[1] === 'pr' && e.argv[2] === 'view') await world.ghGate
     if (isWrite(e.argv)) await world.writeGate
+    if (e.argv[0] === 'git' && e.argv.includes('status')) await world.statusGate
 
     if (world.hasGit === false && e.argv[0] === 'git') {
       throw new Error('spawn git ENOENT')

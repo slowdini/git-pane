@@ -21,6 +21,7 @@ import {
   pickRepo,
   switchBranch,
 } from './ops'
+import { basename } from './repos'
 import { confirmButtons, confirmCells } from './sections'
 import { getDraft, setDraft } from './state'
 import type { Ctx } from './view'
@@ -58,53 +59,80 @@ function cut(name: string, width: number): string {
   return fitParts([name], width)[0] ?? name
 }
 
+/**
+ * The RepoPicker's options: each repository, or each of its working trees
+ * when it has more than one, its main one first. With two or more
+ * repositories a linked worktree is named with its repository: `app · probe`.
+ */
+function repoOptions(list: GitPaneRepo[]): { value: string; label: string }[] {
+  return list.flatMap(repo => {
+    const trees =
+      repo.worktrees.length > 1 ? repo.worktrees : [{ root: repo.root, name: repo.name }]
+    const repoName = basename(repo.main).replace(/\.git$/, '')
+
+    return trees.map(tree => ({
+      value: tree.root,
+      label: list.length > 1 && tree.root !== repo.main ? `${repoName} · ${tree.name}` : tree.name,
+    }))
+  })
+}
+
+/** The options, the active one's name, and whether there is more than one to pick from. */
+function repoChoice(ctx: Ctx, list: GitPaneRepo[]) {
+  const options = repoOptions(list)
+  const label = options.find(option => option.value === ctx.repo.root)?.label ?? ctx.repo.name
+
+  return { options, label, isPicker: options.length > 1 }
+}
+
 /** How many cells the repo name and the `branch` name each may take. */
 function names(ctx: Ctx, list: GitPaneRepo[], branch: string) {
+  const { label, isPicker } = repoChoice(ctx, list)
   const room =
     ctx.columns -
     BRANCH_ACTION_CELLS -
     1 -
     SLASH_CELLS -
     SELECT_CELLS -
-    (list.length > 1 ? SELECT_CELLS : 0) -
+    (isPicker ? SELECT_CELLS : 0) -
     (ctx.e.surface === 'desktop' ? MARK_CELLS : 0)
 
-  return nameCells(room, ctx.repo.name, branch)
+  return nameCells(room, label, branch)
 }
 
 /**
- * The row's repo part: on desktop the branch mark, then the repo picker with
- * two or more repositories, or the one repository's name. The active repo's
- * name is cut to its share of the row, beside `branch`; the others show whole
- * in the list.
+ * The row's repo part: on desktop the branch mark, then the RepoPicker when
+ * there are two or more repositories or working trees to pick from, else the
+ * one repository's name. The active one's name is cut to its share of the
+ * row, beside `branch`; the others show whole in the list.
  */
 export function repoPart($: EngineInterface, ctx: Ctx, list: GitPaneRepo[], branch = '') {
   const elements = $.ui.resolve(ctx.e)
   const { Select, Text } = elements
   const { repo } = ctx
   const width = names(ctx, list, branch).repo
+  const { options, label, isPicker } = repoChoice(ctx, list)
   // Only desktop is known to draw an Svg in the pane; the terminal has none.
   const mark =
     ctx.e.surface === 'desktop' && 'Svg' in elements ? (
       <elements.Svg source={BRANCH_MARK} alt="Branch" width={MARK_PX} height={MARK_PX} />
     ) : null
 
-  if (list.length > 1) {
+  if (isPicker) {
     return [
       mark,
       <Select
         key="repo"
-        options={list.map(r => ({
-          value: r.root,
-          label: r.root === repo.root ? cut(r.name, width) : r.name,
-        }))}
+        options={options.map(option =>
+          option.value === repo.root ? { ...option, label: cut(option.label, width) } : option,
+        )}
         value={repo.root}
         onSelect={root => void pickRepo($, root)}
       />,
     ]
   }
 
-  return [mark, <Text weight="semibold">{cut(repo.name, width)}</Text>]
+  return [mark, <Text weight="semibold">{cut(label, width)}</Text>]
 }
 
 /** Cells the repo part and the slash after it take, at most, beside `branch`. */
@@ -112,7 +140,7 @@ function leadCells(ctx: Ctx, list: GitPaneRepo[], branch: string): number {
   return (
     (ctx.e.surface === 'desktop' ? MARK_CELLS : 0) +
     names(ctx, list, branch).repo +
-    (list.length > 1 ? SELECT_CELLS : 0) +
+    (repoChoice(ctx, list).isPicker ? SELECT_CELLS : 0) +
     SLASH_CELLS
   )
 }

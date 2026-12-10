@@ -31,16 +31,6 @@ export function parseBranchRefs(stdout: string): BranchRef[] {
   })
 }
 
-/** The branches `git worktree list --porcelain` shows checked out anywhere but `root`. */
-export function parseWorktrees(stdout: string, root: string): string[] {
-  return stdout
-    .split('\n\n')
-    .map(entry => lines(entry))
-    .filter(entry => entry[0] !== `worktree ${root}`)
-    .flatMap(entry => entry.filter(line => line.startsWith('branch refs/heads/')))
-    .map(line => line.slice('branch refs/heads/'.length))
-}
-
 /** The branch `git ls-remote --symref <remote> HEAD` says the remote's HEAD is. */
 export function parseRemoteHead(stdout: string): string | null {
   const match = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(stdout)

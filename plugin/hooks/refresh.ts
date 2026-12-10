@@ -5,8 +5,9 @@ import { parseRemoteHead } from './branches'
 import { readMergedTips, readPr } from './gh'
 import { checkPrereqs, lines, readGit, readRepo, toplevel } from './git'
 import type { RepoIO } from './repos'
-import { discoverRepos } from './repos'
+import { discoverRepos, parseWorktreeList } from './repos'
 import {
+  getActive,
   getAdded,
   getIsOpen,
   getNotices,
@@ -66,7 +67,7 @@ async function readAll($: EngineInterface): Promise<void> {
 
     if (tools.git === 'missing') return
 
-    const refs = await discoverRepos(repoIO($), config)
+    const refs = await discoverRepos(repoIO($), { ...config, active: await getActive($) })
     const previous = await getRepos($)
     const next = (await Promise.all(refs.map(ref => readRepo($, ref)))).map(repo =>
       keepLastRead(repo, previous),
@@ -275,5 +276,10 @@ function repoIO($: EngineInterface): RepoIO {
     exists: path => $.fs.exists(path).catch(() => false),
     hasGitDir: path => $.fs.exists(`${path}/.git`).catch(() => false),
     toplevel: path => toplevel($, path),
+    worktrees: async top => {
+      const run = await readGit($, top, ['worktree', 'list', '--porcelain']).catch(() => null)
+
+      return run?.exitCode === 0 ? parseWorktreeList(run.stdout) : null
+    },
   }
 }
