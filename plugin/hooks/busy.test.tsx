@@ -490,7 +490,7 @@ for (const row of REFUSED) {
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
-  test(`${surface}: the status line stays blank while an action runs, and the others dim after a moment`, async ($, on) => {
+  test(`${surface}: no card shows while an action runs, and the others dim after a moment`, async ($, on) => {
     const world = { ...WORLD }
     const fake = await open($, on, world)
     const ui = await mount($, surface)
@@ -499,13 +499,13 @@ for (const surface of ['desktop', 'terminal'] as const) {
     const pulling = ui.press({ key: 'pull:/w/app' })
     await fake.clock.settle()
 
-    expect(JSON.stringify(await ui.find({ key: 'status:/w/app' }))).not.toContain('Pulling')
+    expect(await ui.find({ key: 'notice:/w/app' })).toBeUndefined()
     expect((await ui.find({ key: 'fetch:/w/app' }))?.props.dimColor).toBeFalsy()
     expect((await ui.find({ key: 'push:/w/app' }))?.props.dimColor).toBeFalsy()
 
     await fake.clock.advance(250)
 
-    expect(JSON.stringify(await ui.find({ key: 'status:/w/app' }))).not.toContain('Pulling')
+    expect(await ui.find({ key: 'notice:/w/app' })).toBeUndefined()
     expect((await ui.find({ key: 'fetch:/w/app' }))?.props.dimColor).toBe(true)
     expect((await ui.find({ key: 'push:/w/app' }))?.props.dimColor).toBe(true)
 
