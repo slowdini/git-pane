@@ -7,7 +7,7 @@ The pane's three bands and how they fill its height: Branch on top, Files in the
 - **Bands**, each a column Box with `gap={1}` (`space-row`) between its zones:
   - **Branch** (`band:branch:<root>`): BranchControls (`repo / branch`, with the RepoPicker or the repo's name), SyncLine and PrRow, as one zone, `header:<root>`: a column Box with `gap="xs"` (`space-min`) between the three.
   - **Files** (`band:files:<root>`): the FileList.
-  - **Commit** (`band:commit:<root>`): the ActionBar, the CommitComposer, then the StatusLine.
+  - **Commit** (`band:commit:<root>`): the ActionBar, then the CommitComposer.
 - **Rule**: the one line between two bands. It stands in for the gap, so no blank line goes beside it. Key the two `rule:<root>:0` and `rule:<root>:1`, top to bottom, and give each `flexShrink={0}`.
   - Terminal: a Box holding `<Text color="subtle" wrap="truncate-end">` with `─` (`rule-glyph`) `bodyColumns` times. One row.
   - Desktop: a hairline, `<Box height={0.1} backgroundColor="subtle" />`, in the middle of a Box `rule-rows` tall (`height={1.5}`, `flexDirection="column"`, `justifyContent="center"`). That leaves about 14px each side, more than a zone gap's 10px, so a band break reads stronger than a zone break. It's the pane's one fill (principle 1).
@@ -17,20 +17,21 @@ The pane's three bands and how they fill its height: Branch on top, Files in the
 - **Framed**, a dock with room: the body takes `height={e.props.scroll.bodyRows}`, so it is exactly as tall as the pane and the surface's own window has nothing to scroll.
   - Branch and Commit take `flexShrink={0}`.
   - Files takes `flexGrow={1}` and `overflow="hidden"`, and draws only the rows it has (FileList).
-  - The StatusLine is the pane's last line.
+  - The line under the commit field is the pane's last line.
+  - A Notice card floats on the Files band's bottom edge, and the band's list gives up the card's rows while it shows (FileList, Notice). Stacked, it floats on the band's top edge.
 - **Stacked**, everywhere else: no `height`. The bands stack as Branch, Commit, Files, so the commit field keeps its place above a list of any length, and the surface's window scrolls the whole body.
 - **Which form**: framed when `placement` isn't `inline` and the Files band would get at least 8 rows (`frame-min-file-rows`); stacked for `inline` and for a shorter dock. A dock that crosses the line changes form, as a pane that crosses a width tier changes layout.
 - **Rows the fixed bands take** on the terminal, where every zone's height is whole rows:
 
   | Tier    | Branch           | Rules | Commit                   | Fixed    | Framed from |
   | ------- | ---------------- | ----- | ------------------------ | -------- | ----------- |
-  | wide    | 3                | 2     | 7                        | 12       | 20 rows     |
-  | regular | 4 (PrRow is two) | 2     | 7                        | 13       | 21 rows     |
-  | narrow  | 5 (actions line) | 2     | 7, or 9 under 35 columns | 14 or 16 | 22 or 24    |
+  | wide    | 3                | 2     | 5                        | 10       | 18 rows     |
+  | regular | 4 (PrRow is two) | 2     | 5                        | 11       | 19 rows     |
+  | narrow  | 5 (actions line) | 2     | 5, or 7 under 35 columns | 12 or 14 | 20 or 22    |
 
-  Branch is the branch row, the sync line and the PR slot; at narrow the branch row's actions take a line of their own under it. Commit is the ActionBar, a gap, the field's two rows, the line under it, a gap and the StatusLine. Under 35 columns the ActionBar stacks, three rows with none between them. `space-min` takes no row here.
+  Branch is the branch row, the sync line and the PR slot; at narrow the branch row's actions take a line of their own under it. Commit is the ActionBar, a gap, the field's two rows and the line under it. Under 35 columns the ActionBar stacks, three rows with none between them. `space-min` takes no row here.
 
-- **Every other surface's rows**: the body holds at `bodyRows` rows of one text line each, whatever its bands measure. On desktop a control row stands about 1.4 lines, the commit field about 2.8, an ActionBar card about 2.2 and each Rule 1.5, so count each control row as 2, the field as 3, each card as 3 and the two Rules as 3. `space-min` is 8px, so count a row for every two: 1 for the header's two, 2 at narrow with the one above the actions line, and 1 for the one under the commit field. The branch row is a control row whether it leads with the RepoPicker or the name. At narrow the branch row's actions line adds 1. That makes the fixed rows 19 at wide, 20 at regular, 26 where the ActionBar stacks (under 44 columns) and 28 at narrow, and the pane framed from 27 rows at wide. The count has to err high: `flexGrow` gives the Files band the slack, as blank space under the list, where a low count would push the Commit band off the pane.
+- **Every other surface's rows**: the body holds at `bodyRows` rows of one text line each, whatever its bands measure. On desktop a control row stands about 1.4 lines, the commit field about 2.8, an ActionBar card about 2.2 and each Rule 1.5, so count each control row as 2, the field as 3, each card as 3 and the two Rules as 3. `space-min` is 8px, so count a row for every two: 1 for the header's two, 2 at narrow with the one above the actions line, and 1 for the one under the commit field. The branch row is a control row whether it leads with the RepoPicker or the name. At narrow the branch row's actions line adds 1. That makes the fixed rows 17 at wide, 18 at regular, 24 where the ActionBar stacks (under 44 columns) and 26 at narrow, and the pane framed from 25 rows at wide. The count has to err high: `flexGrow` gives the Files band the slack, as blank space under the list, where a low count would push the Commit band off the pane.
 - No border around a band and no fill behind one (principles 1 and 7). The Rule and the bands' places are the grouping.
 - **Whole-pane states** (EmptyState, a repo that can't be read on first look) draw from the top with no bands and no Rules.
 - **Widget**: Glance only. No frame.

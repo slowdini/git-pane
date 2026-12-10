@@ -209,12 +209,24 @@ export interface ActionBarProps {
   onPush(): void
 }
 
-export interface StatusLineProps {
-  /** What the last action came to; cleared as the next one starts. */
-  notice?: { kind: 'done' | 'error'; text: string }
-  /** The repo's read error; shown like an error notice. */
-  readError?: string
-  /** None of the above, including while an action runs: the line draws blank, never absent. */
+export interface NoticeProps {
+  /** What happened in the repo. With none the card draws nothing: it floats, so its going moves nothing. */
+  notice?: {
+    /** done: `✓` in success; error: `✗` in error; note: the text color, no glyph. */
+    kind: 'done' | 'error' | 'note'
+    /** Its lines run together with ` · ` and wrap to at most 3 (`notice-lines`). */
+    text: string
+    /** When it was raised, in ms: a done card or a note leaves `notice-ms` later unless another took its place. */
+    at: number
+    /** Raised by a re-read that failed: the next read that works takes it away. */
+    isRead?: true
+  }
+  /** Framed: on the Files band's bottom edge, the list's window giving up its rows. Stacked: on its top edge, stretched to the foot of the last row it covers. */
+  form: 'framed' | 'stacked'
+  /** e.props.bodyColumns: how many lines the message wraps to, so the card stands in whole rows. */
+  bodyColumns: number
+  /** The ✕: takes the card off. */
+  onDismiss(): void
 }
 
 export interface CommitComposerProps {

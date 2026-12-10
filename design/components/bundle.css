@@ -214,10 +214,10 @@ body {
   color: var(--status-busy);
 }
 .gp-done {
-  color: var(--status-done);
+  color: var(--success);
 }
 .gp-err {
-  color: var(--status-error);
+  color: var(--error);
 }
 .gp-warn {
   color: var(--confirm-question);
@@ -328,4 +328,78 @@ body {
   90% {
     content: "⠏";
   }
+}
+
+/* A Notice card over the Files band. `--rows` is its height in whole rows: its
+   message's lines and its border. `.gp-over` is the band it floats in. */
+.gp-over {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gp-notice {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--notice-note);
+  background: var(--notice-fill);
+}
+.gp-notice.bottom {
+  bottom: 0;
+}
+.gp-notice.top {
+  top: 0;
+}
+.gp-notice.done {
+  border-color: var(--notice-done);
+}
+.gp-notice.error {
+  border-color: var(--notice-error);
+}
+.gp-notice > .gp-msg {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.gp-notice.done > .gp-msg {
+  color: var(--notice-done);
+}
+.gp-notice.error > .gp-msg {
+  color: var(--notice-error);
+}
+.gp-notice > .gp-x {
+  flex-shrink: 0;
+  color: var(--inactive);
+}
+/* Desktop: a rounded card whole rows tall, its message in the middle. */
+.gp-d .gp-notice {
+  height: calc(var(--rows) * 18px);
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+/* Terminal: whole rows filled, its border taking a row above and below the
+   message, the line drawn through the middle of each. */
+.gp-t .gp-notice {
+  height: calc(var(--rows) * 17px);
+  gap: 1ch;
+  padding: 0 1ch;
+  border: 0;
+}
+.gp-t .gp-notice::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border: 1px solid var(--notice-note);
+  border-radius: 7px;
+}
+.gp-t .gp-notice.done::before {
+  border-color: var(--notice-done);
+}
+.gp-t .gp-notice.error::before {
+  border-color: var(--notice-error);
 }

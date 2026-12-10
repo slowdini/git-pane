@@ -11,6 +11,7 @@ The Files band: the file sections as one list, cut to the rows the band has and 
   - Draw no more rows than fit. Desktop cuts the band at its edge, part-way through a row, so a row too many shows as a sliver. PaneFrame counts desktop's fixed rows high, which leaves blank space under the list instead.
   - A list shorter than the band draws from its first row and leaves the rest of the band blank.
   - The band is the fixed space (principle 8): rows come and go inside it, and nothing outside it moves.
+  - While a Notice card shows, the list draws the band's rows less the card's, and the card floats in the rows that frees on the band's bottom edge. The more row below moves up with the list's end; the rows above it stay put.
 - **More rows**, when the list is longer than the band:
   - Rows hidden below: the band's last row is a `plain dimColor` Button, `+12 more below`, keyed `more-below:<root>`.
   - Rows hidden above: the band's first row is `+3 more above`, keyed `more-above:<root>`.

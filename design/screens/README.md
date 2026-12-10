@@ -17,11 +17,12 @@ Both boards draw the framed form: the body is exactly as tall as the pane. Three
 
 - **Branch**, on top: the header, `repo / branch` with its actions, then the sync line and the PR.
 - **Files**, in the middle: Staged and Changes. It takes the height the other two leave, and is blank under its last row.
-- **Commit**, on the bottom edge: the ActionBar, the CommitComposer, then the StatusLine as the pane's last line.
+- **Commit**, on the bottom edge: the ActionBar, then the CommitComposer, whose line under the field is the pane's last.
+- The **Notice** card floats on the Files band's bottom edge, against the Rule, in rows the list gives up while it shows.
 
 ## Hold the space
 
-Every zone on these boards draws in every state, at one height per width tier. Idle zones draw a placeholder (a blank status line, "Nothing staged"), and a question takes the row that asked it. Nothing pops in, so nothing moves. The Files band is itself a fixed space: files come and go inside it, and the Commit band under it stays on the bottom edge. See principle 8 in the [design system](../README.md#principles).
+Every zone on these boards draws in every state, at one height per width tier. Idle zones draw a placeholder ("Nothing staged", "⋯ Checking for a pull request"), a question takes the row that asked it, and the Notice card floats, taking no room. Nothing pops in, so nothing moves. The Files band is itself a fixed space: files come and go inside it, and the Commit band under it stays on the bottom edge. See principle 8 in the [design system](../README.md#principles).
 
 ## A long list
 
@@ -47,7 +48,7 @@ The boards draw the pane at rest. While an action runs, the control that started
 - Terminal: every loader's frame ticks, `[ ⠋ Pulling ]`, `⠋ Stashing`, `⠋ view.tsx`.
 - Desktop: Fetch, Pull and Push keep their card and slot, with a still frame, `⋯ Pulling`. On the terminal their loaders fill the same slots, `[     ⠋ Pulling     ]`. Plain actions, file rows and line loaders tick.
 - Switching and creating a branch show on the SyncLine, and on desktop committing shows on the line under the commit field.
-- The StatusLine stays blank until the action ends, then shows what it came to.
+- An action takes away the Notice card as it starts. While it runs, a press on another action control raises a note card, `Still pulling`; when it ends, a card shows what it came to.
 
 ## Terminal, inline placement
 

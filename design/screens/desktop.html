@@ -72,6 +72,12 @@ a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
           <span style="display: flex; gap: 10px; width: 32px;"><span style="color: #e57e77;">D</span><button type="button" aria-label="Discard deletion of old.ts" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">✕</button></span>
         </div>
       </div>
+
+      <!-- Notice card: floats on the Files band's bottom edge, in the rows the list gave up -->
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 60px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 1px solid #68ba54; border-radius: 8px; background: #181818;">
+        <span style="flex: 1; min-width: 0; color: #68ba54;">✓ Fetched from origin</span>
+        <button type="button" aria-label="Dismiss" style="padding: 0; border: 0; background: none; color: #9b9b9b; font: inherit;">✕</button>
+      </div>
     </div>
 
     <div aria-hidden="true" style="flex-shrink: 0; height: 2px; margin: 14px 0; background: #9b9b9b;"></div>
@@ -80,6 +86,7 @@ a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
     <div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 10px;">
       <div style="position: relative; display: flex; gap: 10px;">
         <span aria-hidden="true" style="position: absolute; left: -46px; top: 12px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">3</span>
+        <span aria-hidden="true" style="position: absolute; left: -46px; top: -70px; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">5</span>
         <button type="button" style="position: relative; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; padding: 12px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Fetch <span style="position: absolute; right: 10px; padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">F</span></button>
         <button type="button" style="position: relative; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; padding: 12px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Pull ↓1 <span style="position: absolute; right: 10px; padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">P</span></button>
         <button type="button" style="position: relative; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; padding: 12px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Push ↑2 <span style="position: absolute; right: 10px; padding: 0 4px; border: 1px solid #6e6e6e; border-radius: 3px; font-size: 10px; line-height: 14px; color: #b0b0b0;">U</span></button>
@@ -90,11 +97,6 @@ a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
         <button type="button" style="padding: 3px 10px; border: 0; border-radius: 6px; background: #3a3a3a; color: #efefef; font: inherit;">Commit</button>
       </div>
         <span style="font-size: 12px; line-height: 16px; color: #9b9b9b;">2 files staged</span>
-      </div>
-
-      <div style="position: relative;">
-        <span aria-hidden="true" style="position: absolute; left: -46px; top: 0; width: 20px; height: 20px; border: 1px solid #8a8a8a; border-radius: 10px; font-size: 11px; line-height: 20px; text-align: center; color: #d6d6d6; box-sizing: border-box;">5</span>
-        <span style="color: #68ba54;">✓ Fetched from origin</span>
       </div>
     </div>
   </div>
@@ -109,7 +111,7 @@ a{color:#709eea;text-decoration:none}a:hover{color:#9bbcf2}
     <p style="margin: 0;"><b style="color: #f2f2f2;">2 Files band</b>: Staged and Changes, always drawn, over a dim “Nothing staged” or “No changes” row when empty; blank under the last row. A list too long for the band scrolls inside it: the other bands stay put, and a plain dim “+12 more below” takes the band's last row.</p>
     <p style="margin: 0;"><b style="color: #f2f2f2;">3 ActionBar</b>: opens the Commit band, beside the commit it publishes. Three equal slots, each a card Button (a Button holding a Box) that desktop stretches to fill it, about 43px tall. Hotkeys f · p · u as badges at each card's trailing edge, counts in the labels, nothing primary. A loader takes its button's card and slot: <code>⋯ Pulling</code>.</p>
     <p style="margin: 0;"><b style="color: #f2f2f2;">4 CommitComposer</b>: <code>Input rows={2} submitLabel="Commit"</code>; desktop draws the Commit button itself. Under it, 8px away, always one dim line: “2 files staged”, or “Stage files to commit”.</p>
-    <p style="margin: 0;"><b style="color: #f2f2f2;">5 StatusLine</b>: the pane's last line. <code>✓</code> plus the message in <code>success</code>, an error in <code>error</code> cut to one line, and a blank line when idle and while an action runs.</p>
+    <p style="margin: 0;"><b style="color: #f2f2f2;">5 Notice</b>: floats on the Files band's bottom edge, against the Rule, in the three rows the list gives up while it shows, so it covers no row and moves nothing. A <code>round</code> border in the notice's color, a fill of <code>inverseText</code>, the message, then a <code>plain</code> dim <code>✕</code> that takes it off. A done card or a note leaves after 6 seconds; an error stays until its <code>✕</code> or the next action. The line under the commit field is the pane's last.</p>
     <p style="margin: 0; color: #9a9a9a;">A dock too short to give the Files band 8 rows draws the stacked form: Branch, Commit, Files, with the same rules, scrolled by the app. Narrower panes, down to the side pane's 28 columns: at regular, PrRow takes two lines; under 44 columns the ActionBar is a column of three; at narrow, directories hide, each SectionHeader keeps a second line for its actions, and the new-branch field and delete mode take the whole branch row.</p>
     <p style="margin: 0; color: #9a9a9a;">Probed here on 2026-12-04: the framed height, the pinned Commit band, the list scrolling itself, and the Rule's hairline. On 2026-12-09, in a probe down to 28 columns on dark and light themes: the card buttons in their slots, their badges, the stacked bar, and the branch mark. Still to probe: the pane itself in this layout, with its "more" rows, the scroll keys, and a short dock. A spacing probe the same day measured the gaps drawn here: 8px inside a zone, 10px between zones, 14px each side of a Rule.</p>
   </div>
