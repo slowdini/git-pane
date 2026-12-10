@@ -517,7 +517,7 @@ export async function push($: EngineInterface, repo: GitPaneRepo) {
       if (!remote) {
         return {
           ok: false,
-          message: 'This repo has no remote to publish to. Add one with git remote add.',
+          message: 'This repository has no remote to publish to. Add one with git remote add.',
         }
       }
 
@@ -575,9 +575,9 @@ export async function confirm($: EngineInterface, root: string) {
     return act(
       $,
       root,
-      { control: `stash-pop:${root}`, doing: 'Applying' },
+      { control: `stash-pop:${root}`, doing: 'Popping' },
       () => writeGit($, root, ['stash', 'pop']),
-      'Applied the latest stash',
+      'Popped the latest stash',
     )
   }
 

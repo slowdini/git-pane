@@ -272,6 +272,19 @@ test('Push pushes a tracked branch and publishes an untracked one', async ($, on
   await ui.unmount()
 })
 
+test('Publish in a repository with no remote says how to add one', async ($, on) => {
+  const { fake, ui } = await openPane($, on, { ...WORLD, remotes: [] })
+
+  await ui.select({ key: 'repo', value: '/w/app/lib' })
+  await ui.press({ key: 'push:/w/app/lib' })
+
+  expect(fake.bash.some(c => c.includes('git push'))).toBe(false)
+  expect((await ui.find({ key: 'notice-text:/w/app/lib' }))?.text).toBe(
+    '✗ This repository has no remote to publish to. Add one with git remote add.',
+  )
+  await ui.unmount()
+})
+
 test('Pull goes through the Bash tool and Fetch runs directly', async ($, on) => {
   const { fake, ui } = await openPane($, on, WORLD)
 

@@ -291,7 +291,7 @@ export interface InlineConfirmProps {
    * in the branch row `Not merged into <default>` (`Unmerged` at narrow; `Can't tell if merged` without a default branch).
    */
   words: string
-  /** Discard, Delete, Stash or Apply: a plain Button at full strength, dim while another action runs. */
+  /** Discard, Delete, Stash or Pop: a plain Button at full strength, dim while another action runs. */
   verb: string
   busy?: Busy
   onConfirm(): void
