@@ -62,12 +62,13 @@ async function open($: TestEngine, on: On, world: FakeWorld) {
   return fake
 }
 
-/** Holds every Bash call and every write on the host until the returned function is called. */
+/** Holds every Bash call, every write on the host and every model call until the returned function is called. */
 function hold(world: FakeWorld): () => void {
   let release = () => {}
   const gate = new Promise<void>(resolve => (release = resolve))
   world.bashGate = gate
   world.writeGate = gate
+  world.model = { ...world.model, gate }
 
   return release
 }
@@ -186,6 +187,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
         'room:stash-pop:/w/app',
         'room:stash:/w/app',
         'room:stage-all:/w/app',
+        'room:generate:/w/app',
       ])
       await ui.unmount()
     })
@@ -203,12 +205,14 @@ for (const surface of ['desktop', 'terminal'] as const) {
       (await ui.find({ type: 'Button', in: `busy:${key}` }))?.props.label as string
 
     // `Pop (1) · Stash · Stage all` with room for each loader would take 35
-    // cells; with its labels' room alone, 27. Staged's one action keeps its loader's room.
+    // cells; with its labels' room alone, 27. Staged's one action keeps its
+    // loader's room. Generate keeps its label's: `⠋ Generating` takes 12.
     expect(await rooms()).toEqual([
       ['room:unstage-all:/w/app', 11],
       ['room:stash-pop:/w/app', 7],
       ['room:stash:/w/app', 5],
       ['room:stage-all:/w/app', 9],
+      ['room:generate:/w/app', 8],
     ])
 
     for (const [key, confirmed, words] of [
@@ -382,6 +386,12 @@ const LOADERS: Loader[] = [
     props: { kind: 'line', label: 'Committing 1 file' },
   },
   {
+    name: 'Generate',
+    start: ui => ui.press({ key: 'generate:/w/app' }),
+    loader: 'busy:generate:/w/app',
+    props: { kind: 'button', label: 'Generating', plain: true },
+  },
+  {
     name: 'switching branch',
     start: ui => ui.select({ key: 'branch:/w/app', value: 'main' }),
     loader: 'busy:branch:/w/app',
@@ -461,6 +471,10 @@ const REFUSED: Refused[] = [
     name: 'Commit with no message says nothing about the message',
     surfaces: ['terminal'],
     press: ui => ui.press({ key: 'commit:/w/app' }),
+  },
+  {
+    name: 'Generate asks the model nothing',
+    press: ui => ui.press({ key: 'generate:/w/app' }),
   },
 ]
 

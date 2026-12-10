@@ -1,6 +1,6 @@
 // Test support: a machine in memory that answers what the mod asks of `$`.
 
-import type { On } from 'claude-code'
+import type { ModelCompleteInput, ModelCompleteResult, On } from 'claude-code'
 import type { MockClock } from 'claude-code/testing'
 import { mock } from 'claude-code/testing'
 
@@ -19,6 +19,22 @@ export type FakeRepo = {
   stashes?: number
   /** When set, `git status` fails with this on stderr. */
   statusFails?: string
+  /** What `git diff --cached` prints; empty when not given. */
+  diff?: string
+  /** Subjects of the latest commits, newest first, for `git log`; none means no commits yet. */
+  subjects?: string[]
+}
+
+/** How the model answers `$.model.complete`. */
+export type FakeModel = {
+  /** The reply's text, when it answers. */
+  reply?: string
+  /** An unanswered result, in place of a reply. */
+  result?: Extract<ModelCompleteResult, { isAnswered: false }>
+  /** When set, the call rejects with this, as for a model the engine won't send to. */
+  rejects?: string
+  /** When set, every call waits for it: a test looks at the pane while the model writes. */
+  gate?: Promise<void>
 }
 
 export type FakeWorld = {
@@ -57,6 +73,8 @@ export type FakeWorld = {
   /** When set, every `git status` waits for it: a test looks at the pane while a repository is read. */
   statusGate?: Promise<void>
   store?: Record<string, unknown>
+  /** How the model answers; a one-line reply when not given. */
+  model?: FakeModel
   /**
    * The desktop app's pane controls, its `ccd_view` server. Absent, as on the
    * terminal, `$.mcp.call` to it fails.
@@ -95,6 +113,8 @@ export type Machine = {
   scrolls: number[]
   /** Every `$.mcp.call` the mod made, in order. */
   mcp: { server: string; tool: string; args: Record<string, unknown> }[]
+  /** Every `$.model.complete` the mod made, as its hooks read it, in order. */
+  models: ModelCompleteInput[]
 }
 
 const ok = (stdout: string) => ({
@@ -141,6 +161,14 @@ function answer(world: FakeWorld, argv: readonly string[], cwd: string | undefin
       : ok(`origin/${world.defaultBranch ?? 'main'}\n`)
   }
   if (rest[0] === 'remote') return ok((world.remotes ?? ['origin']).map(r => `${r}\n`).join(''))
+  if (rest[0] === 'diff' && rest.includes('--cached')) {
+    return ok(rest.includes('--stat') ? `${STAT}\n` : (repo.diff ?? ''))
+  }
+  if (rest[0] === 'log') {
+    return repo.subjects
+      ? ok(repo.subjects.map(subject => `${subject}\n`).join(''))
+      : fail("fatal: your current branch 'main' does not have any commits yet")
+  }
   if (rest[0] === 'check-ref-format') {
     return /\s|\.\.|^-/.test(rest[2] ?? '')
       ? fail('fatal: not a valid branch name')
@@ -256,6 +284,7 @@ export function machine(on: On, world: FakeWorld): Machine {
   const commandsAtOpen: number[] = []
   const scrolls: number[] = []
   const mcp: Machine['mcp'] = []
+  const models: ModelCompleteInput[] = []
 
   const clock = mock.clock(on)
   const store = new Map(Object.entries(world.store ?? {}))
@@ -331,6 +360,16 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
   })
 
+  on('model.complete', async (_, e) => {
+    models.push(e)
+    await world.model?.gate
+
+    // A refusal rejects the mod's call, as the engine's own does.
+    if (world.model?.rejects) return { deny: world.model.rejects }
+
+    return { value: world.model?.result ?? answered(world.model?.reply ?? 'Fix the parser') }
+  })
+
   on('mcp.call', (_, e) => {
     mcp.push({ server: e.server, tool: e.tool, args: e.args })
 
@@ -349,7 +388,24 @@ export function machine(on: On, world: FakeWorld): Machine {
     toasts,
     scrolls,
     mcp,
+    models,
   }
+}
+
+/** What `git diff --cached --stat` prints in the fake. */
+export const STAT = ' src/staged.ts | 2 +-'
+
+/** No tokens spent: what an unanswered completion reports. */
+export const NO_USAGE = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_read_input_tokens: 0,
+  cache_creation_input_tokens: 0,
+}
+
+/** A completion the model answered with `text`. */
+function answered(text: string): ModelCompleteResult {
+  return { isAnswered: true, text, usage: { ...NO_USAGE, input_tokens: 900, output_tokens: 12 } }
 }
 
 /**
