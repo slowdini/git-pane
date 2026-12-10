@@ -32,7 +32,7 @@ const HOOK_TIMEOUT_MS = 600_000
 /** The `$.store` key of each session root's picked repository. */
 const ACTIVE_REPOS = 'activeRepos'
 
-export type Outcome = { ok: true } | { ok: false; message: string }
+type Outcome = { ok: true } | { ok: false; message: string }
 
 /** Quotes a value for the shell, whatever it holds. */
 export function shellQuote(value: string): string {
