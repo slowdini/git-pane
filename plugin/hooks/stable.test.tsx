@@ -203,6 +203,24 @@ for (const [form, site, columns] of FORMS.flatMap(([form, site]) =>
       await pulling
       await holds()
 
+      // Generating, before and after its loader shows, then the field filled.
+      let reply = () => {}
+      world.model = {
+        reply: 'fix: a drafted message',
+        gate: new Promise(resolve => (reply = resolve)),
+      }
+      const generating = ui.press({ key: 'generate:/w/app' })
+      await fake.clock.settle()
+      await holds()
+      await fake.clock.advance(250)
+      expect(await ui.find({ key: 'busy:generate:/w/app' })).toBeDefined()
+      await holds()
+      reply()
+      await generating
+      expect((await ui.find({ type: 'Input' }))?.props.value).toBe('fix: a drafted message')
+      await holds()
+      world.model = undefined
+
       // A long error, on its card, then the card dismissed.
       world.bashGate = undefined
       await ui.press({ key: 'push:/w/app' })
@@ -543,7 +561,8 @@ test('a repository before its first commit shows its branch in the picker', asyn
 test('under the commit field desktop says how many files are staged', async ($, on) => {
   const { ui } = await open($, on, WORLD)
 
-  expect((await ui.find({ key: 'composer-line:/w/app' }))?.text).toBe('1 file staged')
+  expect((await ui.find({ key: 'composer-line:/w/app' }))?.text).toMatch(/^1 file staged/)
+  expect((await ui.find({ key: 'generate:/w/app' }))?.props.label).toBe('Generate with Haiku')
   await ui.unmount()
 })
 

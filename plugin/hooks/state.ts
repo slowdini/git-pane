@@ -171,13 +171,18 @@ export function getResets($: EngineInterface) {
 }
 
 /**
- * Empties a field and draws it afresh under a new key. A surface keeps what
- * was typed until it is handed a different value, and the drawn value may
- * still be the empty one from before the typing.
+ * Puts `text` in a field and draws it afresh under a new key. A surface keeps
+ * what was typed until it is handed a different value, and the drawn value
+ * may still be the one from before the typing.
  */
-export async function clearDraft($: EngineInterface, field: string) {
-  await setDraft($, field, '')
+export async function replaceDraft($: EngineInterface, field: string, text: string) {
+  await setDraft($, field, text)
   await update($, resets, all => ({ ...all, [field]: (all[field] ?? 0) + 1 }))
+}
+
+/** Empties a field and draws it afresh under a new key. */
+export function clearDraft($: EngineInterface, field: string) {
+  return replaceDraft($, field, '')
 }
 
 export function getBusy($: EngineInterface) {

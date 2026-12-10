@@ -105,7 +105,7 @@ export function stillDoing(doing: string): string {
  * Whether `root` is running an action, so a press there must do nothing but
  * say so. Every action asks first, before it reads, asks or clears anything.
  */
-async function isTurnedAway($: EngineInterface, root: string): Promise<boolean> {
+export async function isTurnedAway($: EngineInterface, root: string): Promise<boolean> {
   const running = (await getBusy($))[root]
 
   if (running) await raiseNotice($, root, { kind: 'note', text: stillDoing(running.doing) })
@@ -119,7 +119,7 @@ async function isTurnedAway($: EngineInterface, root: string): Promise<boolean> 
  * failure. While it runs, the control that started it shows a loader, once
  * the action has run for BUSY_DELAY_MS.
  */
-async function act(
+export async function act(
   $: EngineInterface,
   root: string,
   { control, doing }: Running,
@@ -160,7 +160,7 @@ async function act(
 }
 
 /** The repository at `root` as the pane last read it. */
-async function findRepo($: EngineInterface, root: string): Promise<GitPaneRepo | undefined> {
+export async function findRepo($: EngineInterface, root: string): Promise<GitPaneRepo | undefined> {
   return (await getRepos($)).find(repo => repo.root === root)
 }
 

@@ -1,6 +1,7 @@
 import type { Register } from 'claude-code'
 
 import { LOADER } from './busy'
+import { configureGenerate } from './generate'
 import { dropPassingNotices, raiseNotice } from './notice'
 import { restorePickedRepo, stillDoing } from './ops'
 import {
@@ -33,6 +34,7 @@ export const register: Register = (on, options) => {
   const pollMs = Math.max(2, Number(options.pollSeconds ?? 5)) * 1000
   const fetchMinutes = Number(options.autoFetchMinutes ?? 0)
   configure({ scanChildRepos: options.scanChildRepos !== false })
+  configureGenerate({ model: options.commitModel, effort: options.commitEffort })
 
   on('session.start', async ($, e, next) => {
     await $.command.register({

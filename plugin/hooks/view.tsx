@@ -18,11 +18,12 @@ import type {
   GitPaneStatus,
 } from '../types'
 import { branchControls, repoPart } from './branch-row'
-import { actionButton, busyLine } from './busy'
+import { actionButton, busyLine, loaderCells } from './busy'
 import { paneFrame } from './frame'
+import { generateMessage, modelLabel } from './generate'
 import { plural } from './git'
 import type { Tier } from './layout'
-import { widthTier } from './layout'
+import { buttonCells, cells, fitLabel, widthTier } from './layout'
 import { oneLine } from './notice'
 import { commit, commitDraft } from './ops'
 import type { GhHint } from './pr-row'
@@ -243,8 +244,9 @@ function syncText(branch: GitPaneBranch): string {
  * The commit message field and one line under it. Desktop draws the field's
  * own Commit button, so its line says what is staged; every other surface
  * shows the field unframed, so its line is a primary Commit button once
- * something is staged. A commit clears the field under a new key
- * (`message:<root>#1`).
+ * something is staged. Generate sits at the line's end: on desktop, under the
+ * field's Commit button. A commit clears the field, and Generate fills it,
+ * under a new key (`message:<root>#1`).
  */
 function commitComposer($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
   const { e, repo } = ctx
@@ -253,6 +255,12 @@ function commitComposer($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
   const field = `message:${root}`
   const cleared = ctx.resets[field] ?? 0
   const staged = status.staged.length
+  const files = plural(staged, 'file')
+  // Both parts take their room from the width alone, never the state, so
+  // neither moves when the staged count changes.
+  const generate = generateLabel(ctx.columns)
+  const room = ctx.columns - cells(generate) - 1
+  const idle = <Text dimColor>{fitLabel(['Stage files to commit', 'Nothing staged'], room)}</Text>
 
   return (
     // space-min between the field's frame and the line under it.
@@ -269,33 +277,56 @@ function commitComposer($: EngineInterface, ctx: Ctx, status: GitPaneStatus) {
           await commit($, root, message)
         }}
       />
-      <Box key={`composer-line:${root}`}>
-        {e.surface === 'desktop' ? (
-          // Desktop's Commit is the field's own button, which can't show a
-          // loader, so the line under it does.
-          busyLine(
-            $,
-            ctx,
-            [`commit:${root}`],
-            <Text dimColor>
-              {staged === 0 ? 'Stage files to commit' : `${plural(staged, 'file')} staged`}
-            </Text>,
-            running => `${running.doing} ${plural(staged, 'file')}`,
-          )
-        ) : staged === 0 ? (
-          <Text dimColor>Stage files to commit</Text>
-        ) : (
-          actionButton($, ctx, {
-            key: `commit:${root}`,
-            hotkey: 'c',
-            // While a question waits, nothing else is primary: answering it comes first.
-            ...(ctx.pending ? {} : { variant: 'primary' as const }),
-            label: `Commit ${plural(staged, 'file')}`,
-            onPress: () => commitDraft($, root),
-          })
-        )}
+      <Box key={`composer-line:${root}`} justifyContent="space-between" gap={1}>
+        {e.surface === 'desktop'
+          ? // Desktop's Commit is the field's own button, which can't show a
+            // loader, so the line under it does.
+            busyLine(
+              $,
+              ctx,
+              [`commit:${root}`],
+              staged === 0 ? idle : <Text dimColor>{`${files} staged`}</Text>,
+              running => fitLabel([`${running.doing} ${files}`, running.doing], room),
+            )
+          : staged === 0
+            ? idle
+            : actionButton($, ctx, {
+                key: `commit:${root}`,
+                hotkey: 'c',
+                // While a question waits, nothing else is primary: answering it comes first.
+                ...(ctx.pending ? {} : { variant: 'primary' as const }),
+                label: fitLabel([`Commit ${files}`, 'Commit'], room - buttonCells('', false)),
+                onPress: () => commitDraft($, root),
+              })}
+        {actionButton($, ctx, {
+          key: `generate:${root}`,
+          plain: true,
+          label: generate,
+          // Nothing staged, nothing to draft from: a press says so.
+          ...(staged === 0 ? { dimColor: true as const } : {}),
+          // At narrow the label's room can't hold `⠋ Generating`: its frame alone.
+          reserve: {
+            doing: 'Generating',
+            align: 'end',
+            ...(loaderCells('Generating', true) > cells(generate)
+              ? { isTight: true as const }
+              : {}),
+          },
+          onPress: () => generateMessage($, root),
+        })}
       </Box>
     </Box>
+  )
+}
+
+/**
+ * Generate's label: it names the model, so the press says it uses Claude,
+ * where the line holds that beside its longest left part; else `Generate`.
+ */
+function generateLabel(columns: number): string {
+  return fitLabel(
+    [`Generate with ${modelLabel()}`, 'Generate'],
+    columns - cells('Stage files to commit') - 1,
   )
 }
 
