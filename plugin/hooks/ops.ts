@@ -32,7 +32,7 @@ const HOOK_TIMEOUT_MS = 600_000
 /** The `$.store` key of each session root's picked repository. */
 const ACTIVE_REPOS = 'activeRepos'
 
-type Outcome = { ok: true } | { ok: false; message: string }
+export type Outcome = { ok: true } | { ok: false; message: string }
 
 /** Quotes a value for the shell, whatever it holds. */
 export function shellQuote(value: string): string {
@@ -580,6 +580,9 @@ export async function confirm($: EngineInterface, root: string) {
       'Popped the latest stash',
     )
   }
+
+  // A move runs from the file row that asked it (moveClaude), never through here.
+  if (pending.action === 'move') return false
 
   // A discard only touches the working tree: what is staged stays staged.
   const { name } = splitPath(pending.path)

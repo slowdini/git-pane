@@ -1,6 +1,7 @@
 // A file's name opens it in the desktop app's own panes: Changes for the
-// session's working tree, Files for any other. The check still stages, and on
-// the terminal, which has neither pane, the whole row stages as before.
+// working tree Claude is in, a question to move Claude for another worktree it
+// can move to, and Files for any other. The check still stages, and on the
+// terminal, which has neither pane, the whole row stages as before.
 
 import type { On, RenderSurface } from 'claude-code'
 import type { TestBody } from 'claude-code/testing'
@@ -33,9 +34,34 @@ const IN_WORKTREE: FakeWorld = {
   root: PROBE,
   linked: { '/w/app': [PROBE, SPIKE] },
   repos: {
-    '/w/app': { status: branchRecords('main'), branches: BRANCHES },
+    '/w/app': {
+      status: [
+        ...branchRecords('main'),
+        changed('.M', 'src/main.ts'),
+        changed('.D', 'src/gone.ts'),
+        '? new/',
+      ],
+      branches: BRANCHES,
+    },
     [PROBE]: { status: [...branchRecords('probe'), changed('.M', 'src/a.ts')], branches: BRANCHES },
     [SPIKE]: { status: [...branchRecords('spike'), changed('.M', 'src/b.ts')], branches: BRANCHES },
+  },
+}
+
+/** A session in `/w/app`'s main checkout, which has `probe` and `spike` worktrees. */
+const IN_MAIN: FakeWorld = {
+  root: '/w/app',
+  linked: { '/w/app': [PROBE, SPIKE] },
+  repos: {
+    '/w/app': {
+      status: [...branchRecords('main'), changed('.M', 'src/main.ts')],
+      branches: BRANCHES,
+    },
+    [PROBE]: { status: [...branchRecords('probe'), changed('.M', 'src/a.ts')], branches: BRANCHES },
+    [SPIKE]: {
+      status: [...branchRecords('spike'), changed('.M', 'src/b.ts'), changed('.M', 'src/c.ts')],
+      branches: BRANCHES,
+    },
   },
 }
 
@@ -157,17 +183,194 @@ test('a file in another repository opens in Files', async ($, on) => {
   await ui.unmount()
 })
 
-test("a session in a worktree opens its own files in Changes and a picked worktree's in Files", async ($, on) => {
-  const { fake, ui } = await openPane($, on, { ...IN_WORKTREE, view: FRONT })
+test('a file in a worktree Claude is not in asks to move Claude there, and opens nothing yet', async ($, on) => {
+  const { fake, ui } = await openPane($, on, { ...IN_MAIN, view: FRONT })
+  await ui.select({ key: 'repo', value: SPIKE })
 
-  await ui.press({ key: `open:${PROBE}:src/a.ts` })
+  await ui.press({ key: `open:${SPIKE}:src/b.ts` })
+
+  expect(shown(fake)).toEqual([])
+  expect(fake.moves).toEqual([])
+  expect((await ui.find({ key: `row:${SPIKE}:src/b.ts` }))?.text).toBe(
+    '☐ b.tsMove Claude to spike?MoveCancel',
+  )
+  expect((await ui.find({ type: 'Text', text: 'Move Claude to spike?' }))?.props.color).toBe(
+    'warning',
+  )
+  expect((await ui.find({ key: `confirm:${SPIKE}` }))?.props.label).toBe('Move')
+  await ui.unmount()
+})
+
+test('Move moves Claude into the worktree and opens Changes at the file', async ($, on) => {
+  const { fake, ui } = await openPane($, on, { ...IN_MAIN, view: FRONT })
   await ui.select({ key: 'repo', value: SPIKE })
   await ui.press({ key: `open:${SPIKE}:src/b.ts` })
 
+  await ui.press({ key: `confirm:${SPIKE}` })
+
+  expect(fake.moves).toEqual([{ tool: 'EnterWorktree', path: SPIKE }])
+  expect(shown(fake)).toEqual([
+    { pane: 'diff', path: `${SPIKE}/src/b.ts`, diff_scope: 'uncommitted' },
+  ])
+  expect(await notice(ui, SPIKE)).toEqual({
+    text: '✓ Moved Claude to spike',
+    borderColor: 'success',
+  })
+  expect((await ui.find({ key: `row:${SPIKE}:src/b.ts` }))?.text).toBe('☐ b.ts  src/M✕')
+
+  // Claude is in the worktree now, so its other files open in Changes at once.
+  await ui.press({ key: `open:${SPIKE}:src/c.ts` })
+
+  expect(fake.moves).toHaveLength(1)
+  expect(shown(fake).at(-1)).toEqual({
+    pane: 'diff',
+    path: `${SPIKE}/src/c.ts`,
+    diff_scope: 'uncommitted',
+  })
+  await ui.unmount()
+})
+
+test('when Changes opens behind the pane after a move, the card says both', async ($, on) => {
+  const { ui } = await openPane($, on, { ...IN_MAIN, view: BEHIND })
+  await ui.select({ key: 'repo', value: SPIKE })
+  await ui.press({ key: `open:${SPIKE}:src/b.ts` })
+
+  await ui.press({ key: `confirm:${SPIKE}` })
+
+  expect((await notice(ui, SPIKE))?.text).toBe(
+    '✓ Moved Claude to spike, and opened Changes in a tab behind this one',
+  )
+  await ui.unmount()
+})
+
+test('Cancel leaves Claude where it is', async ($, on) => {
+  const { fake, ui } = await openPane($, on, { ...IN_MAIN, view: FRONT })
+  await ui.select({ key: 'repo', value: SPIKE })
+  await ui.press({ key: `open:${SPIKE}:src/b.ts` })
+
+  await ui.press({ key: `cancel:${SPIKE}` })
+
+  expect(fake.moves).toEqual([])
+  expect(shown(fake)).toEqual([])
+  expect((await ui.find({ key: `row:${SPIKE}:src/b.ts` }))?.text).toBe('☐ b.ts  src/M✕')
+  await ui.unmount()
+})
+
+test('while Claude works, Move is turned away and the question waits', async ($, on) => {
+  const world: FakeWorld = { ...IN_MAIN, view: FRONT, claude: 'busy' }
+  const { fake, ui } = await openPane($, on, world)
+  await ui.select({ key: 'repo', value: SPIKE })
+  await ui.press({ key: `open:${SPIKE}:src/b.ts` })
+
+  await ui.press({ key: `confirm:${SPIKE}` })
+
+  expect(fake.moves).toEqual([])
+  expect(await notice(ui, SPIKE)).toEqual({
+    text: 'Claude is still working',
+    borderColor: 'inactive',
+  })
+  expect(await ui.find({ key: `confirm:${SPIKE}` })).toBeDefined()
+
+  // Waiting on the person is part of the turn too.
+  world.claude = 'waiting'
+  await ui.press({ key: `confirm:${SPIKE}` })
+  expect(fake.moves).toEqual([])
+
+  world.claude = 'idle'
+  await ui.press({ key: `confirm:${SPIKE}` })
+  expect(fake.moves).toEqual([{ tool: 'EnterWorktree', path: SPIKE }])
+  await ui.unmount()
+})
+
+test('when Claude Code refuses the move, an error card gives its reason and nothing opens', async ($, on) => {
+  const { fake, ui } = await openPane($, on, {
+    ...IN_MAIN,
+    view: FRONT,
+    moveFails: 'Cannot enter worktree: it is not under .claude/worktrees.',
+  })
+  await ui.select({ key: 'repo', value: SPIKE })
+  await ui.press({ key: `open:${SPIKE}:src/b.ts` })
+
+  await ui.press({ key: `confirm:${SPIKE}` })
+
+  expect(shown(fake)).toEqual([])
+  expect(await notice(ui, SPIKE)).toEqual({
+    text: "✗ Couldn't move Claude to spike. Cannot enter worktree: it is not under .claude/worktrees.",
+    borderColor: 'error',
+  })
+  await ui.unmount()
+})
+
+test('a session that started in the main checkout is moved back to it with ExitWorktree', async ($, on) => {
+  const { fake, ui } = await openPane($, on, { ...IN_MAIN, view: FRONT })
+  await ui.select({ key: 'repo', value: SPIKE })
+  await ui.press({ key: `open:${SPIKE}:src/b.ts` })
+  await ui.press({ key: `confirm:${SPIKE}` })
+  await ui.select({ key: 'repo', value: '/w/app' })
+
+  await ui.press({ key: 'open:/w/app:src/main.ts' })
+
+  expect((await ui.find({ key: 'row:/w/app:src/main.ts' }))?.text).toBe(
+    '☐ main.tsMove Claude to app?MoveCancel',
+  )
+
+  await ui.press({ key: 'confirm:/w/app' })
+
+  expect(fake.moves).toEqual([
+    { tool: 'EnterWorktree', path: SPIKE },
+    { tool: 'ExitWorktree', action: 'keep' },
+  ])
+  expect(shown(fake).at(-1)).toEqual({
+    pane: 'diff',
+    path: '/w/app/src/main.ts',
+    diff_scope: 'uncommitted',
+  })
+  expect((await notice(ui, '/w/app'))?.text).toBe('✓ Moved Claude to app')
+  await ui.unmount()
+})
+
+test('a session that started in a worktree moves to another one, and opens the main checkout in Files', async ($, on) => {
+  const { fake, ui } = await openPane($, on, { ...IN_WORKTREE, view: FRONT })
+
+  await ui.press({ key: `open:${PROBE}:src/a.ts` })
+  await ui.select({ key: 'repo', value: '/w/app' })
+  await ui.press({ key: 'open:/w/app:src/main.ts' })
+
+  // ExitWorktree would take Claude back to where it started, not to the main checkout.
+  expect(fake.moves).toEqual([])
   expect(shown(fake)).toEqual([
     { pane: 'diff', path: `${PROBE}/src/a.ts`, diff_scope: 'uncommitted' },
-    { pane: 'file', path: `${SPIKE}/src/b.ts` },
+    { pane: 'file', path: '/w/app/src/main.ts' },
   ])
+
+  await ui.select({ key: 'repo', value: SPIKE })
+  await ui.press({ key: `open:${SPIKE}:src/b.ts` })
+  await ui.press({ key: `confirm:${SPIKE}` })
+
+  expect(fake.moves).toEqual([{ tool: 'EnterWorktree', path: SPIKE }])
+  expect(shown(fake).at(-1)).toEqual({
+    pane: 'diff',
+    path: `${SPIKE}/src/b.ts`,
+    diff_scope: 'uncommitted',
+  })
+  await ui.unmount()
+})
+
+test('where only Files can open it, a deleted file or a new folder says why instead', async ($, on) => {
+  const { fake, ui } = await openPane($, on, { ...IN_WORKTREE, view: FRONT })
+  await ui.select({ key: 'repo', value: '/w/app' })
+
+  await ui.press({ key: 'open:/w/app:src/gone.ts' })
+
+  expect(await notice(ui, '/w/app')).toEqual({
+    text: "✗ Files can't open a deleted file.",
+    borderColor: 'error',
+  })
+
+  await ui.press({ key: 'open:/w/app:new/' })
+
+  expect((await notice(ui, '/w/app'))?.text).toBe("✗ Files can't open a folder.")
+  expect(shown(fake)).toEqual([])
   await ui.unmount()
 })
 
@@ -177,7 +380,7 @@ test("when the app can't open Changes, an error card says so", async ($, on) => 
   await ui.press({ key: 'open:/w/app:src/edited.ts' })
 
   expect(await notice(ui, '/w/app')).toEqual({
-    text: "✗ Couldn't open Changes",
+    text: "✗ Couldn't open edited.ts in Changes.",
     borderColor: 'error',
   })
   expect(fake.toasts).toEqual([])
@@ -189,7 +392,7 @@ test("without the desktop app's panes, pressing a name says Changes can't open",
 
   await ui.press({ key: 'open:/w/app:src/edited.ts' })
 
-  expect((await notice(ui, '/w/app'))?.text).toBe("✗ Couldn't open Changes")
+  expect((await notice(ui, '/w/app'))?.text).toBe("✗ Couldn't open edited.ts in Changes.")
   await ui.unmount()
 })
 

@@ -23,6 +23,7 @@ const prereqs = atom(
   { shape: 'prereqs-1' },
 )
 const active = atom({ plugin: 'git-pane', key: 'active' } as const, '')
+const startRoot = atom({ plugin: 'git-pane', key: 'startRoot' } as const, '')
 const creating = atom({ plugin: 'git-pane', key: 'creating' } as const, [], {
   shape: 'creating-1',
 })
@@ -79,6 +80,14 @@ export function getActive($: EngineInterface) {
 
 export function setActive($: EngineInterface, root: string) {
   return update($, active, () => root)
+}
+
+export function getStartRoot($: EngineInterface) {
+  return read($, startRoot)
+}
+
+export function setStartRoot($: EngineInterface, root: string) {
+  return update($, startRoot, () => root)
 }
 
 export function getCreating($: EngineInterface) {
