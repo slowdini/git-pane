@@ -85,7 +85,7 @@ export function listRows($: EngineInterface, ctx: Ctx, status: GitPaneStatus): L
     repo.stashes > 0 && {
       key: `stash-pop:${root}`,
       label: `Pop (${repo.stashes})`,
-      doing: 'Applying',
+      doing: 'Popping',
       onPress: () => ask($, root, { action: 'pop' }),
     },
     isDirty && {
@@ -285,7 +285,7 @@ function sectionHeader(
     const [question, verb] =
       asked.action === 'stash'
         ? ['Stash all changes, untracked too?', 'Stash']
-        : ['Apply the latest stash and drop it?', 'Apply']
+        : ['Apply the latest stash and drop it?', 'Pop']
     const room = isNarrow ? ctx.columns : ctx.columns - confirmCells(verb) - 1
     const [cut] = fitParts([question], room)
 
