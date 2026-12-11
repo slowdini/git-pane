@@ -108,6 +108,8 @@ export type GitPaneConfirm =
   | { action: 'stash' }
   | { action: 'pop' }
   | { action: 'delete-branch'; branch: string }
+  /** Move Claude to the working tree the pane shows, asked by the file at `path`. */
+  | { action: 'move'; path: string }
 
 /** The action running in a repository, and the control whose place shows its loader. */
 export type GitPaneBusy = {
@@ -140,6 +142,8 @@ declare module 'claude-code' {
       prereqs: Shaped<GitPanePrereqs>
       /** The root of the repository the pane shows; empty for the session's own. */
       active: string
+      /** The session's root when the pane first loaded in it: where ExitWorktree takes Claude back to. */
+      startRoot: string
       /** Roots of the repositories whose new-branch field is open. */
       creating: Shaped<string[]>
       /** The branch picked in each repository whose delete picker is open, by root. */

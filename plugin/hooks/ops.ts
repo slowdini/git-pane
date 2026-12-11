@@ -32,7 +32,7 @@ const HOOK_TIMEOUT_MS = 600_000
 /** The `$.store` key of each session root's picked repository. */
 const ACTIVE_REPOS = 'activeRepos'
 
-type Outcome = { ok: true } | { ok: false; message: string }
+export type Outcome = { ok: true } | { ok: false; message: string }
 
 /** Quotes a value for the shell, whatever it holds. */
 export function shellQuote(value: string): string {
@@ -517,7 +517,7 @@ export async function push($: EngineInterface, repo: GitPaneRepo) {
       if (!remote) {
         return {
           ok: false,
-          message: 'This repo has no remote to publish to. Add one with git remote add.',
+          message: 'This repository has no remote to publish to. Add one with git remote add.',
         }
       }
 
@@ -575,11 +575,14 @@ export async function confirm($: EngineInterface, root: string) {
     return act(
       $,
       root,
-      { control: `stash-pop:${root}`, doing: 'Applying' },
+      { control: `stash-pop:${root}`, doing: 'Popping' },
       () => writeGit($, root, ['stash', 'pop']),
-      'Applied the latest stash',
+      'Popped the latest stash',
     )
   }
+
+  // A move runs from the file row that asked it (moveClaude), never through here.
+  if (pending.action === 'move') return false
 
   // A discard only touches the working tree: what is staged stays staged.
   const { name } = splitPath(pending.path)

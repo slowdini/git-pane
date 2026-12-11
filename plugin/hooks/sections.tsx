@@ -47,8 +47,8 @@ const SEPARATOR_CELLS = 3
 
 /**
  * The waiting question, while what asked it is still drawn: the changed file's
- * row for a discard, the Changes header for a stash or pop, the delete picker
- * still on its branch for a delete. A question with
+ * row for a discard or a move, the Changes header for a stash or pop, the
+ * delete picker still on its branch for a delete. A question with
  * nowhere to show is left out, so it can't hold the pane's one primary.
  */
 export function drawnQuestion(
@@ -66,7 +66,11 @@ export function drawnQuestion(
       ? deletePick === pending.branch && repo.branches.includes(pending.branch)
       : pending.action === 'discard'
         ? changes.some(file => file.path === pending.path)
-        : changes.length > 0 || repo.stashes > 0
+        : pending.action === 'move'
+          ? [...changes, ...status.staged, ...status.conflicted].some(
+              file => file.path === pending.path,
+            )
+          : changes.length > 0 || repo.stashes > 0
 
   return isDrawn ? pending : undefined
 }
@@ -85,7 +89,7 @@ export function listRows($: EngineInterface, ctx: Ctx, status: GitPaneStatus): L
     repo.stashes > 0 && {
       key: `stash-pop:${root}`,
       label: `Pop (${repo.stashes})`,
-      doing: 'Applying',
+      doing: 'Popping',
       onPress: () => ask($, root, { action: 'pop' }),
     },
     isDirty && {
@@ -285,7 +289,7 @@ function sectionHeader(
     const [question, verb] =
       asked.action === 'stash'
         ? ['Stash all changes, untracked too?', 'Stash']
-        : ['Apply the latest stash and drop it?', 'Apply']
+        : ['Apply the latest stash and drop it?', 'Pop']
     const room = isNarrow ? ctx.columns : ctx.columns - confirmCells(verb) - 1
     const [cut] = fitParts([question], room)
 

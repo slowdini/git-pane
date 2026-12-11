@@ -139,10 +139,10 @@ test('Stash and Pop each ask in the Changes header, then run', async ($, on) => 
 
   await ui.press({ key: 'stash-pop:/w/app' })
   expect(await ui.find({ type: 'Text', text: 'Apply the latest stash and drop it?' })).toBeDefined()
-  expect((await ui.find({ key: 'confirm:/w/app' }))?.props.label).toBe('Apply')
+  expect((await ui.find({ key: 'confirm:/w/app' }))?.props.label).toBe('Pop')
   await ui.press({ key: 'confirm:/w/app' })
   expect(ranGit(fake.commands, 'stash', 'pop')).toBe(true)
-  expect(await ui.find({ type: 'Text', text: '✓ Applied the latest stash' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '✓ Popped the latest stash' })).toBeDefined()
   await ui.unmount()
 })
 

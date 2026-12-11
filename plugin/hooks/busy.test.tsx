@@ -204,7 +204,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
     const loaderLabel = async (key: string) =>
       (await ui.find({ type: 'Button', in: `busy:${key}` }))?.props.label as string
 
-    // `Pop (1) · Stash · Stage all` with room for each loader would take 35
+    // `Pop (1) · Stash · Stage all` with room for each loader would take 34
     // cells; with its labels' room alone, 27. Staged's one action keeps its
     // loader's room. Generate keeps its label's: `⠋ Generating` takes 12.
     expect(await rooms()).toEqual([
@@ -341,7 +341,7 @@ const LOADERS: Loader[] = [
     before: ui => ui.press({ key: 'stash-pop:/w/app' }),
     start: ui => ui.press({ key: 'confirm:/w/app' }),
     loader: 'busy:stash-pop:/w/app',
-    props: { kind: 'button', label: 'Applying', ...PLAIN_DIM },
+    props: { kind: 'button', label: 'Popping', ...PLAIN_DIM },
   },
   {
     name: 'a discard, once confirmed',
