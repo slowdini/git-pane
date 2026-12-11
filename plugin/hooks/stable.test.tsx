@@ -606,6 +606,53 @@ test('at narrow widths a section header keeps a row for its actions, even with n
   await ui.unmount()
 })
 
+// A worktree Claude is not in: pressing a file's name there asks to move Claude.
+const SPIKE = '/w/app/.claude/worktrees/spike'
+
+for (const columns of [60, 28]) {
+  test(`a move question takes the end of its row and moves nothing, at ${columns} columns`, async ($, on) => {
+    const world: FakeWorld = {
+      root: '/w/app',
+      linked: { '/w/app': [SPIKE] },
+      view: { lands: 'front' },
+      repos: {
+        '/w/app': { status: branchRecords('main'), branches: ['main', 'spike'] },
+        [SPIKE]: {
+          status: [
+            ...branchRecords('spike'),
+            changed('M.', 'src/staged.ts'),
+            changed('.M', 'src/edited.ts'),
+          ],
+          branches: ['main', 'spike'],
+        },
+      },
+    }
+    const { ui } = await open($, on, world, 'desktop', columns)
+    await ui.select({ key: 'repo', value: SPIKE })
+    const rows = await rowCount(ui)
+    const zones = await skeleton(ui)
+    const atRest = await heights(ui, columns)
+
+    await ui.press({ key: `open:${SPIKE}:src/edited.ts` })
+
+    // Where not even `Move Claude?` fits, the question is left out, and Move and Cancel stay.
+    expect((await ui.find({ key: `row:${SPIKE}:src/edited.ts` }))?.text).toBe(
+      columns === 60 ? '☐ edited.tsMove Claude to spike?MoveCancel' : '☐ edited.tsMoveCancel',
+    )
+    expect((await ui.find({ key: `confirm:${SPIKE}` }))?.props).toEqual(
+      expect.objectContaining({ label: 'Move', plain: true }),
+    )
+    expect((await ui.find({ key: `cancel:${SPIKE}` }))?.props).toEqual(
+      expect.objectContaining({ label: 'Cancel', plain: true }),
+    )
+    expect(await rowCount(ui)).toBe(rows)
+    expect(await skeleton(ui)).toEqual(zones)
+    expect(await heights(ui, columns)).toEqual(atRest)
+    expect((await ui.findAll({})).some(isBordered)).toBe(false)
+    await ui.unmount()
+  })
+}
+
 test('a discard question replaces the end of its row, with no box', async ($, on) => {
   const { ui } = await open($, on, WORLD)
 

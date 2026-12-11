@@ -3,6 +3,7 @@
 import type { ModelCompleteInput, ModelCompleteResult, On } from 'claude-code'
 import type { MockClock } from 'claude-code/testing'
 import { mock } from 'claude-code/testing'
+import { moveAs } from './fake-worktrees'
 
 export type FakeRepo = {
   /** `git status --porcelain=v2 --branch -z` records, joined with NUL here. */
@@ -80,6 +81,10 @@ export type FakeWorld = {
    * terminal, `$.mcp.call` to it fails.
    */
   view?: FakeView
+  /** What Claude is doing, as `$.session.info()` reports it: `idle` when not given. */
+  claude?: 'busy' | 'waiting' | 'idle'
+  /** When set, EnterWorktree and ExitWorktree refuse with this text. */
+  moveFails?: string
 }
 
 /** How the desktop app answers `show_pane` and `get_layout`. */
@@ -113,6 +118,8 @@ export type Machine = {
   scrolls: number[]
   /** Every `$.mcp.call` the mod made, in order. */
   mcp: { server: string; tool: string; args: Record<string, unknown> }[]
+  /** Every EnterWorktree and ExitWorktree call the mod made, in order. */
+  moves: { tool: string; path?: string; action?: string }[]
   /** Every `$.model.complete` the mod made, as its hooks read it, in order. */
   models: ModelCompleteInput[]
 }
@@ -347,7 +354,16 @@ export function machine(on: On, world: FakeWorld): Machine {
     return { value: answer(world, e.argv, e.init?.cwd) }
   })
 
+  on('session.info', () => ({
+    value: { transcriptPath: '/t/session.jsonl', state: { status: world.claude ?? 'idle' } },
+  }))
+
+  const moves: Machine['moves'] = []
+  const moveSession = moveAs(world, moves)
+
   on('tool.call', async (_, e) => {
+    if (e.tool === 'EnterWorktree' || e.tool === 'ExitWorktree') return moveSession(e)
+
     const command = String((e as { command?: unknown }).command ?? '')
     bash.push(command)
     await world.bashGate
@@ -388,6 +404,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     toasts,
     scrolls,
     mcp,
+    moves,
     models,
   }
 }

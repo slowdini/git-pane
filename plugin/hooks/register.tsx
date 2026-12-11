@@ -3,6 +3,7 @@ import type { Register } from 'claude-code'
 import { LOADER } from './busy'
 import { configureGenerate } from './generate'
 import { dropPassingNotices, raiseNotice } from './notice'
+import { noteStartRoot } from './open-file'
 import { restorePickedRepo, stillDoing } from './ops'
 import {
   autoFetchIfOpen,
@@ -41,6 +42,7 @@ export const register: Register = (on, options) => {
       name: 'git-pane',
       description: 'Open the git pane: status, staging, commits, branches and sync for every repo',
     })
+    await noteStartRoot($)
     await restorePickedRepo($)
     await loadDrafts($)
     await dropPassingNotices($)

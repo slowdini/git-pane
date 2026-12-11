@@ -275,23 +275,27 @@ export interface FileRowProps {
   file: { code: string; path: string; origPath?: string }
   kind: 'stage' | 'unstage'
   canDiscard: boolean
-  /** Its own stage, unstage or discard shows the frame in the check's or `✕`'s cell; any other dims the row. */
+  /** Its own stage, unstage, discard or move of Claude shows the frame in the check's or `✕`'s cell; any other dims the row. */
   busy?: Busy
   tier: Tier
   /** The check's press: stage or unstage. On the terminal, the whole left Button's. */
   onPress(): void
-  /** Desktop only: the name's press, which opens the file in the app's Changes or Files pane. */
+  /**
+   * Desktop only: the name's press. It opens the file in Changes when Claude works in its tree, asks to
+   * move Claude to a worktree Claude can move to, and otherwise opens it in Files.
+   */
   onOpen?(): void
   onDiscard?(): void
 }
 
 export interface InlineConfirmProps {
   /**
-   * `Can't be undone` in a file row (left out at narrow), the Stash or Pop question, or
+   * `Can't be undone` in a file row (left out at narrow), `Move Claude to <worktree>?` in a file row on desktop
+   * (`Move Claude here?`, `Move Claude?`, then left out), the Stash or Pop question, or
    * in the branch row `Not merged into <default>` (`Unmerged` at narrow; `Can't tell if merged` without a default branch).
    */
   words: string
-  /** Discard, Delete, Stash or Pop: a plain Button at full strength, dim while another action runs. */
+  /** Discard, Delete, Move, Stash or Pop: a plain Button at full strength, dim while another action runs. */
   verb: string
   busy?: Busy
   onConfirm(): void
